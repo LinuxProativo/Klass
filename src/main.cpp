@@ -29,6 +29,7 @@
 
 #include <DefaultPath.hpp>
 #include <Helper.hpp>
+#include <InstallPackage.hpp>
 #include <Klass.hpp>
 #include <MessageReceiver.hpp>
 #include <SettingsManager.hpp>
@@ -102,6 +103,20 @@ int main(int argc, char *argv[]) {
         Debug::msg("Translation not available", "Translator", {DColor::LightRed});
     }
 
+    if (parser.isSet(packageOption)) {
+        const QString pkgPath = parser.value(packageOption);
+        Debug::msg("Starting standalone package installer", "Main", {pkgPath});
+
+        Theme::applyTheme();
+        StatusIcons::init();
+
+        auto *installer = new InstallPackage::Install();
+        installer->setPackage(pkgPath);
+        installer->show();
+
+        return SingleApplication::exec();
+    }
+
     if (app.isSecondary()) {
         Debug::msg("Secondary instance: Opening Klass GUI directly", "Main");
         Theme::applyTheme();
@@ -134,12 +149,6 @@ int main(int argc, char *argv[]) {
             if (ipcSocket.state() == QLocalSocket::ConnectedState)
                 ipcSocket.write("UPDATE_DONE\n");
         });
-
-        if (parser.isSet(packageOption)) {
-            const auto pkg = parser.value(packageOption);
-            Debug::msg("Processing package from command line", "Main", {pkg});
-            klass.handlePackage(pkg);
-        }
 
         if (const SettingsManager sm; sm.startMaximized() || sm.windowMaximize())
             klass.showMaximized();
@@ -217,13 +226,7 @@ int main(int argc, char *argv[]) {
 
     auto toggleGui = [&](const QStringList &args = {}) {
         if (guiProcess.state() == QProcess::NotRunning) {
-            QStringList runArgs;
-            if (parser.isSet(packageOption) && args.isEmpty())
-                runArgs << "-p" << parser.value(packageOption);
-            else
-                runArgs << args;
-
-            guiProcess.start(QCoreApplication::applicationFilePath(), runArgs);
+            guiProcess.start(QCoreApplication::applicationFilePath(), args);
         } else {
             if (guiSocket && guiSocket->state() == QLocalSocket::ConnectedState) {
                 guiSocket->write("ASK_QUIT\n");
@@ -273,9 +276,7 @@ int main(int argc, char *argv[]) {
     Utils::releaseFreeMemory();
 
     const bool isBackground = parser.isSet(autoStartOption) || sm.startMinimized();
-    if (parser.isSet(packageOption)) {
-        toggleGui({"-p", parser.value(packageOption)});
-    } else if (!isBackground) {
+    if (!isBackground) {
         toggleGui();
     }
 
