@@ -1,0 +1,11 @@
+[Desktop Entry]
+Name=Install Slackware Package
+Name[pt_BR]=Instalar Pacote Slackware
+Comment=Install package using Klass Package Manager
+Comment[pt_BR]=Instalar pacote usando o Gerenciador de Pacotes Klass
+Exec=klass -p %f
+Icon=klass
+Terminal=false
+Type=Application
+NoDisplay=true
+MimeType=application/x-slackware-txz;application/x-slackware-tgz;application/x-slackware-tbz;application/x-slackware-tlz;

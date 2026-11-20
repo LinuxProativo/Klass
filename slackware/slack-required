@@ -3,3 +3,4 @@ qt6
 pkgtools
 slackpkg
 libnotify
+gpgme

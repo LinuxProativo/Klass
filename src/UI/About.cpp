@@ -20,10 +20,9 @@ About::About(QWidget *parent) : Dialog(parent, Qt::WindowModal) {
     titleFont.setBold(true);
     titleFont.setPointSize(titleFont.pointSize() + 10);
 
-    const QPixmap iconPixmap(DefaultPath::defaultPath("klass.png"));
-
+    const QIcon icon(DefaultPath::defaultPath("klass.svg"));
     iconLabel = new QLabel(this);
-    iconLabel->setPixmap(iconPixmap.scaled(128, 128, Qt::KeepAspectRatio, Qt::SmoothTransformation));
+    iconLabel->setPixmap(icon.pixmap(QSize(128, 128)));
     iconLabel->setAlignment(Qt::AlignCenter);
 
     titleLabel = new QLabel(tr("Klass Package Manager"), this);

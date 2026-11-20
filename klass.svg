@@ -1,0 +1,35 @@
+<svg width="48" height="48" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+ <defs>
+  <linearGradient id="a" y1="46" y2="2" x1="0" x2="0" gradientUnits="userSpaceOnUse">
+   <stop stop-color="#c6cdd1"/>
+   <stop offset="1" stop-color="#e0e5e7"/>
+  </linearGradient>
+  <linearGradient id="b" y1="35" y2="13" x1="0" x2="0" gradientUnits="userSpaceOnUse">
+   <stop stop-color="#1b4d89"/>
+   <stop offset="1" stop-color="#3b7dd8"/>
+  </linearGradient>
+  <linearGradient xlink:href="#b" id="c" y1="44" y2="4" x1="0" x2="0" gradientUnits="userSpaceOnUse"/>
+  <linearGradient id="d" y1="42" x1="26" y2="24" x2="44" gradientUnits="userSpaceOnUse">
+   <stop stop-color="#1b4d89"/>
+   <stop offset="1" stop-color="#3b7dd8" stop-opacity="0"/>
+  </linearGradient>
+  <linearGradient id="e" y1="21" x1="18" y2="39" x2="36" gradientUnits="userSpaceOnUse">
+   <stop stop-color="#292c2f"/>
+   <stop offset="1" stop-opacity="0"/>
+  </linearGradient>
+  <clipPath id="f">
+   <rect width="44" x="2" y="2" rx="22" height="44"/>
+  </clipPath>
+ </defs>
+ <rect width="44" x="2" y="2" rx="22" height="44" fill="url(#a)"/>
+ <g opacity=".2" clip-path="url(#f)">
+  <path fill="url(#e)" fill-rule="evenodd" d="m13.6 14l1.3 1.3 1.1-1.3h1.7l28.3 28.3v3.7h-10l-24-24v-8z"/>
+  <path fill="url(#e)" fill-rule="evenodd" d="m28.5 13l17.5 17.5v15.5h-11l-21-21h5.5v-12z"/>
+ </g>
+ <path fill="url(#b)" d="m12 14h1.6v3.3l2.4-3.3h1.7l-2.7 3.8 2.8 4.2h-1.8l-2.1-3.2-.3.4v2.8h-1.6z"/>
+ <path fill="url(#b)" d="m24 35l-10-10h5.5v-12h9v12h5.5z"/>
+ <path opacity=".5" fill="#808080" d="m24 44a20 20 0 0 0 0-40v2a18 18 0 0 1 0 36z"/>
+ <path fill="url(#d)" fill-rule="evenodd" d="m24 4a20 20 0 1 0 0 40 20 20 0 1 0 0-40zm0 2a18 18 0 1 1 0 36 18 18 0 1 1 0-36z"/>
+ <path fill="url(#c)" d="m24 44v-2a18 18 0 0 1 0-36v-2a20 20 0 0 0 0 40z"/>
+ <path fill="#99a1a7" d="m2.01 23.5c-.01.17-.01.33-.01.5a22 22 0 0 0 44 0c0-.17 0-.33-.01-.5a21.99 21.5 0 0 1-43.98 0z"/>
+</svg>

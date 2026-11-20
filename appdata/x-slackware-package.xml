@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-slackware-txz">
+    <comment>Slackware XZ Package</comment>
+    <comment xml:lang="pt_BR">Pacote XZ do Slackware</comment>
+    <icon name="application-x-slackware"/>
+    <glob pattern="*.txz" weight="60"/>
+  </mime-type>
+  <mime-type type="application/x-slackware-tgz">
+    <comment>Slackware GZ Package</comment>
+    <comment xml:lang="pt_BR">Pacote GZ do Slackware</comment>
+    <icon name="application-x-slackware"/>
+    <glob pattern="*.tgz" weight="60"/>
+  </mime-type>
+  <mime-type type="application/x-slackware-tbz">
+    <comment>Slackware BZ2 Package</comment>
+    <comment xml:lang="pt_BR">Pacote BZ2 do Slackware</comment>
+    <icon name="application-x-slackware"/>
+    <glob pattern="*.tbz" weight="60"/>
+  </mime-type>
+  <mime-type type="application/x-slackware-tlz">
+    <comment>Slackware LZMA Package</comment>
+    <comment xml:lang="pt_BR">Pacote LZMA do Slackware</comment>
+    <icon name="application-x-slackware"/>
+    <glob pattern="*.tlz" weight="60"/>
+  </mime-type>
+</mime-info>
