@@ -29,8 +29,8 @@ About::About(QWidget *parent) : Dialog(parent, Qt::WindowModal) {
     titleLabel->setAlignment(Qt::AlignCenter);
     titleLabel->setFont(titleFont);
 
-    titleFont.setPointSize(titleFont.pointSize() - 9);
-    versionLabel = new QLabel(VERSION + tr(" RELEASE CANDIDATE"), this); //TODO RC VERSION
+    titleFont.setPointSize(titleFont.pointSize() - 8);
+    versionLabel = new QLabel(VERSION, this);
     versionLabel->setAlignment(Qt::AlignCenter);
     versionLabel->setFont(titleFont);
 
@@ -42,34 +42,25 @@ About::About(QWidget *parent) : Dialog(parent, Qt::WindowModal) {
             "intuitively organized by categories. Acting as a frontend for pkgbuild, "
             "the tool aims to simplify system maintenance and mitigate instability issues."));
 
+    titleFont.setPointSize(titleFont.pointSize() - 2);
+    klassLabel = new QLabel("\n" + tr("Klass Licence") + QStringLiteral(": GNU General Public Licence Version 3"));
+    iconsLabel = new QLabel(tr("Material Icons By Google Licence") + QStringLiteral(": Apache License Version 2.0"));
+    klassLabel->setAlignment(Qt::AlignCenter);
+    iconsLabel->setAlignment(Qt::AlignCenter);
+    klassLabel->setFont(titleFont);
+    iconsLabel->setFont(titleFont);
+
     textLayout = new QVBoxLayout();
-    textLayout->setContentsMargins(10, 5, 10, 20);
+    textLayout->setSpacing(0);
+    textLayout->setContentsMargins(10, 5, 10, 10);
     textLayout->addWidget(descLabel);
-
-    closeButton = new QPushButton(tr("Close"), this);
-    connect(closeButton, &QPushButton::clicked, this, &About::close);
-
-    btnLicenseKlass = new QPushButton(tr("Klass License"), this);
-    btnLicenseIcons = new QPushButton(tr("Material Icons by Google License"), this);
-
-    connect(btnLicenseKlass, &QPushButton::clicked, this, [this] {
-        (new LicenseView(tr("Klass License"), DefaultPath::defaultPath("LICENSE"), this))->show();
-    });
-
-    connect(btnLicenseIcons, &QPushButton::clicked, this, [this] {
-        (new LicenseView(tr("Material Icons License"), DefaultPath::defaultPath("icons/LICENSE"), this))->show();
-    });
-
-    buttonLayout = new QHBoxLayout();
-    buttonLayout->addWidget(btnLicenseKlass);
-    buttonLayout->addWidget(btnLicenseIcons);
-    buttonLayout->addStretch();
-    buttonLayout->addWidget(closeButton);
+    textLayout->addWidget(klassLabel);
+    textLayout->addWidget(iconsLabel);
 
     layout = new QVBoxLayout(this);
+    layout->setSpacing(0);
     layout->addWidget(iconLabel);
     layout->addWidget(titleLabel);
     layout->addWidget(versionLabel);
     layout->addLayout(textLayout);
-    layout->addLayout(buttonLayout);
 }
