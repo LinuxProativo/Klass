@@ -3,25 +3,29 @@
   <mime-type type="application/x-slackware-txz">
     <comment>Slackware XZ Package</comment>
     <comment xml:lang="pt_BR">Pacote XZ do Slackware</comment>
+    <sub-class-of type="application/x-xz-compressed-tar"/>
     <icon name="application-x-slackware"/>
-    <glob pattern="*.txz" weight="60"/>
+    <glob pattern="*.txz" weight="80"/>
   </mime-type>
   <mime-type type="application/x-slackware-tgz">
     <comment>Slackware GZ Package</comment>
     <comment xml:lang="pt_BR">Pacote GZ do Slackware</comment>
+    <sub-class-of type="application/x-compressed-tar"/>
     <icon name="application-x-slackware"/>
-    <glob pattern="*.tgz" weight="60"/>
+    <glob pattern="*.tgz" weight="80"/>
   </mime-type>
   <mime-type type="application/x-slackware-tbz">
     <comment>Slackware BZ2 Package</comment>
     <comment xml:lang="pt_BR">Pacote BZ2 do Slackware</comment>
+    <sub-class-of type="application/x-bzip-compressed-tar"/>
     <icon name="application-x-slackware"/>
-    <glob pattern="*.tbz" weight="60"/>
+    <glob pattern="*.tbz" weight="80"/>
   </mime-type>
   <mime-type type="application/x-slackware-tlz">
     <comment>Slackware LZMA Package</comment>
     <comment xml:lang="pt_BR">Pacote LZMA do Slackware</comment>
+    <sub-class-of type="application/x-lzma-compressed-tar"/>
     <icon name="application-x-slackware"/>
-    <glob pattern="*.tlz" weight="60"/>
+    <glob pattern="*.tlz" weight="80"/>
   </mime-type>
 </mime-info>
