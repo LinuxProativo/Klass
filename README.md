@@ -1,6 +1,6 @@
 <!--suppress HtmlRequiredAltAttribute, CheckImageSize, HtmlDeprecatedAttribute -->
 <p align="center">
-  <img src="klass.png" width="280"/>
+  <img src="klass.svg" width="280"/>
 </p>
 
 <h1 align="center"><strong>Klass - Gerenciador de Pacotes para o Slackware</strong></h1> 
@@ -160,7 +160,7 @@ alguém seria doido de mexer nesses pacotes, mas vale o aviso).
 - **libnotify:** Suporte a notificação.
 - **gpgme:** Verificação de chave GPG e assinatura.
 - **polkit:** Pacote do binário pkexec.
-- **qt6:** Interface gráfica.
+- **qt6:** Para a Interface gráfica.
 
 > **OBSERVAÇÃO:**
 >
@@ -244,6 +244,8 @@ e fazer o download dos pacotes para a instalação:
 
 Trabalhando para mais melhorias. Relatório assim que possível.  
 Changelog já dá uma ideia.
+
+for p in $(pgrep klass); do cat /proc/$p/status | grep -i VmRSS; done
 
 ## 🛠️ Opções de Tarefas de Pós-Instalação Disponíveis
 
@@ -404,7 +406,7 @@ para garantir que o Helper seja utilizado apenas pelo próprio programa. Dentre 
     * **Limpeza Garantida pelo Kernel**  
       O socket fica vinculado diretamente ao ecossistema de rede do kernel Linux.
       Se o Helper ou o sistema sofrerem uma queda inesperada, o socket é destruído
-      instantaneamente pelo sistema operacional. Isso evita o problema de sockets
+      instantaneamente pelo sistema. Isso evita o problema de sockets
       **"órfãos"** no sistema, que poderiam bloquear reinicializações ou ser
       inspecionados por invasores.
 
