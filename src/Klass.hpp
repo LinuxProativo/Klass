@@ -35,8 +35,6 @@ class Klass final : public QWidget {
 public:
     explicit Klass(QWidget *parent = nullptr);
 
-    void handlePackage(const QString &file) const;
-
     void onUpdateAvailable();
 
     void setCheckingStatus(bool checking);
@@ -84,6 +82,12 @@ private:
 
     void onOpenRulesManager();
 
+    void onOpenNewConfigManager();
+
+    void scanNewConfigFiles();
+
+    void handleResolveNewConfig(const QList<NewConfigFileItem> &items);
+
     void onShowAbout();
 
     void onShowChangelog();
@@ -114,12 +118,6 @@ private:
 
     void updateStatusIndicator() const;
 
-    void onOpenNewConfigManager();
-
-    void scanNewConfigFiles();
-
-    void handleResolveNewConfig(const QList<NewConfigFileItem> &items);
-
     QHBoxLayout *searchLayout{}, *toolBarLayout{};
     QLineEdit *searchBar{};
     QTabWidget *tabWidget{};
@@ -127,10 +125,9 @@ private:
     QWidget *toolBarWidget{};
     QTimer *searchDebounceTimer{};
 
-    Buttons *btnAdd{}, *btnException{}, *btnUpdate{}, *btnUp{}, *btnApply{};
-    Buttons *btnSettings{}, *btnChangelog{}, *btnAbout{}, *btnNewConfig{};
+    Buttons *btnAdd{}, *btnException{}, *btnUpdate{}, *btnUp{}, *btnApply{}, *btnNewConfig{};
+    Buttons *btnSettings{}, *btnChangelog{}, *btnAbout{};
     HelperController *helper{};
-    NewConfigDialog *newConfigDialog{};
     Packages *packagesManager{};
     SettingsManager *settingsManager{};
     StatusBar *statusBar{};
@@ -138,6 +135,7 @@ private:
 
     QPointer<MirrorManager> mirrorManager{nullptr};
     QPointer<RulesManagerDialog> rulesManagerDialog{nullptr};
+    QPointer<NewConfigDialog> newConfigDialog{nullptr};
     RuleEntry rule{}, edit{};
 
     QHash<QString, QList<const PkgInfo *> > globalByName;

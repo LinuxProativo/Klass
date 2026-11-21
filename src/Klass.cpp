@@ -6,12 +6,10 @@
 #include <QDir>
 #include <QLineEdit>
 #include <QMessageBox>
-#include <QStandardPaths>
 
 #include <About.hpp>
 #include <ChangeLog.hpp>
 #include <Debug.hpp>
-#include <InstallPackage.hpp>
 #include <Klass.hpp>
 #include <Packages.hpp>
 #include <SettingsDialog.hpp>
@@ -25,7 +23,7 @@
  */
 Klass::Klass(QWidget *parent) : QWidget(parent) {
     this->setWindowTitle(tr("Klass Package Manager"));
-    this->setWindowIcon(QIcon(DefaultPath::defaultPath("klass.png")));
+    this->setWindowIcon(QIcon(DefaultPath::defaultPath("klass.svg")));
     this->setAttribute(Qt::WA_StaticContents);
 
     terminalDialog = new Terminal(this);
@@ -67,6 +65,9 @@ Klass::Klass(QWidget *parent) : QWidget(parent) {
     btnApply = new Buttons(Icon::Id::Apply, tr("Apply Updates"));
     connect(btnApply, &Buttons::clicked, this, &Klass::onApplyTransaction);
 
+    btnNewConfig = new Buttons(Icon::Id::Exception, tr("Manage .new Configuration Files"));
+    connect(btnNewConfig, &Buttons::clicked, this, &Klass::onOpenNewConfigManager);
+
     btnSettings = new Buttons(Icon::Id::Settings, tr("Settings"));
     connect(btnSettings, &Buttons::clicked, this, &Klass::onOpenSettings);
 
@@ -75,9 +76,6 @@ Klass::Klass(QWidget *parent) : QWidget(parent) {
 
     btnAbout = new Buttons(Icon::Id::About, tr("About"));
     connect(btnAbout, &Buttons::clicked, this, &Klass::onShowAbout);
-
-    btnNewConfig = new Buttons(Icon::Id::New, tr("Manage .new Configuration Files"));
-    connect(btnNewConfig, &Buttons::clicked, this, &Klass::onOpenNewConfigManager);
 
     searchLayout = new QHBoxLayout(searchBar);
     searchLayout->addWidget(resetButton, 0, Qt::AlignRight | Qt::AlignVCenter);
@@ -352,7 +350,6 @@ void Klass::onOpenNewConfigManager() {
     newConfigDialog = new NewConfigDialog(pendingNewConfigFiles, helper, this);
     connect(newConfigDialog, &NewConfigDialog::applyResolutionRequested, this, &Klass::handleResolveNewConfig);
     newConfigDialog->show();
-    newConfigDialog = {}; // Ver se é a melhor opção, mas resolve.
 }
 
 /**
@@ -674,9 +671,8 @@ void Klass::onShowChangelog() {
  * @brief Handles the completion of the repository update process.
  */
 void Klass::onUpdateFinished() {
-    hasPendingMirrorUpdate = false;
     isCheckingUpdates = false;
-
+    hasPendingMirrorUpdate = false;
     if (mirrorManager)
         mirrorManager->pendingUpdate(false);
 
@@ -809,16 +805,6 @@ void Klass::handleEditRuleRequested(const RuleEntry &oldRule, const RuleEntry &n
 void Klass::handleAdminConfigSaveRequested(const QString &payload) {
     pendingAdminConfigPayload = payload;
     helper->setupHelper(PendingAction::SaveAdminConfig);
-}
-
-/**
- * @brief Processes a single package by its identifier.
- * @param file The name or path of the package to be processed.
- */
-void Klass::handlePackage(const QString &file) const {
-    auto *installDialog = new InstallPackage::Install(const_cast<Klass *>(this));
-    installDialog->setPackage(file);
-    installDialog->show();
 }
 
 /**
@@ -968,7 +954,7 @@ void Klass::changeEvent(QEvent *event) {
 }
 
 /**
- * @brief Handles window show event and notifies helper.
+ * @brief Handles window show event and initiates background data loading.
  * @param event The show event instance.
  */
 void Klass::showEvent(QShowEvent *event) {

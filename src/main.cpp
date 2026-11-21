@@ -21,7 +21,6 @@
 #include <QLibraryInfo>
 #include <QLocalServer>
 #include <QLocalSocket>
-#include <QLoggingCategory>
 #include <QProcess>
 #include <QTranslator>
 
@@ -264,11 +263,7 @@ int main(int argc, char *argv[]) {
             if (guiProcess.state() == QProcess::NotRunning)
                 toggleGui();
         } else if (!arg.isEmpty()) {
-            if (guiProcess.state() != QProcess::NotRunning) {
-                guiProcess.terminate();
-                guiProcess.waitForFinished(500);
-            }
-            toggleGui({"-p", arg});
+            QProcess::startDetached(QCoreApplication::applicationFilePath(), {"-p", arg});
         }
     });
 
