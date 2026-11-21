@@ -51,6 +51,7 @@ add_subdirectory("src/SingleApplication")
 include_directories(
         src
         src/Helper
+        src/InstallPackage
         src/Models
         src/PackageUtils
         src/RepositoryTab
@@ -66,6 +67,7 @@ include_directories(
 file(GLOB_RECURSE SRC_FILES CONFIGURE_DEPENDS
         src/*
         src/Helper/*
+        src/InstallPackage/*
         src/Models/*
         src/PackageUtils/*
         src/RepositoryTab/*
@@ -120,16 +122,13 @@ install(TARGETS ${PRG_NAME} RUNTIME DESTINATION bin)
 install(FILES ${QM_FILES} DESTINATION "${SHARE_DIR}/lang")
 install(DIRECTORY "${CMAKE_SOURCE_DIR}/mirrors" DESTINATION "${SHARE_DIR}")
 install(FILES "${CMAKE_SOURCE_DIR}/klass.svg" DESTINATION "${SHARE_DIR}")
-install(FILES "${CMAKE_SOURCE_DIR}/LICENSE" DESTINATION "${SHARE_DIR}")
+install(FILES "${CMAKE_SOURCE_DIR}/klass.svg" DESTINATION "share/pixmaps")
 install(FILES "${CMAKE_SOURCE_DIR}/appdata/klass.desktop" DESTINATION "share/applications")
 install(FILES "${CMAKE_SOURCE_DIR}/appdata/klass-installer.desktop" DESTINATION "share/applications")
 install(FILES "${CMAKE_SOURCE_DIR}/appdata/application-x-slackware.svg" DESTINATION "share/icons/hicolor/scalable/mimetypes")
 install(FILES "${CMAKE_SOURCE_DIR}/appdata/x-slackware-package.xml" DESTINATION "share/mime/packages")
-install(FILES "${CMAKE_SOURCE_DIR}/klass.svg" DESTINATION "share/pixmaps")
 
 install(DIRECTORY "${CMAKE_SOURCE_DIR}/icons"
         DESTINATION "${SHARE_DIR}"
         FILES_MATCHING PATTERN "*.svg" PATTERN "*.png"
 )
-
-install(FILES "${CMAKE_SOURCE_DIR}/icons/LICENSE" DESTINATION "${SHARE_DIR}/icons")
