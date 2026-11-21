@@ -85,12 +85,12 @@ public:
 
     static QStringList listPackageFiles(const QString &name, const QString &version);
 
+    static bool splitPackageParts(QStringView rawName, QString &outName, QString &outVersion);
+
 private:
     static void parsePackagesContent(const QString &content, QList<PkgInfo> &packageList);
 
     static QHash<QString, ChecksumEntry> parseRepoChecksums(const QString &repoPath);
-
-    static bool splitPackageParts(QStringView rawName, QString &outName, QString &outVersion);
 
     QHash<QString, QHash<QString, ChecksumEntry> > checksumCache{};
     QMap<QString, RepoData> availableCache{};

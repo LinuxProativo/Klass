@@ -42,6 +42,7 @@ set_source_files_properties(${TS_FILES} PROPERTIES
 qt6_add_translation(QM_FILES ${TS_FILES})
 
 find_package(ZLIB REQUIRED)
+find_package(LibArchive REQUIRED)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(LIBNOTIFY REQUIRED libnotify)
 pkg_check_modules(GPGME REQUIRED gpgme)
@@ -100,6 +101,7 @@ target_link_libraries(${PRG_NAME} PRIVATE
         Qt6::Widgets
         SingleApplication::SingleApplication
         ZLIB::ZLIB
+        LibArchive::LibArchive
         util
         ${LIBNOTIFY_LIBRARIES}
         ${GPGME_LIBRARIES}
