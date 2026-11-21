@@ -107,8 +107,6 @@ int main(int argc, char *argv[]) {
         Debug::msg("Starting standalone package installer", "Main", {pkgPath});
 
         Theme::applyTheme();
-        StatusIcons::init();
-
         auto *installer = new InstallPackage::Install();
         installer->setPackage(pkgPath);
         installer->show();
