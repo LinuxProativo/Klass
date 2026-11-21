@@ -16,118 +16,117 @@
 #include <Dialog.hpp>
 
 namespace InstallPackage {
+    /**
+     * @struct DependencyResolution
+     * @brief State of a package dependency resolved against the system and repositories.
+     */
+    struct DependencyResolution {
+        QString name{};
+        QString version{};
+        QString repo{};
+        bool isInstalled{false};
+        bool isAvailableInRepo{false};
+    };
 
-/**
- * @struct DependencyResolution
- * @brief State of a package dependency resolved against the system and repositories.
- */
-struct DependencyResolution {
-    QString name{};
-    QString version{};
-    QString repo{};
-    bool isInstalled{false};
-    bool isAvailableInRepo{false};
-};
+    /**
+     * @struct PackageMetadata
+     * @brief Extracted metadata from a Slackware package archive.
+     */
+    struct PackageMetadata {
+        QString name{};
+        QString version{};
+        QString cleanDescription{};
+        QStringList rawDependencies{};
+        QString buildTag{};
+        QString mappedRepository{};
+        bool hasSlackRequired{false};
+        bool isValid{false};
+    };
 
-/**
- * @struct PackageMetadata
- * @brief Extracted metadata from a Slackware package archive.
- */
-struct PackageMetadata {
-    QString name{};
-    QString version{};
-    QString cleanDescription{};
-    QStringList rawDependencies{};
-    QString buildTag{};
-    QString mappedRepository{};
-    bool isValid{false};
-};
+    /**
+     * @class PackageAnalyzerWorker
+     * @brief Background worker to parse package archives and resolve repository dependencies without blocking UI.
+     */
+    class PackageAnalyzerWorker final : public QObject {
+        Q_OBJECT
 
-/**
- * @class PackageAnalyzerWorker
- * @brief Background worker to parse package archives and resolve repository dependencies without blocking UI.
- */
-class PackageAnalyzerWorker final : public QObject {
-    Q_OBJECT
+    public:
+        explicit PackageAnalyzerWorker(QObject *parent = {}) : QObject(parent) {}
 
-public:
-    explicit PackageAnalyzerWorker(QObject *parent = nullptr);
+    public slots:
+        void analyze(const QString &packageFilePath);
 
-public slots:
-    void analyze(const QString &packageFilePath);
+    signals:
+        void analysisFinished(const PackageMetadata &metadata, bool isInstalled,
+                              const QString &installedVersion,
+                              const QList<DependencyResolution> &toInstallDeps,
+                              const QStringList &unresolvableDeps);
 
-signals:
-    void analysisFinished(const PackageMetadata &metadata, bool isInstalled,
-                          const QString &installedVersion,
-                          const QList<DependencyResolution> &toInstallDeps,
-                          const QStringList &unresolvableDeps);
+    private:
+        static PackageMetadata extractArchiveMetadata(const QString &filePath);
 
-private:
-    static PackageMetadata extractArchiveMetadata(const QString &filePath);
-    static QString resolveRepositoryForPackage(const QString &packageName, const QString &buildTag, QString &outCleanRepoName);
-    static bool findPackageInRepo(const QString &repoName, const QString &pkgName, QString &outVer);
-};
+        static QString resolveRepositoryForPackage(const QString &packageName, const QString &buildTag,
+                                                   QString &outCleanRepoName);
 
-/**
- * @class Install
- * @brief Standalone dialog for viewing package details, resolving dependencies, and executing install actions.
- */
-class Install final : public Dialog {
-    Q_OBJECT
+        static bool findPackageInRepo(const QString &repoName, const QString &pkgName, QString &outVer);
 
-public:
-    explicit Install(QWidget *parent = nullptr);
-    ~Install() override;
+        static QStringList findPackageDepsInRepo(const QString &repoName, const QString &pkgName,
+                                                 const QString &pkgVersion, bool &outFoundPkg);
+    };
 
-    void setPackage(const QString &packageFilePath);
+    /**
+     * @class Install
+     * @brief Standalone dialog for viewing package details, resolving dependencies, and executing install actions.
+     */
+    class Install final : public Dialog {
+        Q_OBJECT
 
-signals:
-    void requestAnalysis(const QString &packageFilePath);
+    public:
+        explicit Install(QWidget *parent = nullptr);
 
-private slots:
-    void onAnalysisFinished(const PackageMetadata &meta, bool installed,
-                            const QString &installedVer,
-                            const QList<DependencyResolution> &toInstallDeps,
-                            const QStringList &unresolvableDeps);
+        ~Install() override;
 
-private:
-    void setupUi();
+        void setPackage(const QString &packageFilePath);
 
-    QString currentPackagePath{};
-    PackageMetadata metadata{};
+    signals:
+        void requestAnalysis(const QString &packageFilePath);
 
-    bool isInstalled{false};
-    QString installedVersion{};
-    QList<DependencyResolution> dependenciesToInstall{};
-    QStringList unresolvableDependencies{};
+    private slots:
+        void onAnalysisFinished(const PackageMetadata &meta, bool installed,
+                                const QString &installedVer,
+                                const QList<DependencyResolution> &toInstallDeps,
+                                const QStringList &unresolvableDeps);
 
-    // Top Header: Name on the left, Status on the right
-    QLabel *lblName{};
-    QLabel *lblStatusRight{};
-    QLabel *lblVersionAndRepo{};
+    private:
+        QString currentPackagePath{};
+        PackageMetadata metadata{};
 
-    // Missing unresolvable dependencies container (red)
-    QWidget *missingBox{};
-    QLabel *lblMissingTitle{};
-    QLabel *lblMissingList{};
+        bool isInstalled{false};
+        QString installedVersion{};
+        QList<DependencyResolution> dependenciesToInstall{};
+        QStringList unresolvableDependencies{};
 
-    // Resolvable dependencies container (to be installed from repo)
-    QWidget *toInstallBox{};
-    QLabel *lblToInstallTitle{};
-    QLabel *lblToInstallList{};
+        QLabel *lblName{};
+        QLabel *lblStatusRight{};
+        QLabel *lblVersionAndRepo{};
 
-    // Description text edit
-    QTextEdit *txtDescription{};
+        QWidget *missingBox{};
+        QLabel *lblMissingTitle{};
+        QLabel *lblMissingList{};
 
-    // Bottom action buttons
-    QPushButton *btnAction{};
-    QPushButton *btnRemove{};
-    QPushButton *btnCancel{};
+        QWidget *toInstallBox{};
+        QLabel *lblToInstallTitle{};
+        QLabel *lblToInstallList{};
 
-    QThread workerThread;
-    PackageAnalyzerWorker *worker{};
-};
+        QTextEdit *txtDescription{};
 
-} // namespace InstallPackage
+        QPushButton *btnAction{};
+        QPushButton *btnRemove{};
+        QPushButton *btnCancel{};
 
-#endif // INSTALLPACKAGE_HPP
+        QThread workerThread;
+        PackageAnalyzerWorker *worker{};
+    };
+}
+
+#endif
