@@ -1,6 +1,6 @@
 [Desktop Entry]
-Name=Install Slackware Package
-Name[pt_BR]=Instalar Pacote Slackware
+Name=Slackware Package Installer
+Name[pt_BR]=Instalador de Pacote Slackware
 Comment=Install package using Klass Package Manager
 Comment[pt_BR]=Instalar pacote usando o Gerenciador de Pacotes Klass
 Exec=klass -p %f
