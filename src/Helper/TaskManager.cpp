@@ -86,11 +86,6 @@ void TaskManager::startCommand(const QString &cmd, const QStringList &args) {
         _exit(EXIT_FAILURE);
     }
 
-    if (notifier) {
-        notifier->deleteLater();
-        notifier = nullptr;
-    }
-
     notifier = new QSocketNotifier(masterFd, QSocketNotifier::Read, this);
 
     connect(notifier, &QSocketNotifier::activated, this, [this] {

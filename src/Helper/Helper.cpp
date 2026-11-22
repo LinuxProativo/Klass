@@ -22,8 +22,6 @@
 #include <sys/types.h>
 #include <unistd.h>
 
-#define WRITE(ok, ok_msg, err_msg) ((ok ? QByteArray(LOG) + ok_msg : QByteArray(ERROR) + err_msg) + SEP)
-
 /**
  * @brief Constructs the helper service and initializes the local socket server.
  * @param parent Parent object.
@@ -71,115 +69,86 @@ Helper::Helper(QObject *parent) : QObject(parent) {
                     helperUtils->setOperationCancelled(false);
                     helperUtils->performUpdate(clientSocket);
                 } else if (raw.startsWith("SETMIRROR:")) {
-                    if (const QString url = QString::fromUtf8(raw.mid(10)).trimmed(); !url.isEmpty()) {
-                        const bool ok = Mirrors::setActive(url);
-                        clientSocket->write(WRITE(ok, "Mirror updated", "Failed to update mirror"));
-                    }
+                    if (!Mirrors::setActive(QString::fromUtf8(raw.mid(10)).trimmed()))
+                        clientSocket->write(QByteArray(ERROR) + "Failed to update mirror" + SEP);
                 } else if (raw.startsWith("ENABLEREPOS:")) {
-                    for (const auto p = QString::fromUtf8(raw.mid(12)).trimmed().split(';', Qt::SkipEmptyParts);
-                         const QString &part: p) {
+                    for (const QString &part: QString::fromUtf8(raw.mid(12)).trimmed().split(';', Qt::SkipEmptyParts)) {
                         const int sep = static_cast<int>(part.indexOf('='));
-                        if (sep <= 0)
-                            continue;
-                        const Mirrors::MirrorPlusEntry entry{part.left(sep), part.mid(sep + 1)};
-                        const bool ok = Mirrors::enable(entry);
-                        clientSocket->write(WRITE(ok, "Repo enabled", "Failed to enable repo"));
+                        if (!Mirrors::enable({part.left(sep), part.mid(sep + 1)}))
+                            clientSocket->write(QByteArray(ERROR) + "Failed to enable repo" + SEP);
                     }
                 } else if (raw.startsWith("SETOFFICIALBRANCHES:")) {
-                    const QString payload = QString::fromUtf8(raw.mid(20)).trimmed();
                     Mirrors::OfficialBranches branches;
-                    for (const auto &part: payload.split(';', Qt::SkipEmptyParts)) {
+                    for (const QString &part: QString::fromUtf8(raw.mid(20)).trimmed().split(';', Qt::SkipEmptyParts)) {
                         const QStringList kv = part.split('=');
-                        if (kv.size() != 2) continue;
-                        const bool v = kv[1].trimmed().compare(QLatin1String("true"), Qt::CaseInsensitive) == 0 ||
-                                       kv[1].trimmed() == QLatin1String("1");
+                        const bool v = kv[1] == QLatin1String("true");
                         if (kv[0] == QLatin1String("pasture")) branches.pasture = v;
                         else if (kv[0] == QLatin1String("testing")) branches.testing = v;
                         else if (kv[0] == QLatin1String("extra")) branches.extra = v;
                     }
-                    const bool ok = Mirrors::setOfficialBranches(branches);
-                    clientSocket->write(WRITE(ok, "Official branches updated", "Failed to update official branches"));
+                    if (!Mirrors::setOfficialBranches(branches))
+                        clientSocket->write(QByteArray(ERROR) + "Failed to update official branches" + SEP);
                 } else if (raw.startsWith("SETREPOVERIFICATION:")) {
-                    const QString payload = QString::fromUtf8(raw.mid(20)).trimmed();
-                    if (const QStringList parts = payload.split(','); parts.size() == 5) {
-                        RepoVerificationEntry entry;
-                        entry.repo = parts[0];
-                        entry.verifySig = parts[1] == QLatin1String("true") || parts[1] == QLatin1String("1");
-                        entry.verifyChecksumSig = parts[2] == QLatin1String("true") || parts[2] == QLatin1String("1");
-                        entry.verifyChecksum = parts[3] == QLatin1String("true") || parts[3] == QLatin1String("1");
-                        entry.preferredChecksum = parts[4];
-                        const bool ok = RepoVerificationManager::saveVerification(entry);
-                        clientSocket->write(WRITE(ok, "Repo verification updated", "No update repo verification"));
-                    }
+                    const QStringList parts = QString::fromUtf8(raw.mid(20)).trimmed().split(',');
+                    const RepoVerificationEntry entry{
+                        parts[0],
+                        parts[1] == QLatin1String("true"),
+                        parts[2] == QLatin1String("true"),
+                        parts[3] == QLatin1String("true"),
+                        parts[4]
+                    };
+                    if (!RepoVerificationManager::saveVerification(entry))
+                        clientSocket->write(QByteArray(ERROR) + "Failed to update repo verification" + SEP);
                 } else if (raw.startsWith("DISABLEREPOS:")) {
-                    for (const auto names = QString::fromUtf8(raw.mid(13)).trimmed().split(';', Qt::SkipEmptyParts);
-                         const QString &name: names) {
+                    for (const QString &name: QString::fromUtf8(raw.mid(13)).trimmed().split(';', Qt::SkipEmptyParts)) {
                         RepoVerificationManager::removeVerification(name);
-                        const bool ok = Mirrors::disable(name);
-                        clientSocket->write(WRITE(ok, "Repo disabled", "Failed to disable repo"));
+                        if (!Mirrors::disable(name))
+                            clientSocket->write(QByteArray(ERROR) + "Failed to disable repo" + SEP);
                     }
                 } else if (raw.startsWith("ADDRULE:")) {
-                    const QString payload = QString::fromUtf8(raw.mid(8)).trimmed();
-                    if (const QStringList parts = payload.split(','); parts.size() == 4) {
-                        const RuleEntry rule{parts[0], parts[1], parts[2], parts[3]};
-                        const bool ok = RulesManager::addRule(rule);
-                        clientSocket->write(WRITE(ok, "Rule added", "No rule added") + "UPDATE_RULES" + SEP);
-                    }
+                    const QStringList parts = QString::fromUtf8(raw.mid(8)).trimmed().split(',');
+                    if (!RulesManager::addRule({parts[0], parts[1], parts[2], parts[3]}))
+                        clientSocket->write(QByteArray(ERROR) + "Failed to add rule" + SEP);
+                    clientSocket->write(QByteArray("UPDATE_RULES") + SEP);
                 } else if (raw.startsWith("DELRULES:")) {
-                    const QString payload = QString::fromUtf8(raw.mid(9)).trimmed();
-                    QList<RuleEntry> rulesToToRemove;
-                    for (const auto rules = payload.split(';', Qt::SkipEmptyParts); const QString &block: rules) {
-                        if (const QStringList parts = block.split(','); parts.size() == 4)
-                            rulesToToRemove.append(RuleEntry{parts[0], parts[1], parts[2], parts[3]});
+                    QList<RuleEntry> rulesToRemove;
+                    for (const QString &block: QString::fromUtf8(raw.mid(9)).trimmed().split(';', Qt::SkipEmptyParts)) {
+                        const QStringList parts = block.split(',');
+                        rulesToRemove.append({parts[0], parts[1], parts[2], parts[3]});
                     }
-                    const bool ok = RulesManager::removeRules(rulesToToRemove);
-                    clientSocket->write(WRITE(ok, "Rules removed", "No rules removed") + "UPDATE_RULES" + SEP);
+                    if (!RulesManager::removeRules(rulesToRemove))
+                        clientSocket->write(QByteArray(ERROR) + "Failed to remove rules" + SEP);
+                    clientSocket->write(QByteArray("UPDATE_RULES") + SEP);
                 } else if (raw.startsWith("EDITRULE:")) {
-                    const QString payload = QString::fromUtf8(raw.mid(9)).trimmed();
-                    if (const QStringList tuples = payload.split('|'); tuples.size() == 2) {
-                        const QStringList oldParts = tuples[0].split(',');
-                        const QStringList newParts = tuples[1].split(',');
-                        if (oldParts.size() == 4 && newParts.size() == 4) {
-                            const RuleEntry oldRule{oldParts[0], oldParts[1], oldParts[2], oldParts[3]};
-                            const RuleEntry newRule{newParts[0], newParts[1], newParts[2], newParts[3]};
-                            const bool ok = RulesManager::editRule(oldRule, newRule);
-                            clientSocket->write(WRITE(ok, "Rule edited", "No rule edited") + "UPDATE_RULES" + SEP);
-                        }
-                    }
+                    const QStringList tuples = QString::fromUtf8(raw.mid(9)).trimmed().split('|');
+                    const QStringList oldParts = tuples[0].split(',');
+                    const QStringList newParts = tuples[1].split(',');
+                    const RuleEntry oldRule{oldParts[0], oldParts[1], oldParts[2], oldParts[3]};
+                    const RuleEntry newRule{newParts[0], newParts[1], newParts[2], newParts[3]};
+                    if (!RulesManager::editRule(oldRule, newRule))
+                        clientSocket->write(QByteArray(ERROR) + "Failed to edit rule" + SEP);
+                    clientSocket->write(QByteArray("UPDATE_RULES") + SEP);
                 } else if (raw.startsWith("TRANSACTION:")) {
                     const QString payload = QString::fromUtf8(raw.mid(12));
                     QList<TransactionPkg> transactionList;
 
                     for (const QString &actionBlock: payload.split(';', Qt::SkipEmptyParts)) {
                         const int eqIdx = static_cast<int>(actionBlock.indexOf('='));
-                        if (eqIdx == -1) continue;
-
                         const QString actionType = actionBlock.left(eqIdx);
-                        const QStringList pkgs = actionBlock.mid(eqIdx + 1).split(',', Qt::SkipEmptyParts);
-                        for (const QString &pkgStr: pkgs) {
-                            if (const QStringList parts = pkgStr.split('|'); parts.size() >= 8) {
-                                TransactionPkg tp;
-                                tp.action = actionType;
-                                tp.name = parts[0];
-                                tp.version = parts[1];
-                                tp.repo = parts[2];
-                                tp.category = parts[3];
-                                tp.url = parts[4];
-                                tp.ascUrl = parts[5];
-                                tp.md5 = parts[6];
-                                tp.ascMd5 = parts[7];
-
-                                transactionList.append(tp);
-                            }
+                        for (const QString &pkgStr: actionBlock.mid(eqIdx + 1).split(',', Qt::SkipEmptyParts)) {
+                            const QStringList parts = pkgStr.split('|');
+                            transactionList.append({
+                                actionType, parts[0], parts[1], parts[2],
+                                parts[3], parts[4], parts[5], parts[6], parts[7]
+                            });
                         }
                     }
 
                     helperUtils->setOperationCancelled(false);
                     helperUtils->processTransaction(clientSocket, task, transactionList);
                 } else if (raw.startsWith("SETADMINCONFIG:")) {
-                    const QString payload = QString::fromUtf8(raw.mid(15)).trimmed();
-                    const bool ok = AdminConfigManager::savePayload(payload);
-                    clientSocket->write(WRITE(ok, "Admin config saved", "Failed to save admin config") + SEP);
+                    if (!AdminConfigManager::savePayload(QString::fromUtf8(raw.mid(15)).trimmed()))
+                        clientSocket->write(QByteArray(ERROR) + "Failed to save admin config" + SEP);
                 } else if (raw.startsWith("RESOLVENEWCONFIG:")) {
                     const QString payload = QString::fromUtf8(raw.mid(17)).trimmed();
                     bool allOk = true, backupOrig = true;
@@ -219,31 +188,28 @@ Helper::Helper(QObject *parent) : QObject(parent) {
                         }
                     }
 
-                    clientSocket->write(WRITE(allOk, "Conf files updated", "Failed to update conf files")
-                                        + QByteArray("RESOLVE_NEW_CONFIG_DONE") + SEP);
+                    if (!allOk)
+                        clientSocket->write(QByteArray(ERROR) + "Failed to update conf files" + SEP);
+                    clientSocket->write(QByteArray("RESOLVE_NEW_CONFIG_DONE") + SEP);
                 } else if (raw.startsWith("READ_CONFIG_FILES:")) {
-                    const QString payload = QString::fromUtf8(raw.mid(18)).trimmed();
-                    const QStringList parts = payload.split(u'|');
+                    const QStringList parts = QString::fromUtf8(raw.mid(18)).trimmed().split(u'|');
+                    const QString &oldPath = parts[0], &newPath = parts[1];
 
-                    if (parts.size() == 2) {
-                        const QString &oldPath = parts[0], &newPath = parts[1];
+                    if (newPath.startsWith(QLatin1String("/etc/")) &&
+                        (oldPath.isEmpty() || oldPath.startsWith(QLatin1String("/etc/")))) {
+                        QByteArray oldContent, newContent;
 
-                        if (newPath.startsWith(QLatin1String("/etc/")) &&
-                            (oldPath.isEmpty() || oldPath.startsWith(QLatin1String("/etc/")))) {
-                            QByteArray oldContent, newContent;
+                        if (QFile fOld(oldPath); fOld.open(QIODevice::ReadOnly))
+                            oldContent = fOld.readAll();
 
-                            if (QFile fOld(oldPath); fOld.open(QIODevice::ReadOnly))
-                                oldContent = fOld.readAll();
+                        if (QFile fNew(newPath); fNew.open(QIODevice::ReadOnly))
+                            newContent = fNew.readAll();
 
-                            if (QFile fNew(newPath); fNew.open(QIODevice::ReadOnly))
-                                newContent = fNew.readAll();
+                        const QByteArray resp = QByteArray("ROOT_CONFIG_DATA:") + oldContent.toBase64() + "|" +
+                                                newContent.toBase64() + "|" + oldPath.toUtf8() + "|" +
+                                                newPath.toUtf8() + SEP;
 
-                            const QByteArray resp = QByteArray("ROOT_CONFIG_DATA:") + oldContent.toBase64() + "|" +
-                                                    newContent.toBase64() + "|" + oldPath.toUtf8() + "|" +
-                                                    newPath.toUtf8() + SEP;
-
-                            clientSocket->write(resp);
-                        }
+                        clientSocket->write(resp);
                     }
                 } else if (raw.startsWith(INPUT_CHAR)) {
                     task->sendInput(raw.mid(INPUT_SIZE));
@@ -263,16 +229,14 @@ Helper::Helper(QObject *parent) : QObject(parent) {
  * Destructor for Helper
  */
 Helper::~Helper() {
-    if (helperUtils)
-        helperUtils->setOperationCancelled(true);
+    helperUtils->setOperationCancelled(true);
 
     if (clientSocket) {
         clientSocket->disconnectFromServer();
         clientSocket->abort();
     }
 
-    if (server)
-        server->close();
+    server->close();
 }
 
 /**

@@ -826,13 +826,11 @@ QString HelperUtils::calculateLocalMd5(const QString &filePath) {
 bool HelperUtils::checkSocketCancellation(QLocalSocket *socket, bool &cancelledFlag) {
     if (cancelledFlag) return true;
 
-    if (socket) {
-        socket->waitForReadyRead(0);
+    socket->waitForReadyRead(0);
 
-        if (const QByteArray buffer = socket->readAll(); buffer.contains("CANCEL_OPERATION")) {
-            cancelledFlag = true;
-            return true;
-        }
+    if (const QByteArray buffer = socket->readAll(); buffer.contains("CANCEL_OPERATION")) {
+        cancelledFlag = true;
+        return true;
     }
     return false;
 }

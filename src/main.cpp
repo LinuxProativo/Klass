@@ -117,7 +117,7 @@ int main(int argc, char *argv[]) {
         loadTranslations(qtTranslator, translator, true);
 
         Theme::applyTheme();
-        auto *installer = new InstallPackage::Install();
+        auto *installer = new InstallPackage();
         installer->setPackage(pkgPath);
         installer->show();
 
