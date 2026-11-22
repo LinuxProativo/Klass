@@ -68,9 +68,15 @@ class Packages : public QObject {
     Q_OBJECT
 
 public:
-    explicit Packages(QObject *object = nullptr);
+    explicit Packages(QObject *object = nullptr, bool autoLoad = true);
 
-    void loadPackages();
+    void loadPackages(bool withChecksums = true);
+
+    static QHash<QString, QHash<QString, ChecksumEntry> > loadAllChecksums(const QStringList &repoNames);
+
+    void setChecksumCache(QHash<QString, QHash<QString, ChecksumEntry> > cache) {
+        checksumCache = std::move(cache);
+    }
 
     [[nodiscard]] ChecksumEntry getChecksumEntry(const QString &repo, const QString &package,
                                                  const QString &version, FileFormat format = FileFormat::Package) const;

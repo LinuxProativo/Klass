@@ -53,3 +53,16 @@ bool CategoryFilterProxyModel::filterAcceptsRow(const int sourceRow, const QMode
 
     return true;
 }
+
+/**
+ * @brief Sorts the proxy model unless skipped because source rows are already pre-sorted.
+ * @param column Column index to sort.
+ * @param order Sort order.
+ */
+void CategoryFilterProxyModel::sort(const int column, const Qt::SortOrder order) {
+    if (skipNextSort) {
+        skipNextSort = false;
+        return;
+    }
+    QSortFilterProxyModel::sort(column, order);
+}

@@ -26,9 +26,9 @@ namespace RepoUtils {
      * @param raw View over the raw text to normalize.
      * @return A newly built string with normalized internal whitespace.
      */
-    QString normalizeSpaces(const QStringView raw) {
-        if (raw.startsWith(u' '))
-            return normalizeSpaces(raw.mid(1));
+    QString normalizeSpaces(QStringView raw) {
+        while (raw.startsWith(u' '))
+            raw = raw.mid(1);
 
         QString normalized;
         normalized.reserve(raw.size());
@@ -46,7 +46,6 @@ namespace RepoUtils {
             }
         }
 
-        normalized.squeeze();
         return normalized;
     }
 

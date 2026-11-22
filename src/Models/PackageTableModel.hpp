@@ -56,6 +56,10 @@ public:
 
     void setRows(QList<PackageRowData> rows);
 
+    void reserveRows(int count);
+
+    void appendRows(QList<PackageRowData> rows);
+
     [[nodiscard]] PackageRowData &rowAt(const int row) { return m_rows[row]; }
 
     [[nodiscard]] const PackageRowData &rowAt(const int row) const { return m_rows.at(row); }

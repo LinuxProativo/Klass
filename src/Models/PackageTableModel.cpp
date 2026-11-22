@@ -119,6 +119,37 @@ void PackageTableModel::setRows(QList<PackageRowData> rows) {
 }
 
 /**
+ * @brief Pre-allocates internal row storage to avoid reallocations during batch loading.
+ * @param count Total expected row count.
+ */
+void PackageTableModel::reserveRows(const int count) {
+    if (count > 0)
+        m_rows.reserve(count);
+}
+
+/**
+ * @brief Appends a batch of package rows incrementally without resetting the model.
+ * @param rows Batch of package data items to append.
+ */
+void PackageTableModel::appendRows(QList<PackageRowData> rows) {
+    if (rows.isEmpty())
+        return;
+
+    const int first = static_cast<int>(m_rows.size());
+    const int last = first + static_cast<int>(rows.size()) - 1;
+
+    beginInsertRows(QModelIndex(), first, last);
+    if (m_rows.isEmpty()) {
+        m_rows = std::move(rows);
+    } else {
+        m_rows.reserve(m_rows.size() + rows.size());
+        for (auto &row: rows)
+            m_rows.append(std::move(row));
+    }
+    endInsertRows();
+}
+
+/**
  * @brief Notifies the view that data across a row has changed.
  * @param row The zero-based index of the updated data row.
  */

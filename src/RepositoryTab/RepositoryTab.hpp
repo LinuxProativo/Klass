@@ -70,7 +70,15 @@ public:
 
     ~RepositoryTab() override;
 
+    static QList<PackageRowData> buildTableRows(const QList<const PkgInfo *> &pkgs,
+                                                const QString &repoContext,
+                                                bool attachTestingEnabled,
+                                                const QHash<PkgKey, RuleSt> &ruleStatuses,
+                                                QStringList *outSortedCategories = nullptr);
+
     void fillTable(const QList<const PkgInfo *> &pkgs);
+
+    void fillTableAsync(QList<PackageRowData> rows, const QStringList &sortedCategories);
 
     void setMirrorMap(const QMap<QString, QString> &mMap) { mirrorMap = mMap; }
 
@@ -78,7 +86,7 @@ public:
 
     void updatePackageStatusBatch(const QList<PendingPkg> &pkgs, PkgStatus st) const;
 
-    void refreshTable() const;
+    void refreshTable();
 
     void setGlobalPackages(const QHash<QString, QList<const PkgInfo *> > *all) { globalByName = all; }
 
@@ -95,7 +103,11 @@ signals:
 
     void packageUnselectRequested(const QList<PendingPkg> &pkgs);
 
+    void batchLoadingFinished();
+
 private:
+    void processNextBatch();
+
     void executeCommand(ActionType cmd);
 
     void onInstallShortcut() { executeCommand(ActionType::Install); }
@@ -149,6 +161,7 @@ private:
     QStringListModel *fileModel{};
     QVBoxLayout *layout{}, *repoLayout{};
     QWidget *detailsPanel{};
+    QTimer *batchTimer{};
 
     CategoryFilterProxyModel *proxyModel{};
     Packages *packagesManager{};
@@ -160,12 +173,15 @@ private:
     QString activeFileSignature{}, selectedPkgName{}, selectedPkgVersion{};
     QHash<PkgKey, RuleSt> ruleStatuses{};
     const QHash<QString, QList<const PkgInfo *> > *globalByName{nullptr};
+    QList<PackageRowData> pendingRows{};
     QMap<QString, QString> mirrorMap{};
     QMultiHash<QString, int> nameRowIndex{};
     QTextBlockFormat depMidFormat{}, depLastFormat{}, descFormat{}, fieldFormat{};
     QTextCharFormat boldFormat{}, normalFormat{};
+    bool batchFirstChunk{true};
     bool showCategories{false};
     bool selectedPkgInstalled{false};
+    int pendingOffset{0};
 };
 
 #endif

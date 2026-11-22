@@ -6,9 +6,13 @@
 #ifndef KLASS_HPP
 #define KLASS_HPP
 
+#include <atomic>
+#include <memory>
+
 #include <QHash>
 #include <QPointer>
 #include <QTabWidget>
+#include <QThread>
 #include <QTimer>
 
 #include <Buttons.hpp>
@@ -26,6 +30,21 @@
 #include <Terminal.hpp>
 
 /**
+ * @struct QueuedTabData
+ * @brief Holds pre-built rows and metadata for a repository tab waiting for sequential insertion.
+ */
+struct QueuedTabData {
+    QString repoKey{};
+    QString tabTitle{};
+    bool hasCategories{false};
+    bool attachTestingEnabled{false};
+    QMap<QString, QString> mirrorMap{};
+    QHash<PkgKey, RuleSt> ruleStatuses{};
+    QList<PackageRowData> rows{};
+    QStringList sortedCategories{};
+};
+
+/**
  * @class Klass
  * @brief Main application window managing the layout and interface components.
  */
@@ -34,6 +53,8 @@ class Klass final : public QWidget {
 
 public:
     explicit Klass(QWidget *parent = nullptr);
+
+    ~Klass() override;
 
     void onUpdateAvailable();
 
@@ -62,7 +83,17 @@ private:
 
     void reloadRules() const;
 
-    void loadRepositoryTabs();
+    void loadRepositoryTabs(bool reloadPackages = false);
+
+    void stopAsyncLoad();
+
+    void enqueuePreparedTab(quint64 gen, QueuedTabData tabData);
+
+    void startNextQueuedTab();
+
+    void onTabBatchFinished(quint64 gen);
+
+    void onAsyncLoadFinished();
 
     void connectTabSignals(const RepositoryTab *tab) const;
 
@@ -138,10 +169,12 @@ private:
     QPointer<NewConfigDialog> newConfigDialog{nullptr};
     RuleEntry rule{}, edit{};
 
+    std::shared_ptr<const QList<PkgInfo>> orphanStorage{};
+    QHash<PkgKey, RuleSt> currentRuleStatuses{};
     QHash<QString, QList<const PkgInfo *> > globalByName;
     QList<PendingPkg> pendingInstalls{}, pendingReinstalls{}, pendingRemoves{}, pendingUpdates{};
-    QList<PkgInfo> orphanAndExtraPackages{};
     QList<const PkgInfo *> allPackages{};
+    QList<QueuedTabData> queuedTabs{};
     QList<Mirrors::MirrorPlusEntry> pendingRepoEnable{};
     QList<NewConfigFileItem> pendingNewConfigFiles{};
     QList<RuleEntry> pendingRules{};
@@ -151,6 +184,11 @@ private:
     QString pendingMirrorUrl{}, pendingAdminConfigPayload{}, pendingNewConfigPayload{};
     Mirrors::OfficialBranches pendingOfficialBranches{};
     RepoVerificationEntry pendingRepoVerification{};
+
+    QThread *loadThread{nullptr};
+    std::shared_ptr<std::atomic<bool>> loadCancelFlag{};
+    quint64 loadGeneration{0};
+    bool batchInProgress{false}, workerLoadFinished{false};
     bool updateNotificationShown{false}, started{false}, hasPendingMirrorUpdate{false}, isCheckingUpdates{false};
 };
 

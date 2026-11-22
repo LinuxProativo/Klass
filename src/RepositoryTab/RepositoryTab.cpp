@@ -15,6 +15,8 @@
 #include <RepositoryTabUtils.hpp>
 #include <Utils.hpp>
 
+#include <algorithm>
+
 /**
  * @brief Constructs a new Repository Tab.
  * @param parent The parent widget.
@@ -139,12 +141,21 @@ RepositoryTab::RepositoryTab(QWidget *parent, const bool isvisible, Packages *pa
     descFormat.setLineHeight(100, QTextBlockFormat::ProportionalHeight);
     boldFormat.setFontWeight(QFont::Bold);
     normalFormat.setFontWeight(QFont::Normal);
+
+    batchTimer = new QTimer(this);
+    batchTimer->setSingleShot(true);
+    batchTimer->setInterval(2);
+    connect(batchTimer, &QTimer::timeout, this, &RepositoryTab::processNextBatch);
 }
 
 /**
  * @brief Destructor releasing internal model structures immediately.
  */
 RepositoryTab::~RepositoryTab() {
+    if (batchTimer)
+        batchTimer->stop();
+    pendingRows.clear();
+    pendingRows.squeeze();
     nameRowIndex.clear();
 }
 
@@ -454,20 +465,20 @@ void RepositoryTab::appendDependencyField(QTextCursor cursor, const QString &lab
 }
 
 /**
- * @brief Fills the package model with the provided package pointer list without allocating duplicate strings.
- * @param pkgs List containing pointers to package information stored in the main package catalog.
+ * @brief Thread-safe helper that groups packages and constructs sorted table rows off the GUI thread.
+ * @param pkgs List of package pointers belonging to the target repository tab.
+ * @param repoContext Repository context name (or ALL_REPOSITORIES).
+ * @param attachTestingEnabled Whether testing branch is attached to official.
+ * @param ruleStatuses Pre-resolved rule statuses map.
+ * @param outSortedCategories Optional output list receiving sorted category names.
+ * @return Pre-sorted list of PackageRowData ready for incremental model insertion.
  */
-void RepositoryTab::fillTable(const QList<const PkgInfo *> &pkgs) {
-    proxyModel->setSourceModel(nullptr);
-    packageTable->block();
-
-    if (showCategories) {
-        catModel->clear();
-        catModel->setHorizontalHeaderLabels({tr("Categories")});
-    }
-
-    const QString curRepo = this->property("repoName").toString();
-    const bool isMultiple = curRepo == ALL_REPOSITORIES;
+QList<PackageRowData> RepositoryTab::buildTableRows(const QList<const PkgInfo *> &pkgs,
+                                                    const QString &repoContext,
+                                                    const bool attachTestingEnabled,
+                                                    const QHash<PkgKey, RuleSt> &ruleStatuses,
+                                                    QStringList *outSortedCategories) {
+    const bool isMultiple = (repoContext == ALL_REPOSITORIES);
 
     auto statusOf = [&](const PkgInfo *p) -> RuleSt {
         return ruleStatuses.value({p->name, p->version, p->repoName}, RuleSt::Normal);
@@ -484,7 +495,6 @@ void RepositoryTab::fillTable(const QList<const PkgInfo *> &pkgs) {
     QSet<QString> categories;
     QList<PackageRowData> rows;
     rows.reserve(groupedPackages.size());
-    const bool attachTestingEnabled = this->property("attachTesting").toBool();
 
     for (const QList<const PkgInfo *> &pkgVersions: std::as_const(groupedPackages)) {
         if (pkgVersions.isEmpty())
@@ -549,29 +559,124 @@ void RepositoryTab::fillTable(const QList<const PkgInfo *> &pkgs) {
 
         rows.append(std::move(row));
 
-        if (showCategories && !categorySource.isEmpty())
+        if (outSortedCategories && !categorySource.isEmpty())
             categories.insert(categorySource);
     }
 
+    std::sort(rows.begin(), rows.end(), [](const PackageRowData &a, const PackageRowData &b) {
+        return QString::compare(a.name, b.name, Qt::CaseSensitive) < 0;
+    });
+
+    if (outSortedCategories) {
+        *outSortedCategories = categories.values();
+        outSortedCategories->sort();
+    }
+
+    return rows;
+}
+
+/**
+ * @brief Populates the package table asynchronously in batches from pre-built rows.
+ * @param rows Pre-built and pre-sorted list of package rows.
+ * @param sortedCategories Sorted list of category names for the navigation tree.
+ */
+void RepositoryTab::fillTableAsync(QList<PackageRowData> rows, const QStringList &sortedCategories) {
+    if (batchTimer)
+        batchTimer->stop();
+
     if (showCategories) {
+        catModel->clear();
+        catModel->setHorizontalHeaderLabels({tr("Categories")});
+
         auto *root = new QStandardItem(tr("Overview")); //NOLINT
-        QStringList sortedCats = categories.values();
-        sortedCats.sort();
-        for (const QString &cat: sortedCats)
+        for (const QString &cat: sortedCategories)
             root->appendRow(new QStandardItem(cat));
         catModel->appendRow(root);
         catList->expandAll();
     }
 
-    packageModel->setRows(std::move(rows));
-    proxyModel->setSourceModel(packageModel);
-    packageTable->ublock();
-    packageTable->sortByColumn(1, Qt::AscendingOrder);
+    packageTable->setSortingEnabled(false);
+    packageTable->horizontalHeader()->setSortIndicator(1, Qt::AscendingOrder);
+
+    packageModel->clear();
+    packageModel->reserveRows(static_cast<int>(rows.size()));
+
+    nameRowIndex.clear();
+    nameRowIndex.reserve(static_cast<int>(rows.size()));
+
+    pendingRows = std::move(rows);
+    pendingOffset = 0;
+    batchFirstChunk = true;
+
+    processNextBatch();
+}
+
+/**
+ * @brief Appends one batch of rows to the table model and schedules the next tick until finished.
+ */
+void RepositoryTab::processNextBatch() {
+    constexpr int firstBatchSize = 100;
+    constexpr int nextBatchSize = 400;
+
+    const int total = static_cast<int>(pendingRows.size());
+    if (pendingOffset < total) {
+        const int chunkSize = batchFirstChunk ? firstBatchSize : nextBatchSize;
+        const int end = qMin(pendingOffset + chunkSize, total);
+
+        QList<PackageRowData> batch;
+        batch.reserve(end - pendingOffset);
+        for (int i = pendingOffset; i < end; ++i)
+            batch.append(std::move(pendingRows[i]));
+
+        const int startRow = packageModel->rowCount();
+        for (int i = 0; i < batch.size(); ++i)
+            nameRowIndex.insert(batch.at(i).name, startRow + i);
+
+        packageModel->appendRows(std::move(batch));
+        pendingOffset = end;
+
+        if (batchFirstChunk) {
+            batchFirstChunk = false;
+            packageTable->resizeColumnToContents(0);
+            packageTable->resizeColumnToContents(1);
+            packageTable->resizeColumnToContents(2);
+        }
+    }
+
+    if (pendingOffset < total) {
+        batchTimer->start();
+        return;
+    }
+
+    pendingRows.clear();
+    pendingRows.squeeze();
+    pendingOffset = 0;
+
+    proxyModel->setSkipNextSort(true);
+    packageTable->setSortingEnabled(true);
+    proxyModel->setSkipNextSort(false);
+
     packageTable->resizeColumnToContents(0);
     packageTable->resizeColumnToContents(1);
     packageTable->resizeColumnToContents(2);
 
-    rebuildPackageRowIndex();
+    emit batchLoadingFinished();
+}
+
+/**
+ * @brief Fills the package model with the provided package pointer list using batch loading.
+ * @param pkgs List containing pointers to package information stored in the main package catalog.
+ */
+void RepositoryTab::fillTable(const QList<const PkgInfo *> &pkgs) {
+    QStringList sortedCats;
+    QList<PackageRowData> rows = buildTableRows(
+        pkgs,
+        this->property("repoName").toString(),
+        this->property("attachTesting").toBool(),
+        ruleStatuses,
+        showCategories ? &sortedCats : nullptr);
+
+    fillTableAsync(std::move(rows), sortedCats);
 }
 
 /**
@@ -1052,16 +1157,14 @@ void RepositoryTab::updatePackageStatusBatch(const QList<PendingPkg> &pkgs, cons
 }
 
 /**
- * @brief Re-renders the table using the current package list.
+ * @brief Re-renders the table using the current package list and any queued batch rows.
  */
-void RepositoryTab::refreshTable() const {
+void RepositoryTab::refreshTable() {
     auto statusOf = [&](const QString &name, const QString &ver, const QString &repo) -> RuleSt {
         return ruleStatuses.value({name, ver, repo}, RuleSt::Normal);
     };
 
-    const int count = packageModel->rowCount();
-    for (int row = 0; row < count; ++row) {
-        auto &r = packageModel->rowAt(row);
+    auto applyRuleToRow = [&](PackageRowData &r) {
         bool rowHasPriorityWinner = false;
 
         for (const auto *pkg: r.pkgList) {
@@ -1081,8 +1184,16 @@ void RepositoryTab::refreshTable() const {
         }
 
         r.isPrioritized = rowHasPriorityWinner;
+    };
+
+    const int count = packageModel->rowCount();
+    for (int row = 0; row < count; ++row) {
+        applyRuleToRow(packageModel->rowAt(row));
         packageModel->notifyRowChanged(row);
     }
+
+    for (int i = pendingOffset; i < pendingRows.size(); ++i)
+        applyRuleToRow(pendingRows[i]);
 }
 
 /**

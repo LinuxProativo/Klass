@@ -16,11 +16,13 @@
 #include <Utils.hpp>
 
 /**
- * @brief Constructs the Packages manager and triggers initial catalog load.
+ * @brief Constructs the Packages manager and optionally triggers initial catalog load.
  * @param object Parent QObject.
+ * @param autoLoad True to load packages immediately, false to defer loading.
  */
-Packages::Packages(QObject *object) : QObject(object) {
-    loadPackages();
+Packages::Packages(QObject *object, const bool autoLoad) : QObject(object) {
+    if (autoLoad)
+        loadPackages();
 }
 
 /**
@@ -172,9 +174,27 @@ PkgInfo Packages::getPackageInfo(const QString &repo, const QString &package, co
 }
 
 /**
- * @brief Scans and retrieves available packages from local system and active repositories.
+ * @brief Parses CHECKSUMS.md5(.gz) for all specified repositories into a hash table.
+ * @param repoNames List of repository directory names under KLASS_DATABASE.
+ * @return Map of repository name to its parsed checksum entries.
  */
-void Packages::loadPackages() {
+QHash<QString, QHash<QString, ChecksumEntry> > Packages::loadAllChecksums(const QStringList &repoNames) {
+    QHash<QString, QHash<QString, ChecksumEntry> > result;
+    result.reserve(repoNames.size());
+
+    for (const QString &repoName: repoNames) {
+        const QString repoPath = KLASS_DATABASE + repoName + u'/';
+        if (auto checksums = parseRepoChecksums(repoPath); !checksums.isEmpty())
+            result.insert(repoName, std::move(checksums));
+    }
+    return result;
+}
+
+/**
+ * @brief Scans and retrieves available packages from local system and active repositories.
+ * @param withChecksums True to also parse CHECKSUMS.md5(.gz) synchronously; false to defer it.
+ */
+void Packages::loadPackages(const bool withChecksums) {
     availableCache.clear();
     checksumCache.clear();
     orphanCache.clear();
@@ -230,8 +250,10 @@ void Packages::loadPackages() {
                 continue;
 
             const QString repoPath = itRepo.filePath() + u'/';
-            if (auto checksums = parseRepoChecksums(repoPath); !checksums.isEmpty())
-                checksumCache.insert(repoName, checksums);
+            if (withChecksums) {
+                if (auto checksums = parseRepoChecksums(repoPath); !checksums.isEmpty())
+                    checksumCache.insert(repoName, checksums);
+            }
 
             const QString txtPath = repoPath + QStringLiteral("PACKAGES.TXT");
             const QString gzPath = repoPath + QStringLiteral("PACKAGES.TXT.gz");
@@ -287,15 +309,17 @@ void Packages::loadPackages() {
         pkg.version = localPkgVersions.value(pkgName);
         pkg.repoName = SLACK_OTHERS;
 
-        if (QFile file(it.value()); file.open(QIODevice::ReadOnly)) {
-            const QString fileContent = QString::fromUtf8(file.readAll());
-            file.close();
-
+        if (QFile file(it.value()); file.open(QIODevice::ReadOnly | QIODevice::Text)) {
             const QString descPrefix = pkg.name + u':';
             bool capturandoDesc = false;
 
-            for (auto lines = qTokenize(fileContent, u'\n'); QStringView lineToken: lines) {
-                const QStringView line = lineToken.trimmed();
+            while (!file.atEnd()) {
+                const QString lineStr = QString::fromUtf8(file.readLine());
+                const QStringView line = QStringView(lineStr).trimmed();
+
+                if (line.startsWith(u"FILE LIST:"))
+                    break;
+
                 if (line.startsWith(u"PACKAGE LOCATION:")) {
                     QStringView loc = RepoUtils::stripPackageExtension(line.mid(17).trimmed());
                     while (loc.endsWith(u'/'))
@@ -312,8 +336,8 @@ void Packages::loadPackages() {
                 } else if (line.startsWith(u"PACKAGE DESCRIPTION:")) {
                     capturandoDesc = true;
                 } else if (capturandoDesc) {
-                    if (lineToken.startsWith(descPrefix, Qt::CaseInsensitive)) {
-                        RepoUtils::appendPackageDescription(lineToken, descPrefix, pkg.description, pkg.detailedDesc);
+                    if (QStringView(lineStr).startsWith(descPrefix, Qt::CaseInsensitive)) {
+                        RepoUtils::appendPackageDescription(lineStr, descPrefix, pkg.description, pkg.detailedDesc);
                     } else if (line.isEmpty() && !pkg.detailedDesc.isEmpty()) {
                         capturandoDesc = false;
                     }
