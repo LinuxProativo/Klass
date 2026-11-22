@@ -43,9 +43,7 @@ private:
 
     QDialogButtonBox *buttonBox{};
     QFormLayout *formLayout{};
-    QHBoxLayout *buttonLayout{};
     QLineEdit *nameEdit{}, *urlEdit{};
-    QPushButton *btnOk{}, *btnCancel{};
     QVBoxLayout *mainLayout{};
 
     Mode mode;

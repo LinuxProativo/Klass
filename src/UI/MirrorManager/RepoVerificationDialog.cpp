@@ -11,7 +11,7 @@
  * @param parent Pointer to parent widget.
  */
 RepoVerificationDialog::RepoVerificationDialog(const QString &repoName, QWidget *parent)
-    : Dialog(parent, Qt::ApplicationModal), currentRepoName(repoName) {
+    : Dialog(parent, Qt::ApplicationModal) {
     this->setAttribute(Qt::WA_DeleteOnClose, false);
     this->setWindowTitle(tr("Repository Verification & Security"));
     this->setMinimumWidth(500);

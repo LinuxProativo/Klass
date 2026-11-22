@@ -54,7 +54,6 @@ private:
     QDialogButtonBox *buttonBox{};
     QHBoxLayout *checksumLayout{};
     QVBoxLayout *groupLayout{}, *mainLayout{};
-    QString currentRepoName{};
 };
 
 #endif

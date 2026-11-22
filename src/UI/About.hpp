@@ -6,10 +6,7 @@
 #ifndef ABOUT_HPP
 #define ABOUT_HPP
 
-#include <QFile>
 #include <QLabel>
-#include <QPushButton>
-#include <QTextEdit>
 #include <QVBoxLayout>
 
 #include <DefaultPath.hpp>

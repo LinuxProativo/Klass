@@ -8,9 +8,7 @@
 
 #include <QDialog>
 #include <QDialogButtonBox>
-#include <QElapsedTimer>
 #include <QLabel>
-#include <QSortFilterProxyModel>
 #include <QStandardItemModel>
 #include <QTcpSocket>
 #include <QTimer>

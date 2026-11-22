@@ -5,7 +5,6 @@
 
 #include <AdminConfigManager.hpp>
 #include <RepoUtils.hpp>
-#include <SlackwareDefines.hpp>
 
 /**
  * @brief Constructs an AdminConfigManager instance and loads existing settings.

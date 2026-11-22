@@ -11,7 +11,6 @@
 
 #include <DefaultPath.hpp>
 #include <Packages.hpp>
-#include <PackageTableModel.hpp>
 #include <VersionComboBoxDelegate.hpp>
 
 inline constexpr int margin = 5;

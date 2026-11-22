@@ -76,8 +76,6 @@ public:
                                                 const QHash<PkgKey, RuleSt> &ruleStatuses,
                                                 QStringList *outSortedCategories = nullptr);
 
-    void fillTable(const QList<const PkgInfo *> &pkgs);
-
     void fillTableAsync(QList<PackageRowData> rows, const QStringList &sortedCategories);
 
     void setMirrorMap(const QMap<QString, QString> &mMap) { mirrorMap = mMap; }
@@ -95,8 +93,6 @@ public:
     [[nodiscard]] QList<PendingPkg> collectNewInstalls() const;
 
     void setSearchFilter(const QString &term) const { proxyModel->setSearchFilter(term); }
-
-    [[nodiscard]] bool hasActiveSearch() const { return !proxyModel->searchFilter().isEmpty(); }
 
 signals:
     void packageActionRequested(const QList<PendingPkg> &pkgs, ActionType type);
@@ -134,8 +130,6 @@ private:
 
     void appendDependencyField(QTextCursor cursor, const QString &label, const QString &value) const;
 
-    void rebuildPackageRowIndex();
-
     [[nodiscard]] int getRepoPriority(const QString &repo, bool rowIsTestingOnly) const;
 
     [[nodiscard]] QList<const PkgInfo *> resolveCand(const QString &pkg, const QList<const PkgInfo *> &fallback,
@@ -159,8 +153,7 @@ private:
     QTextEdit *infoText{};
     QStandardItemModel *catModel{};
     QStringListModel *fileModel{};
-    QVBoxLayout *layout{}, *repoLayout{};
-    QWidget *detailsPanel{};
+    QVBoxLayout *layout{};
     QTimer *batchTimer{};
 
     CategoryFilterProxyModel *proxyModel{};

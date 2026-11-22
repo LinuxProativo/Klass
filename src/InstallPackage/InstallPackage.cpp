@@ -479,10 +479,9 @@ namespace InstallPackage {
 
         QFont baseFont = this->font();
         baseFont.setBold(true);
-        baseFont.setPointSizeF(baseFont.pointSizeF() + 3.0);
 
-        QFont boldSectionFont = baseFont;
-        boldSectionFont.setBold(true);
+        const QFont boldSectionFont = baseFont;
+        baseFont.setPointSizeF(baseFont.pointSizeF() + 3.0);
 
         lblName = new QLabel(tr("Loading package..."), this);
         lblName->setFont(baseFont);

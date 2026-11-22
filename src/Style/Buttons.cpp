@@ -14,7 +14,7 @@
  */
 Buttons::Buttons(const Icon::Id icoName, const QString &tooltip, const int size,
                  const int max) : maxsize(max), num(size) {
-    Icon::IconManager iconManager(num, maxsize);
+    Icon::IconManager iconManager(num);
 
     iconManager.setSize(num + maxsize);
     upperIcon = iconManager.getIcon(icoName);

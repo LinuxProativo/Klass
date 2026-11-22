@@ -3,9 +3,7 @@
  * @brief Interface providing a split-pane layout for categories, package lists, and details panel.
  */
 
-#include <QFile>
 #include <QHeaderView>
-#include <QMenu>
 
 #include <CenterDelegate.hpp>
 #include <ContextMenu.hpp>
@@ -13,7 +11,6 @@
 #include <Icon.hpp>
 #include <RepositoryTab.hpp>
 #include <RepositoryTabUtils.hpp>
-#include <Utils.hpp>
 
 #include <algorithm>
 
@@ -661,37 +658,6 @@ void RepositoryTab::processNextBatch() {
     packageTable->resizeColumnToContents(2);
 
     emit batchLoadingFinished();
-}
-
-/**
- * @brief Fills the package model with the provided package pointer list using batch loading.
- * @param pkgs List containing pointers to package information stored in the main package catalog.
- */
-void RepositoryTab::fillTable(const QList<const PkgInfo *> &pkgs) {
-    QStringList sortedCats;
-    QList<PackageRowData> rows = buildTableRows(
-        pkgs,
-        this->property("repoName").toString(),
-        this->property("attachTesting").toBool(),
-        ruleStatuses,
-        showCategories ? &sortedCats : nullptr);
-
-    fillTableAsync(std::move(rows), sortedCats);
-}
-
-/**
- * @brief Rebuilds the fast O(1) lookup indices for row positions.
- */
-void RepositoryTab::rebuildPackageRowIndex() {
-    nameRowIndex.clear();
-
-    const int count = packageModel->rowCount();
-    nameRowIndex.reserve(count);
-
-    for (int row = 0; row < count; ++row) {
-        const auto &rowData = packageModel->rowAt(row);
-        nameRowIndex.insert(rowData.name, row);
-    }
 }
 
 /**

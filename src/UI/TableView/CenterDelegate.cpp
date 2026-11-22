@@ -9,6 +9,7 @@
 #include <CenterDelegate.hpp>
 #include <RepositoryTabUtils.hpp>
 #include <SlackwareDefines.hpp>
+#include <StatusIcons.hpp>
 
 /**
  * @brief Renders the item using a customized layout option, font size, and color palette based on text content.

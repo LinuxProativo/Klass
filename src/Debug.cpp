@@ -41,8 +41,6 @@ static const char *getColor(const int index) {
 void Debug::msg(const QString &str, const QString &name, const QVariantList &args) {
 #ifdef DEBUG
     QString parm{}, p{}, fcolor{}, scolor{};
-    const QVariant stringSentinel{QString()};
-    const QVariant colorSentinel{DColor::Color()};
 
     for (const QVariant &arg: args) {
         if (arg.typeId() == QMetaType::QString) {

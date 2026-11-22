@@ -10,8 +10,8 @@
 #include <QStyle>
 #include <QStringView>
 
-inline constexpr int defIconSize = 31;
-inline constexpr int defMax = 3;
+inline constexpr int defIconSize = 28;
+inline constexpr int defMax = 2;
 
 namespace Icon {
     /**
@@ -51,7 +51,7 @@ namespace Icon {
      */
     class IconManager {
     public:
-        explicit IconManager(int size = defIconSize, int max = defMax);
+        explicit IconManager(int size = defIconSize);
 
         void setSize(const int size) { num = size; }
 
@@ -62,7 +62,7 @@ namespace Icon {
 
         [[nodiscard]] QIcon applyContrast(const QIcon &icon, const QColor &color) const;
 
-        int num, maxsize;
+        int num{0};
         QString baseIconPath{};
     };
 }

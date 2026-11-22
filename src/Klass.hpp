@@ -68,8 +68,6 @@ signals:
 protected:
     void closeEvent(QCloseEvent *event) override;
 
-    void showEvent(QShowEvent *event) override;
-
     void changeEvent(QEvent *event) override;
 
 private:
@@ -170,7 +168,6 @@ private:
     RuleEntry rule{}, edit{};
 
     std::shared_ptr<const QList<PkgInfo>> orphanStorage{};
-    QHash<PkgKey, RuleSt> currentRuleStatuses{};
     QHash<QString, QList<const PkgInfo *> > globalByName;
     QList<PendingPkg> pendingInstalls{}, pendingReinstalls{}, pendingRemoves{}, pendingUpdates{};
     QList<const PkgInfo *> allPackages{};
@@ -189,7 +186,7 @@ private:
     std::shared_ptr<std::atomic<bool>> loadCancelFlag{};
     quint64 loadGeneration{0};
     bool batchInProgress{false}, workerLoadFinished{false};
-    bool updateNotificationShown{false}, started{false}, hasPendingMirrorUpdate{false}, isCheckingUpdates{false};
+    bool updateNotificationShown{false}, hasPendingMirrorUpdate{false}, isCheckingUpdates{false};
 };
 
 #endif

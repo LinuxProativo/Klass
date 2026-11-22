@@ -3,7 +3,6 @@
  * @brief This file serves as the main application interface, managing the window layout and components.
  */
 
-#include <QDir>
 #include <QLineEdit>
 #include <QMessageBox>
 
@@ -42,7 +41,7 @@ Klass::Klass(QWidget *parent) : QWidget(parent) {
     searchBar->setPlaceholderText(" " + tr("Search packages") + "...");
     connect(searchBar, &QLineEdit::textChanged, this, &Klass::onSearchTextChanged);
 
-    auto *resetButton = new Buttons(Icon::Id::Reset, tr("Clear Search"), 28);
+    auto *resetButton = new Buttons(Icon::Id::Reset, tr("Clear Search"), 26);
     connect(resetButton, &Buttons::clicked, searchBar, &QLineEdit::clear);
 
     searchDebounceTimer = new QTimer(this);
@@ -133,7 +132,6 @@ void Klass::stopAsyncLoad() {
     if (loadCancelFlag)
         loadCancelFlag->store(true, std::memory_order_relaxed);
     if (loadThread) {
-        loadThread->quit();
         loadThread->wait();
         delete loadThread;
         loadThread = nullptr;
@@ -438,12 +436,11 @@ void Klass::loadRepositoryTabs(const bool reloadPackages) {
     stopAsyncLoad();
 
     while (tabWidget->count() > 0) {
-        QWidget *tab = tabWidget->widget(0);
+        const QWidget *tab = tabWidget->widget(0);
         tabWidget->removeTab(0);
         delete tab;
     }
 
-    tabWidget->clear();
     pendingInstalls.clear();
     pendingInstalls.squeeze();
     pendingUpdates.clear();
@@ -457,7 +454,6 @@ void Klass::loadRepositoryTabs(const bool reloadPackages) {
     allPackages.clear();
     allPackages.squeeze();
     orphanStorage.reset();
-    currentRuleStatuses.clear();
 
     const quint64 gen = loadGeneration;
     auto cancelFlag = std::make_shared<std::atomic<bool>>(false);
@@ -595,7 +591,6 @@ void Klass::loadRepositoryTabs(const bool reloadPackages) {
                 orphanStorage = orphans;
                 allPackages = std::move(localAllPackages);
                 globalByName = std::move(localGlobalByName);
-                currentRuleStatuses = ruleStatuses;
                 mirrorMap = mMap;
                 cachedRepos = sortedRepos;
             },
@@ -1156,12 +1151,4 @@ void Klass::changeEvent(QEvent *event) {
         }
     }
     QWidget::changeEvent(event);
-}
-
-/**
- * @brief Handles window show event and initiates background data loading.
- * @param event The show event instance.
- */
-void Klass::showEvent(QShowEvent *event) {
-    QWidget::showEvent(event);
 }

@@ -58,9 +58,8 @@ namespace Icon {
     /**
      * @brief Constructs the IconManager, caching the base icon directory.
      * @param size The base size for the icons.
-     * @param max The expansion size used for hover effects.
      */
-    IconManager::IconManager(const int size, const int max) : num(size), maxsize(max) {
+    IconManager::IconManager(const int size) : num(size) {
         baseIconPath = DefaultPath::defaultPath("icons");
     }
 

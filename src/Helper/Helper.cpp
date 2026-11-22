@@ -6,13 +6,11 @@
 #include <QCoreApplication>
 #include <QDir>
 #include <QEventLoop>
-#include <QNetworkReply>
 #include <QTextStream>
 
 #include <AdminConfigManager.hpp>
 #include <Helper.hpp>
 #include <Mirrors.hpp>
-#include <Packages.hpp>
 #include <RepoVerificationManager.hpp>
 #include <RulesManager.hpp>
 #include <SlackwareDefines.hpp>

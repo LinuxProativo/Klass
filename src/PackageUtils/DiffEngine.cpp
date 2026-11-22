@@ -7,8 +7,6 @@
 #include <QStringTokenizer>
 #include <QVector>
 
-#include <algorithm>
-
 #include <DiffEngine.hpp>
 
 namespace DiffEngine {

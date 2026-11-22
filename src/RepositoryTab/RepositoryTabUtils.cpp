@@ -8,35 +8,6 @@
 
 namespace RepositoryTabUtils {
     /**
-     * @brief Retrieves the package status stored within a model item's custom data role.
-     * @param item Pointer to the QStandardItem to inspect.
-     * @return Extracted PkgStatus enum value, or PkgStatus::Available if item is null.
-     */
-    PkgStatus pkgStatus(const QStandardItem *item) {
-        if (!item)
-            return PkgStatus::Available;
-        return static_cast<PkgStatus>(item->data(PackageStatusRole).toInt());
-    }
-
-    /**
-     * @brief Updates the package status data role for a specific model item.
-     * @param item Pointer to the target QStandardItem to update.
-     * @param status The new PkgStatus value to assign.
-     */
-    void setPackageStatus(QStandardItem *item, const PkgStatus status) {
-        if (!item)
-            return;
-
-        if (const QVariant currentStatus = item->data(PackageStatusRole);
-            currentStatus.isValid() && pkgStatus(item) == status)
-            return;
-
-        item->setData(static_cast<int>(status), PackageStatusRole);
-        item->setIcon(StatusIcons::statusIcon(status));
-        item->setText(QString{});
-    }
-
-    /**
      * @brief Compares two version strings to determine whether the first is newer than the second.
      * @param v1 The candidate version string.
      * @param v2 The baseline version string.

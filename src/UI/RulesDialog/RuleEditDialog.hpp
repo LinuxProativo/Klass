@@ -46,7 +46,6 @@ private:
     QFormLayout *formLayout{};
     QHBoxLayout *buttonLayout{}, *repoScopeLayout{};
     QLineEdit *targetEdit{};
-    QPushButton *btnOk{}, *btnCancel{};
     QVBoxLayout *mainLayout{};
 
     RuleMode mode{};

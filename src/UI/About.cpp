@@ -4,7 +4,6 @@
  */
 
 #include <About.hpp>
-#include <SlackwareDefines.hpp>
 #include <Version.hpp>
 
 /**

@@ -3,7 +3,6 @@
  * @brief Implementation of standalone SysTray decoupled from the main window.
  */
 
-#include <QApplication>
 #include <SysTray.hpp>
 
 /**

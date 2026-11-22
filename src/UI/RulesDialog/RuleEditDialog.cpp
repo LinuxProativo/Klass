@@ -58,8 +58,6 @@ RuleEditDialog::RuleEditDialog(const RuleMode mode, const RuleEntry &rule, const
     mainLayout->addLayout(formLayout);
 
     buttonBox = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
-    btnOk = buttonBox->button(QDialogButtonBox::Ok);
-    btnCancel = buttonBox->button(QDialogButtonBox::Cancel);
     connect(buttonBox, &QDialogButtonBox::accepted, this, &RuleEditDialog::onAccept);
     connect(buttonBox, &QDialogButtonBox::rejected, this, &RuleEditDialog::reject);
 
