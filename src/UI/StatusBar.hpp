@@ -22,6 +22,7 @@ enum class StatusState {
     UpToDate,
     Checking,
     DatabaseAvailable,
+    DatabaseUpdateRequired,
     PackagesAvailable,
     NewConfigAvailable,
     PackagesAndNewConfigAvailable

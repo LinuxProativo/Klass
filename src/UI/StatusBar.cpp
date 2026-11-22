@@ -161,6 +161,11 @@ void StatusBar::setStatus(const StatusState state, const int count, const int ne
     configContainer->setVisible(false);
 
     switch (state) {
+        case StatusState::DatabaseUpdateRequired: {
+            iconPixmap = icon.getIcon(Icon::Id::Update, COLOR_YELLOW).pixmap(22, 22);
+            textLabel->setText(tr("Repositories changed. Database update required."));
+            break;
+        }
         case StatusState::DatabaseAvailable: {
             iconPixmap = icon.getIcon(Icon::Id::Available, {}).pixmap(22, 22);
             textLabel->setText(tr("Database update is available."));
