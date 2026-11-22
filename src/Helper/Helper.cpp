@@ -214,6 +214,7 @@ Helper::Helper(QObject *parent) : QObject(parent) {
                 } else if (raw.startsWith(INPUT_CHAR)) {
                     task->sendInput(raw.mid(INPUT_SIZE));
                 }
+                clientSocket->write(QByteArray(LOG) + "Process completed successfully" + SEP);
             }
         });
 
