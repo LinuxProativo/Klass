@@ -65,7 +65,7 @@ Klass::Klass(QWidget *parent) : QWidget(parent) {
     btnApply = new Buttons(Icon::Id::Apply, tr("Apply Updates"));
     connect(btnApply, &Buttons::clicked, this, &Klass::onApplyTransaction);
 
-    btnNewConfig = new Buttons(Icon::Id::Exception, tr("Manage .new Configuration Files"));
+    btnNewConfig = new Buttons(Icon::Id::New, tr("Manage .new Configuration Files"));
     connect(btnNewConfig, &Buttons::clicked, this, &Klass::onOpenNewConfigManager);
 
     btnSettings = new Buttons(Icon::Id::Settings, tr("Settings"));

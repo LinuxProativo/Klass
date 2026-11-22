@@ -1,10 +1,14 @@
 cmake_minimum_required(VERSION 3.27)
 
-if (${CMAKE_BUILD_TYPE} MATCHES "Debug")
+if (NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+    set(CMAKE_BUILD_TYPE "Release" CACHE STRING "Choose the type of build." FORCE)
+endif ()
+
+if ("${CMAKE_BUILD_TYPE}" MATCHES "Debug")
     set(DEBUG "#define DEBUG")
     string(TIMESTAMP VERSION "%Y.%m.%d")
 else ()
-    if (${CMAKE_BUILD_TYPE} MATCHES "Release")
+    if ("${CMAKE_BUILD_TYPE}" MATCHES "Release")
         set(CMAKE_INSTALL_PREFIX /usr)
     endif ()
     set(DEBUG "//#define DEBUG")
@@ -21,13 +25,14 @@ set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 set(CMAKE_AUTOUIC ON)
 set(CMAKE_INCLUDE_CURRENT_DIR ON)
+set(CMAKE_OPTIMIZE_DEPENDENCIES TRUE)
 
-set(QAPPLICATION_CLASS QApplication CACHE STRING "Inheritance class for SingleApplication")
 configure_file("${CMAKE_SOURCE_DIR}/src/Version.hpp.in" "${CMAKE_SOURCE_DIR}/src/Version.hpp" @ONLY)
 
 find_package(Qt6 REQUIRED COMPONENTS
         Core
         Gui
+        Network
         Svg
         Widgets
         LinguistTools
@@ -47,7 +52,6 @@ find_package(PkgConfig REQUIRED)
 pkg_check_modules(LIBNOTIFY REQUIRED libnotify)
 pkg_check_modules(GPGME REQUIRED gpgme)
 
-add_subdirectory("src/SingleApplication")
 include_directories(
         src
         src/Helper
@@ -65,33 +69,41 @@ include_directories(
 )
 
 file(GLOB_RECURSE SRC_FILES CONFIGURE_DEPENDS
-        src/*
-        src/Helper/*
-        src/InstallPackage/*
-        src/Models/*
-        src/PackageUtils/*
-        src/RepositoryTab/*
-        src/Style/*
-        src/UI/*
-        src/UI/MirrorManager/*
-        src/UI/NewConfigDialog/*
-        src/UI/RulesDialog/*
-        src/UI/TableView/*
-        src/UI/Terminal/*
+        "${CMAKE_SOURCE_DIR}/src/*.cpp"
+        "${CMAKE_SOURCE_DIR}/src/*.hpp"
 )
 
 add_executable(${PRG_NAME} ${SRC_FILES})
 
-set_property(TARGET ${PRG_NAME} PROPERTY OUTPUT_NAME "klass")
-set_property(TARGET ${PRG_NAME} PROPERTY LINK_FLAGS "-Wl,-s")
-target_compile_options(${PRG_NAME} PRIVATE -Os -finline-functions -ftree-vectorize)
+set_target_properties(${PRG_NAME} PROPERTIES
+        OUTPUT_NAME "klass"
+        CXX_VISIBILITY_PRESET hidden
+        VISIBILITY_INLINES_HIDDEN ON
+)
+
+target_compile_options(${PRG_NAME} PRIVATE
+        -pipe
+        $<$<NOT:$<CONFIG:Debug>>:-O2 -ffunction-sections -fdata-sections -fno-plt>
+)
+
+target_compile_definitions(${PRG_NAME} PRIVATE
+        $<$<NOT:$<CONFIG:Debug>>:QT_NO_DEBUG_OUTPUT>
+)
+
+target_link_options(${PRG_NAME} PRIVATE
+        $<$<NOT:$<CONFIG:Debug>>:-Wl,-s,--gc-sections,-O1,--as-needed>
+)
 
 include(CheckIPOSupported)
 check_ipo_supported(RESULT supported OUTPUT error)
 
 if (supported)
-    message(STATUS "IPO / LTO enabled")
-    set_property(TARGET ${PRG_NAME} PROPERTY INTERPROCEDURAL_OPTIMIZATION TRUE)
+    message(STATUS "IPO / LTO enabled (non-Debug)")
+    set_target_properties(${PRG_NAME} PROPERTIES
+            INTERPROCEDURAL_OPTIMIZATION_RELEASE TRUE
+            INTERPROCEDURAL_OPTIMIZATION_RELWITHDEBINFO TRUE
+            INTERPROCEDURAL_OPTIMIZATION_MINSIZEREL TRUE
+    )
 else ()
     message(STATUS "IPO / LTO not supported: <${error}>")
 endif ()
@@ -99,9 +111,9 @@ endif ()
 target_link_libraries(${PRG_NAME} PRIVATE
         Qt6::Core
         Qt6::Gui
+        Qt6::Network
         Qt6::Svg
         Qt6::Widgets
-        SingleApplication::SingleApplication
         ZLIB::ZLIB
         LibArchive::LibArchive
         util

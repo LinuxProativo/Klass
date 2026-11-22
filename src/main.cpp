@@ -18,19 +18,24 @@
 
 #include <QApplication>
 #include <QCommandLineParser>
+#include <QDir>
 #include <QLibraryInfo>
 #include <QLocalServer>
 #include <QLocalSocket>
+#include <QLockFile>
+#include <QPointer>
 #include <QProcess>
+#include <QStandardPaths>
+#include <QThread>
 #include <QTranslator>
 
-#include <SingleApplication>
+#include <cstring>
+#include <unistd.h>
 
 #include <DefaultPath.hpp>
 #include <Helper.hpp>
 #include <InstallPackage.hpp>
 #include <Klass.hpp>
-#include <MessageReceiver.hpp>
 #include <SettingsManager.hpp>
 #include <StatusIcons.hpp>
 #include <SysTray.hpp>
@@ -39,7 +44,9 @@
 #include <Utils.hpp>
 #include <Version.hpp>
 
-inline const auto TRAY_IPC_SERVER = QStringLiteral("klass_tray_ipc");
+inline QString trayIpcServerName() {
+    return QStringLiteral("klass_tray_ipc_%1").arg(getuid());
+}
 
 int main(int argc, char *argv[]) {
     for (int i = 1; i < argc; ++i) {
@@ -65,7 +72,7 @@ int main(int argc, char *argv[]) {
     QApplication::setAttribute(Qt::AA_DontCreateNativeWidgetSiblings, true);
     QApplication::setAttribute(Qt::AA_CompressHighFrequencyEvents, true);
 
-    SingleApplication app(argc, argv, true, SingleApplication::Mode::SecondaryNotification);
+    QApplication app(argc, argv);
 
     QApplication::setApplicationName("Klass");
     QApplication::setOrganizationName(QApplication::applicationName());
@@ -86,42 +93,79 @@ int main(int argc, char *argv[]) {
     parser.addVersionOption();
     parser.process(app);
 
-    QTranslator qtTranslator;
-    if (qtTranslator.load(QLocale::system(), QStringLiteral("qtbase"), QStringLiteral("_"),
-                          QLibraryInfo::path(QLibraryInfo::TranslationsPath))) {
-        SingleApplication::installTranslator(&qtTranslator);
-    }
+    auto loadTranslations = [](QTranslator &qtTr, QTranslator &appTr, const bool loadQtBase) {
+        if (loadQtBase && qtTr.load(QLocale::system(), QStringLiteral("qtbase"), QStringLiteral("_"),
+                                    QLibraryInfo::path(QLibraryInfo::TranslationsPath))) {
+            QApplication::installTranslator(&qtTr);
+        }
 
-    QTranslator translator;
-    const auto lang = QLocale::system().name();
-    if (auto trFile = DefaultPath::defaultPath(QString("lang/klass_%1.qm").arg(lang));
-        translator.load(trFile)) {
-        Debug::msg("Loading translation", "Translator", {trFile, DColor::LightGreen});
-        SingleApplication::installTranslator(&translator);
-    } else {
-        Debug::msg("Translation not available", "Translator", {DColor::LightRed});
-    }
+        const auto lang = QLocale::system().name();
+        if (auto trFile = DefaultPath::defaultPath(QString("lang/klass_%1.qm").arg(lang));
+            appTr.load(trFile)) {
+            Debug::msg("Loading translation", "Translator", {trFile, DColor::LightGreen});
+            QApplication::installTranslator(&appTr);
+        } else {
+            Debug::msg("Translation not available", "Translator", {DColor::LightRed});
+        }
+    };
 
     if (parser.isSet(packageOption)) {
         const QString pkgPath = parser.value(packageOption);
         Debug::msg("Starting standalone package installer", "Main", {pkgPath});
+
+        QTranslator qtTranslator, translator;
+        loadTranslations(qtTranslator, translator, true);
 
         Theme::applyTheme();
         auto *installer = new InstallPackage::Install();
         installer->setPackage(pkgPath);
         installer->show();
 
-        return SingleApplication::exec();
+        return QApplication::exec();
     }
 
-    if (app.isSecondary()) {
-        Debug::msg("Secondary instance: Opening Klass GUI directly", "Main");
+    const QString ipcName = trayIpcServerName();
+
+    QString runtimeDir = QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation);
+    if (runtimeDir.isEmpty())
+        runtimeDir = QDir::tempPath();
+
+    QLockFile lockFile(runtimeDir + QStringLiteral("/klass_tray_%1.lock").arg(getuid()));
+    if (!lockFile.tryLock()) {
+        qint64 trayPid = -1;
+        lockFile.getLockInfo(&trayPid, nullptr, nullptr);
+        const bool isGuiChild = (trayPid > 0 && static_cast<qint64>(getppid()) == trayPid);
+
+        if (!isGuiChild) {
+            if (!parser.isSet(autoStartOption)) {
+                QLocalSocket sock;
+                for (int attempt = 0; attempt < 5; ++attempt) {
+                    sock.connectToServer(ipcName);
+                    if (sock.waitForConnected(100)) {
+                        sock.write("OPEN_GUI\n");
+                        sock.waitForBytesWritten(300);
+                        break;
+                    }
+                    QThread::msleep(20);
+                }
+            }
+            return 0;
+        }
+
+        Debug::msg("GUI instance: Opening Klass GUI", "Main");
+
+        QTranslator qtTranslator, translator;
+        loadTranslations(qtTranslator, translator, true);
+
         Theme::applyTheme();
         StatusIcons::init();
         Klass klass;
 
         QLocalSocket ipcSocket;
-        ipcSocket.connectToServer(TRAY_IPC_SERVER);
+        QObject::connect(&ipcSocket, &QLocalSocket::connected, [&] {
+            ipcSocket.write("HELLO_GUI\n");
+            ipcSocket.flush();
+        });
 
         QObject::connect(&ipcSocket, &QLocalSocket::readyRead, [&] {
             const QByteArray msg = ipcSocket.readAll();
@@ -135,17 +179,37 @@ int main(int argc, char *argv[]) {
             if (msg.contains("UPDATE\n")) {
                 klass.onUpdateAvailable();
             }
+            if (msg.contains("RAISE")) {
+                if (klass.isMinimized())
+                    klass.showNormal();
+                else
+                    klass.show();
+                klass.raise();
+                klass.activateWindow();
+            }
             if (msg.contains("ASK_QUIT")) {
                 if (!klass.requestSafeQuit()) {
                     ipcSocket.write("QUIT_ABORTED\n");
+                    ipcSocket.flush();
                 }
             }
         });
 
         QObject::connect(&klass, &Klass::databaseUpdateFinished, [&] {
-            if (ipcSocket.state() == QLocalSocket::ConnectedState)
+            if (ipcSocket.state() == QLocalSocket::ConnectedState) {
                 ipcSocket.write("UPDATE_DONE\n");
+                ipcSocket.flush();
+            }
         });
+
+        QObject::connect(&app, &QCoreApplication::aboutToQuit, [&] {
+            if (ipcSocket.state() == QLocalSocket::ConnectedState) {
+                ipcSocket.write("GUI_CLOSING\n");
+                ipcSocket.flush();
+            }
+        });
+
+        ipcSocket.connectToServer(ipcName);
 
         if (const SettingsManager sm; sm.startMaximized() || sm.windowMaximize())
             klass.showMaximized();
@@ -155,14 +219,19 @@ int main(int argc, char *argv[]) {
         klass.raise();
         klass.activateWindow();
 
-        return SingleApplication::exec();
+        return QApplication::exec();
     }
+
+    QTranslator qtTranslator, translator;
+    loadTranslations(qtTranslator, translator, false);
 
     SysTray tray(&app);
     const SettingsManager sm;
 
     bool hasUpdate = false, trayIsQuitting = false, isChecking = false;
+    bool guiClosing = false, reopenAfterClose = false;
     QProcess guiProcess;
+    guiProcess.setProcessChannelMode(QProcess::ForwardedChannels);
     QPointer<QLocalSocket> guiSocket;
 
     UpdateWorker checker(&app);
@@ -195,35 +264,21 @@ int main(int argc, char *argv[]) {
     });
 
     QLocalServer ipcServer(&app);
-    QLocalServer::removeServer(TRAY_IPC_SERVER);
-    ipcServer.listen(TRAY_IPC_SERVER);
+    ipcServer.setSocketOptions(QLocalServer::UserAccessOption);
+    QLocalServer::removeServer(ipcName);
+    ipcServer.listen(ipcName);
 
-    QObject::connect(&ipcServer, &QLocalServer::newConnection, [&] {
-        guiSocket = ipcServer.nextPendingConnection();
+    auto startGuiProcess = [&] {
+        guiClosing = false;
+        reopenAfterClose = false;
+        guiProcess.start(QCoreApplication::applicationFilePath(), {});
+    };
 
-        if (hasUpdate && guiSocket) {
-            guiSocket->write("UPDATE\n");
-        } else if (isChecking && guiSocket) {
-            guiSocket->write("CHECKING_START\n");
-        }
-
-        QObject::connect(guiSocket, &QLocalSocket::readyRead, [&] {
-            if (!guiSocket) return;
-            const QByteArray msg = guiSocket->readAll();
-
-            if (msg.contains("UPDATE_DONE")) {
-                hasUpdate = false;
-                tray.setUpdateAvailable(false);
-                checker.resetState();
-            }
-            if (msg.contains("QUIT_ABORTED"))
-                trayIsQuitting = false;
-        });
-    });
-
-    auto toggleGui = [&](const QStringList &args = {}) {
+    auto toggleGui = [&] {
         if (guiProcess.state() == QProcess::NotRunning) {
-            guiProcess.start(QCoreApplication::applicationFilePath(), args);
+            startGuiProcess();
+        } else if (guiClosing) {
+            reopenAfterClose = true;
         } else {
             if (guiSocket && guiSocket->state() == QLocalSocket::ConnectedState) {
                 guiSocket->write("ASK_QUIT\n");
@@ -233,6 +288,48 @@ int main(int argc, char *argv[]) {
             }
         }
     };
+
+    QObject::connect(&ipcServer, &QLocalServer::newConnection, [&] {
+        while (QLocalSocket *client = ipcServer.nextPendingConnection()) {
+            QObject::connect(client, &QLocalSocket::disconnected, client, &QObject::deleteLater);
+
+            QObject::connect(client, &QLocalSocket::readyRead, [&, client] {
+                const QByteArray msg = client->readAll();
+
+                if (msg.contains("HELLO_GUI")) {
+                    guiSocket = client;
+                    guiClosing = false;
+                    if (hasUpdate)
+                        guiSocket->write("UPDATE\n");
+                    else if (isChecking)
+                        guiSocket->write("CHECKING_START\n");
+                    guiSocket->flush();
+                }
+                if (msg.contains("GUI_CLOSING")) {
+                    guiClosing = true;
+                }
+                if (msg.contains("OPEN_GUI")) {
+                    if (guiProcess.state() == QProcess::NotRunning) {
+                        startGuiProcess();
+                    } else if (guiClosing) {
+                        reopenAfterClose = true;
+                    } else if (guiSocket && guiSocket->state() == QLocalSocket::ConnectedState) {
+                        guiSocket->write("RAISE\n");
+                        guiSocket->flush();
+                    }
+                    client->disconnectFromServer();
+                }
+                if (msg.contains("UPDATE_DONE")) {
+                    hasUpdate = false;
+                    tray.setUpdateAvailable(false);
+                    checker.resetState();
+                }
+                if (msg.contains("QUIT_ABORTED")) {
+                    trayIsQuitting = false;
+                }
+            });
+        }
+    });
 
     QObject::connect(&tray, &SysTray::openRequested, [&] {
         toggleGui();
@@ -249,31 +346,25 @@ int main(int argc, char *argv[]) {
         }
     });
 
-    QObject::connect(&guiProcess, &QProcess::stateChanged, [&](const QProcess::ProcessState state) {
-        if (state == QProcess::NotRunning && trayIsQuitting)
-            QCoreApplication::quit();
-    });
-
-    const MessageReceiver msg;
-    QObject::connect(&app, &SingleApplication::receivedMessage, &msg, &MessageReceiver::receivedMessage);
-    QObject::connect(&msg, &MessageReceiver::arg, [&](const QString &arg) {
-        if (arg == "__OPEN__") {
-            if (guiProcess.state() == QProcess::NotRunning)
-                toggleGui();
-        } else if (!arg.isEmpty()) {
-            QProcess::startDetached(QCoreApplication::applicationFilePath(), {"-p", arg});
-        }
-    });
+    QObject::connect(&guiProcess, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished),
+                     [&](int, QProcess::ExitStatus) {
+                         guiClosing = false;
+                         if (trayIsQuitting) {
+                             QCoreApplication::quit();
+                         } else if (reopenAfterClose) {
+                             startGuiProcess();
+                         }
+                     });
 
     checker.start();
     Utils::releaseFreeMemory();
 
     const bool isBackground = parser.isSet(autoStartOption) || sm.startMinimized();
     if (!isBackground) {
-        toggleGui();
+        startGuiProcess();
     }
 
-    const int ret = SingleApplication::exec();
+    const int ret = QApplication::exec();
 
     if (guiProcess.state() != QProcess::NotRunning) {
         guiProcess.terminate();
