@@ -191,6 +191,20 @@ void HelperUtils::processTransaction(QLocalSocket *socket, TaskManager *task, co
             continue;
         }
 
+        if (pkg.url.startsWith(u'/')) {
+            if (!QFile::exists(pkg.url)) {
+                socket->write(OUTPUT + QByteArray("ERROR: Local package not found: ") + pkg.url.toUtf8() + SEP +
+                              QByteArray("TRANSACTION_DONE") + SEP);
+                operationCancelled = true;
+                break;
+            }
+            if (pkg.action == QLatin1String("REINSTALL"))
+                reinstallList.append(pkg.url);
+            else
+                installList.append(pkg.url);
+            continue;
+        }
+
         if (pkg.url.isEmpty()) continue;
 
         const QString fileName = pkg.url.mid(pkg.url.lastIndexOf(u'/') + 1);
