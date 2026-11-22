@@ -159,6 +159,10 @@ void MirrorManager::populate() const {
         model->appendRow({new QStandardItem(entry.name), new QStandardItem(entry.url)});
 
     const auto branches = Mirrors::loadOfficialBranches();
+    const QSignalBlocker b1(checkPasture);
+    const QSignalBlocker b2(checkTesting);
+    const QSignalBlocker b3(checkExtra);
+
     checkPasture->setChecked(branches.pasture);
     checkTesting->setChecked(branches.testing);
     checkExtra->setChecked(branches.extra);
