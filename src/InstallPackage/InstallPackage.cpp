@@ -85,6 +85,8 @@ InstallPackage::InstallPackage(QWidget *parent) : Dialog(parent, Qt::NonModal) {
     btnAction->setEnabled(false);
     btnRemove->setVisible(false);
 
+    connect(btnAction, &QPushButton::clicked, this, &InstallPackage::onActionClicked);
+    connect(btnRemove, &QPushButton::clicked, this, &InstallPackage::onRemoveClicked);
     connect(btnCancel, &QPushButton::clicked, this, &QDialog::reject);
 
     auto *buttonLayout = new QHBoxLayout();
@@ -112,11 +114,96 @@ InstallPackage::InstallPackage(QWidget *parent) : Dialog(parent, Qt::NonModal) {
 }
 
 /**
- * @brief Destructor stopping background worker thread.
+ * @brief Destructor stopping background worker thread and tearing down helper resources cleanly.
  */
 InstallPackage::~InstallPackage() {
     workerThread.quit();
     workerThread.wait();
+
+    delete helper;
+    helper = nullptr;
+
+    delete terminalDialog;
+    terminalDialog = nullptr;
+}
+
+/**
+ * @brief Lazily instantiates Terminal and HelperController only when an operation is requested.
+ */
+void InstallPackage::ensureHelper() {
+    if (helper)
+        return;
+
+    terminalDialog = new Terminal(this);
+    helper = new HelperController(terminalDialog, this);
+
+    connect(helper, &HelperController::helperReady, this, [this] {
+        if (pendingPayload.isEmpty())
+            return;
+
+        terminalDialog->setWindowTitle(pendingTerminalTitle);
+        terminalDialog->setOperationRequest(true);
+        terminalDialog->show();
+
+        helper->socket()->write(pendingPayload.toUtf8() + SEP);
+        pendingPayload.clear();
+    });
+
+    connect(helper, &HelperController::transactionFinished, this, [this] {
+        btnAction->setEnabled(false);
+        btnRemove->setEnabled(false);
+        emit requestAnalysis(currentPackagePath);
+    });
+}
+
+/**
+ * @brief Dispatches Install, Upgrade, Downgrade, or Reinstall transaction along with repository dependencies.
+ */
+void InstallPackage::onActionClicked() {
+    ensureHelper();
+
+    QStringList installEntries;
+    installEntries.reserve(dependenciesToInstall.size() + 1);
+
+    for (const auto &dep: dependenciesToInstall) {
+        installEntries.append(QStringLiteral("%1|%2|%3|%4|%5|%6|%7|%8")
+                                  .arg(dep.name, dep.version, dep.repo, dep.category,
+                                       dep.downloadUrl, dep.ascUrl, dep.md5, dep.ascMd5));
+    }
+
+    const QString localEntry = QStringLiteral("%1|%2|%3|Local|%4|||")
+                                   .arg(metadata.name, metadata.version,
+                                        metadata.mappedRepository, currentPackagePath);
+
+    QString reinstallEntry;
+    if (isInstalled && installedVersion == metadata.version)
+        reinstallEntry = localEntry;
+    else
+        installEntries.append(localEntry);
+
+    QString payload = QStringLiteral("TRANSACTION:");
+    if (!installEntries.isEmpty())
+        payload += QStringLiteral("INSTALL=") + installEntries.join(u',') + u';';
+    if (!reinstallEntry.isEmpty())
+        payload += QStringLiteral("REINSTALL=") + reinstallEntry + u';';
+
+    pendingPayload = payload;
+    pendingTerminalTitle = btnAction->text() + QStringLiteral(": ") + metadata.name;
+    helper->setupHelper(PendingAction::None);
+}
+
+/**
+ * @brief Dispatches package removal transaction to the privileged helper.
+ */
+void InstallPackage::onRemoveClicked() {
+    ensureHelper();
+
+    const QString entry = QStringLiteral("%1|%2|%3|||||")
+                              .arg(metadata.name, installedVersion, metadata.mappedRepository);
+
+    pendingPayload = QStringLiteral("TRANSACTION:REMOVE=%1;").arg(entry);
+    pendingTerminalTitle = tr("Remove") + QStringLiteral(": ") + metadata.name;
+    helper->setupHelper(PendingAction::None);
 }
 
 /**
@@ -182,6 +269,7 @@ void InstallPackage::onAnalysisFinished(const PackageMetadata &meta, const bool 
 
     if (isInstalled) {
         btnRemove->setVisible(true);
+        btnRemove->setEnabled(true);
 
         if (installedVersion == metadata.version) {
             btnAction->setText(tr("Reinstall"));
@@ -226,4 +314,18 @@ void InstallPackage::onAnalysisFinished(const PackageMetadata &meta, const bool 
     } else {
         toInstallBox->setVisible(false);
     }
+}
+
+/**
+ * @brief Intercepts close events to confirm cancellation if a helper transaction is still in progress.
+ * @param event Close event parameters.
+ */
+void InstallPackage::closeEvent(QCloseEvent *event) {
+    if (terminalDialog && terminalDialog->isVisible() && !terminalDialog->isFinished()) {
+        if (!terminalDialog->confirmIfNeeded()) {
+            event->ignore();
+            return;
+        }
+    }
+    Dialog::closeEvent(event);
 }

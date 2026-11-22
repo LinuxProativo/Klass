@@ -6,6 +6,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QHash>
 #include <QRegularExpression>
 #include <QStringTokenizer>
 
@@ -34,6 +35,102 @@ QString InstallPackageWorker::readRepoPackagesText(const QString &repoName) {
         return QString::fromUtf8(f.readAll());
 
     return {};
+}
+
+/**
+ * @brief Resolves download URLs, MD5 checksums, and categories for missing repository dependencies without keeping caches in RAM.
+ * @param deps List of dependencies found in configured repositories.
+ */
+void InstallPackageWorker::resolveDependenciesDownloadInfo(QList<DependencyResolution> &deps) {
+    if (deps.isEmpty())
+        return;
+
+    const Mirrors::MirrorEntry official = Mirrors::activeOne();
+    QHash<QString, QString> thirdMirrorMap;
+    for (const auto &entry: Mirrors::listActive())
+        thirdMirrorMap.insert(entry.name, entry.url);
+
+    QHash<QString, QList<int> > depsByRepo;
+    for (int i = 0; i < deps.size(); ++i)
+        depsByRepo[deps.at(i).repo].append(i);
+
+    for (auto it = depsByRepo.constBegin(); it != depsByRepo.constEnd(); ++it) {
+        const QString &repo = it.key();
+        QString baseMirror = Utils::isOfficialRepo(repo)
+                                 ? Mirrors::branchUrl(official.url, repo)
+                                 : thirdMirrorMap.value(repo);
+        if (!baseMirror.isEmpty() && !baseMirror.endsWith(u'/'))
+            baseMirror += u'/';
+
+        QHash<QString, int> targetByBaseKey;
+        for (const int idx: it.value()) {
+            const auto &d = deps.at(idx);
+            targetByBaseKey.insert(d.name + u'-' + d.version, idx);
+        }
+
+        const QString repoPath = KLASS_DATABASE + repo + u'/';
+        const QString gzPath = repoPath + QStringLiteral("CHECKSUMS.md5.gz");
+        const QString txtPath = repoPath + QStringLiteral("CHECKSUMS.md5");
+
+        QString content;
+        if (QFile::exists(gzPath))
+            content = Utils::readGzipFile(gzPath);
+        else if (QFile::exists(txtPath)) {
+            if (QFile f(txtPath); f.open(QIODevice::ReadOnly))
+                content = QString::fromUtf8(f.readAll());
+        }
+
+        if (content.isEmpty())
+            continue;
+
+        int remainingMatches = static_cast<int>(targetByBaseKey.size()) * 2;
+
+        for (const auto lineToken: QStringTokenizer(content, u'\n')) {
+            const QStringView trimmed = lineToken.trimmed();
+            if (trimmed.size() < 35 || trimmed.at(32) != u' ')
+                continue;
+
+            qsizetype pathStart = 33;
+            while (pathStart < trimmed.size() && trimmed.at(pathStart) == u' ')
+                ++pathStart;
+
+            if (pathStart >= trimmed.size())
+                continue;
+
+            QStringView pathView = trimmed.mid(pathStart);
+            if (pathView.startsWith(QLatin1String("./")))
+                pathView = pathView.mid(2);
+
+            const bool isAsc = pathView.endsWith(u".asc");
+            const QStringView withoutAsc = isAsc ? pathView.chopped(4) : pathView;
+            if (!RepoUtils::isPackageArchive(withoutAsc))
+                continue;
+
+            const int lastSlash = static_cast<int>(withoutAsc.lastIndexOf(u'/'));
+            const QStringView fileBase = RepoUtils::stripPackageExtension(
+                lastSlash != -1 ? withoutAsc.mid(lastSlash + 1) : withoutAsc);
+
+            if (const auto matchIt = targetByBaseKey.constFind(fileBase.toString());
+                matchIt != targetByBaseKey.constEnd()) {
+                DependencyResolution &dep = deps[matchIt.value()];
+                const QString md5 = trimmed.left(32).toString();
+                const QString relPath = pathView.toString();
+
+                if (isAsc) {
+                    dep.ascMd5 = md5;
+                    dep.ascUrl = baseMirror + relPath;
+                } else {
+                    dep.md5 = md5;
+                    dep.downloadUrl = baseMirror + relPath;
+                    const int firstSlash = static_cast<int>(pathView.indexOf(u'/'));
+                    dep.category = firstSlash != -1 ? pathView.left(firstSlash).toString() : QStringLiteral("Others");
+                }
+
+                if (--remainingMatches == 0)
+                    break;
+            }
+        }
+    }
 }
 
 /**
@@ -241,6 +338,8 @@ void InstallPackageWorker::analyze(const QString &packageFilePath) {
             unresolvableList.append(depName);
         }
     }
+
+    resolveDependenciesDownloadInfo(toInstallList);
 
     emit analysisFinished(meta, installed, installedVer, toInstallList, unresolvableList);
 }

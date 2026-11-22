@@ -13,12 +13,17 @@
 
 /**
  * @struct DependencyResolution
- * @brief State of a package dependency resolved against the system and repositories.
+ * @brief State and download metadata of a package dependency resolved against the system and repositories.
  */
 struct DependencyResolution {
     QString name{};
     QString version{};
     QString repo{};
+    QString category{};
+    QString downloadUrl{};
+    QString ascUrl{};
+    QString md5{};
+    QString ascMd5{};
     bool isInstalled{false};
     bool isAvailableInRepo{false};
 };
@@ -59,6 +64,8 @@ signals:
 
 private:
     static QString readRepoPackagesText(const QString &repoName);
+
+    static void resolveDependenciesDownloadInfo(QList<DependencyResolution> &deps);
 
     static PackageMetadata extractArchiveMetadata(const QString &filePath);
 

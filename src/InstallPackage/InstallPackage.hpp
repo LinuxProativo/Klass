@@ -1,5 +1,5 @@
 /**
-* @file InstallPackage.hpp
+ * @file InstallPackage.hpp
  * @brief Header for inspecting and installing local Slackware package archives with dependency resolution.
  */
 
@@ -14,7 +14,9 @@
 #include <QVBoxLayout>
 
 #include <Dialog.hpp>
+#include <HelperController.hpp>
 #include <InstallPackageWorker.hpp>
+#include <Terminal.hpp>
 
 /**
  * @class InstallPackage
@@ -30,17 +32,27 @@ public:
 
     void setPackage(const QString &packageFilePath);
 
-    signals:
-        void requestAnalysis(const QString &packageFilePath);
+signals:
+    void requestAnalysis(const QString &packageFilePath);
 
-private slots:
+protected:
+    void closeEvent(QCloseEvent *event) override;
+
+private:
     void onAnalysisFinished(const PackageMetadata &meta, bool installed,
                             const QString &installedVer,
                             const QList<DependencyResolution> &toInstallDeps,
                             const QStringList &unresolvableDeps);
 
-private:
+    void ensureHelper();
+
+    void onActionClicked();
+
+    void onRemoveClicked();
+
     QString currentPackagePath{};
+    QString pendingPayload{};
+    QString pendingTerminalTitle{};
     PackageMetadata metadata{};
 
     bool isInstalled{false};
@@ -65,6 +77,9 @@ private:
     QPushButton *btnAction{};
     QPushButton *btnRemove{};
     QPushButton *btnCancel{};
+
+    HelperController *helper{};
+    Terminal *terminalDialog{};
 
     QThread workerThread;
     InstallPackageWorker *worker{};
