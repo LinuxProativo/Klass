@@ -18,9 +18,6 @@
 QList<NewConfigFileItem> NewConfigManager::scanNewFiles(const QString &rootDir) {
     QList<NewConfigFileItem> results;
 
-    if (!QDir(rootDir).exists())
-        return results;
-
     QDirIterator it(rootDir, QStringList{QStringLiteral("*.new")}, QDir::Files,
                     QDirIterator::Subdirectories | QDirIterator::FollowSymlinks);
 
@@ -29,28 +26,8 @@ QList<NewConfigFileItem> NewConfigManager::scanNewFiles(const QString &rootDir) 
         const QString newPath = it.filePath();
         const QString origPath = newPath.chopped(4);
 
-        NewConfigFileItem item;
-        item.newFilePath = newPath;
-        item.originalFilePath = origPath;
-        item.originalExists = QFile::exists(origPath);
-        item.action = NewConfigAction::Keep;
-
-        results.append(std::move(item));
+        results.append({newPath, origPath, QFile::exists(origPath), NewConfigAction::Keep});
     }
 
     return results;
-}
-
-/**
- * @brief Reads the entire plain text content of a file from disk.
- * @param filePath Absolute path of the file to be read.
- * @return The content of the file as a QString, or an empty string if reading fails.
- */
-QString NewConfigManager::readFileContent(const QString &filePath) {
-    QFile file(filePath);
-    if (!file.open(QIODevice::ReadOnly | QIODevice::Text))
-        return {};
-
-    QTextStream in(&file);
-    return in.readAll();
 }

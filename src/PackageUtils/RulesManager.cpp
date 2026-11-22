@@ -113,9 +113,10 @@ bool RulesManager::editRule(const RuleEntry &oldRule, const RuleEntry &newRule) 
  * @return QHash mapping each composite package key to its resolved RuleSt status.
  */
 QHash<PkgKey, RuleSt> RulesManager::resolveStatuses(const QList<const PkgInfo *> &allPkgs, const QList<RuleEntry> &r) {
-    QHash<PkgKey, RuleSt> result;
-    result.reserve(allPkgs.size());
+    if (r.isEmpty())
+        return {};
 
+    QHash<PkgKey, RuleSt> result;
     QList<CompiledRule> exceptionRules;
     QList<CompiledRule> priorityRules;
 
@@ -132,9 +133,6 @@ QHash<PkgKey, RuleSt> RulesManager::resolveStatuses(const QList<const PkgInfo *>
         else if (rule.type == PRIORITY)
             priorityRules.append(cRule);
     }
-
-    for (const auto *pkg: allPkgs)
-        result.insert({pkg->name, pkg->version, pkg->repoName}, RuleSt::Normal);
 
     QSet<QString> excludedGlobalNames;
     for (const CompiledRule &cRule: exceptionRules) {
@@ -160,7 +158,7 @@ QHash<PkgKey, RuleSt> RulesManager::resolveStatuses(const QList<const PkgInfo *>
         }
 
         if (isExcluded)
-            result[{pkg->name, pkg->version, pkg->repoName}] = RuleSt::Excluded;
+            result.insert({pkg->name, pkg->version, pkg->repoName}, RuleSt::Excluded);
     }
 
     if (priorityRules.isEmpty())
@@ -190,9 +188,9 @@ QHash<PkgKey, RuleSt> RulesManager::resolveStatuses(const QList<const PkgInfo *>
 
         for (const auto *inst: instances) {
             if (inst->repoName != winner->repoName)
-                result[{inst->name, inst->version, inst->repoName}] = RuleSt::Excluded;
+                result.insert({inst->name, inst->version, inst->repoName}, RuleSt::Excluded);
             else if (inst == winner)
-                result[{inst->name, inst->version, inst->repoName}] = RuleSt::Prioritized;
+                result.insert({inst->name, inst->version, inst->repoName}, RuleSt::Prioritized);
         }
     }
 

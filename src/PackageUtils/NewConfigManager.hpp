@@ -37,8 +37,6 @@ struct NewConfigFileItem {
 class NewConfigManager {
 public:
     static QList<NewConfigFileItem> scanNewFiles(const QString &rootDir = QStringLiteral("/etc"));
-
-    static QString readFileContent(const QString &filePath);
 };
 
 #endif

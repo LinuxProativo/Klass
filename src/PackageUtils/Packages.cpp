@@ -148,8 +148,8 @@ ChecksumEntry Packages::getChecksumEntry(const QString &repo, const QString &pac
  */
 PkgInfo Packages::getPackageInfo(const QString &repo, const QString &package, const QString &version) const {
     if (!repo.isEmpty() && repo != SLACK_OTHERS) {
-        if (availableCache.contains(repo)) {
-            for (const auto &pkg: availableCache.value(repo).packages) {
+        if (const auto it = availableCache.constFind(repo); it != availableCache.constEnd()) {
+            for (const auto &pkg: it.value().packages) {
                 if (pkg.name == package && pkg.version == version)
                     return pkg;
             }
@@ -393,28 +393,28 @@ void Packages::parsePackagesContent(const QString &content, QList<PkgInfo> &pack
     packageList.reserve(1500);
     PkgInfo currentPkg;
     QString currentDescPrefix;
-    bool processandoPacote = false, capturandoDesc = false;
+    bool processPackage = false, captureDesc = false;
 
     for (auto lines = qTokenize(content, u'\n'); QStringView line: lines) {
         const QStringView trimmedLine = line.trimmed();
 
         if (trimmedLine.startsWith(u"PACKAGE NAME:")) {
-            if (processandoPacote && !currentPkg.name.isEmpty()) {
+            if (processPackage) {
                 if (!currentPkg.detailedDesc.isEmpty())
                     currentPkg.detailedDesc = currentPkg.detailedDesc.trimmed();
                 packageList.append(std::move(currentPkg));
             }
             currentPkg = PkgInfo();
-            processandoPacote = true;
-            capturandoDesc = false;
+            captureDesc = false;
 
             const QStringView rawName = RepoUtils::stripPackageExtension(trimmedLine.mid(13).trimmed());
-            if (splitPackageParts(rawName, currentPkg.name, currentPkg.version))
+            processPackage = splitPackageParts(rawName, currentPkg.name, currentPkg.version);
+            if (processPackage)
                 currentDescPrefix = currentPkg.name + u':';
             continue;
         }
 
-        if (!processandoPacote)
+        if (!processPackage)
             continue;
 
         if (trimmedLine.startsWith(u"PACKAGE LOCATION:")) {
@@ -431,16 +431,16 @@ void Packages::parsePackagesContent(const QString &content, QList<PkgInfo> &pack
             currentPkg.conflicts = trimmedLine.mid(18).trimmed().toString();
         } else if (trimmedLine.startsWith(u"PACKAGE SUGGESTS:")) {
             currentPkg.suggests = trimmedLine.mid(17).trimmed().toString();
-        } else if (!currentDescPrefix.isEmpty() && line.startsWith(currentDescPrefix, Qt::CaseInsensitive)) {
+        } else if (line.startsWith(currentDescPrefix, Qt::CaseInsensitive)) {
             RepoUtils::appendPackageDescription(line, currentDescPrefix, currentPkg.description,
                                                 currentPkg.detailedDesc);
-            capturandoDesc = true;
-        } else if (capturandoDesc && trimmedLine.isEmpty()) {
-            capturandoDesc = false;
+            captureDesc = true;
+        } else if (captureDesc && trimmedLine.isEmpty()) {
+            captureDesc = false;
         }
     }
 
-    if (processandoPacote && !currentPkg.name.isEmpty()) {
+    if (processPackage) {
         if (!currentPkg.detailedDesc.isEmpty())
             currentPkg.detailedDesc = currentPkg.detailedDesc.trimmed();
         packageList.append(std::move(currentPkg));

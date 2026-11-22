@@ -28,10 +28,14 @@ QString Mirrors::branchUrl(const QString &baseUrl, const QString &branchName) {
 
     QString base = baseUrl.endsWith(u'/') ? baseUrl : baseUrl + u'/';
 
-    if (branchName == SLACK_PATCHES) return base + QStringLiteral("patches/");
-    if (branchName == SLACK_EXTRA) return base + QStringLiteral("extra/");
-    if (branchName == SLACK_TESTING) return base + QStringLiteral("testing/");
-    if (branchName == SLACK_PASTURE) return base + QStringLiteral("pasture/");
+    if (branchName == SLACK_PATCHES)
+        return base + QStringLiteral("patches/");
+    if (branchName == SLACK_EXTRA)
+        return base + QStringLiteral("extra/");
+    if (branchName == SLACK_TESTING)
+        return base + QStringLiteral("testing/");
+    if (branchName == SLACK_PASTURE)
+        return base + QStringLiteral("pasture/");
 
     return baseUrl;
 }
@@ -76,32 +80,26 @@ QList<Mirrors::MirrorEntry> Mirrors::listAll() {
     static const QRegularExpression re(R"(\(([A-Z]{2})\))");
 
     for (const auto lines = qTokenize(fileContent, u'\n'); QStringView line: lines) {
-        QStringView trimmed = line.trimmed();
-
+        const QStringView trimmed = line.trimmed();
         if (trimmed.isEmpty())
             continue;
 
         if (trimmed.startsWith(u'#') && !trimmed.contains(u"://")) {
-            const QString commentStr = trimmed.toString();
-            if (const auto m = re.match(commentStr); m.hasMatch())
+            if (const auto m = re.match(trimmed.toString()); m.hasMatch())
                 currentCountry = m.captured(1);
             continue;
         }
 
-        QString rawLine = line.toString();
         QString url;
-        if (!parseMirrorLine(rawLine, url))
+        if (!parseMirrorLine(trimmed.toString(), url))
             continue;
 
-        const bool hasCurrent = url.contains(u"current", Qt::CaseInsensitive);
-
-        if (isCurrent && !hasCurrent)
+        if (const bool hasCurrent = url.contains(u"current", Qt::CaseInsensitive); isCurrent != hasCurrent)
             continue;
 
-        if (!isCurrent) {
-            if (hasCurrent || !url.contains(version, Qt::CaseInsensitive))
-                continue;
-        }
+        if (!isCurrent && !url.contains(version, Qt::CaseInsensitive))
+            continue;
+
         result.append(MirrorEntry{std::move(url), currentCountry});
     }
     return result;
@@ -321,21 +319,22 @@ Mirrors::OfficialBranches Mirrors::loadOfficialBranches() {
  * @return True on success.
  */
 bool Mirrors::setOfficialBranches(const OfficialBranches &branches) {
-    auto saveBranch = [](const QString &key, const bool enabled, const QString &dirName) {
+    auto saveBranch = [](const QString &key, const bool enabled, const QString &dirName) -> bool {
         const QString targetLine = key + u'=' + (enabled ? QStringLiteral("true") : QStringLiteral("false"));
-        RepoUtils::setConfigValue(OFFICIAL_HEADER, key + u'=', targetLine);
+        const bool ok = RepoUtils::setConfigValue(OFFICIAL_HEADER, key + u'=', targetLine);
 
         if (!enabled) {
             if (QDir dir(KLASS_DATABASE + dirName); dir.exists())
                 dir.removeRecursively();
         }
+        return ok;
     };
 
-    saveBranch(QStringLiteral("OFFICIAL_PASTURE"), branches.pasture, SLACK_PASTURE);
-    saveBranch(QStringLiteral("OFFICIAL_TESTING"), branches.testing, SLACK_TESTING);
-    saveBranch(QStringLiteral("OFFICIAL_EXTRA"), branches.extra, SLACK_EXTRA);
+    bool ok = saveBranch(QStringLiteral("OFFICIAL_PASTURE"), branches.pasture, SLACK_PASTURE);
+    ok = saveBranch(QStringLiteral("OFFICIAL_TESTING"), branches.testing, SLACK_TESTING) && ok;
+    ok = saveBranch(QStringLiteral("OFFICIAL_EXTRA"), branches.extra, SLACK_EXTRA) && ok;
 
-    return true;
+    return ok;
 }
 
 /**

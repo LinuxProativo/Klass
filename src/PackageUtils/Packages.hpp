@@ -9,9 +9,8 @@
 #include <QHash>
 #include <QList>
 #include <QMap>
+#include <QObject>
 #include <QSet>
-
-#include <Debug.hpp>
 
 /**
  * @struct PkgInfo

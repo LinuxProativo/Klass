@@ -18,7 +18,9 @@ namespace RepoUtils {
      */
     QString detectArch() {
         const QString arch = QSysInfo::buildCpuArchitecture();
-        return (arch == u"i686" || arch == u"i586" || arch == u"i486" || arch == u"i386") ? QStringLiteral("x86") : arch;
+        return (arch == u"i686" || arch == u"i586" || arch == u"i486" || arch == u"i386")
+                   ? QStringLiteral("x86")
+                   : arch;
     }
 
     /**
@@ -34,7 +36,7 @@ namespace RepoUtils {
         normalized.reserve(raw.size());
         bool lastWasSpace = false;
 
-        for (const QChar ch : raw) {
+        for (const QChar ch: raw) {
             if (ch == u' ') {
                 if (!lastWasSpace) {
                     normalized.append(ch);
@@ -90,8 +92,7 @@ namespace RepoUtils {
     void appendPackageDescription(const QStringView rawLine, const QStringView prefix,
                                   QString &outShortDesc, QString &outDetailedDesc) {
         QStringView content = rawLine;
-        if (!prefix.isEmpty() && content.startsWith(prefix, Qt::CaseInsensitive))
-            content = content.mid(prefix.length());
+        content = content.mid(prefix.length());
 
         const QString contentStr = normalizeSpaces(content);
         const QString trimmed = contentStr.trimmed();
@@ -136,13 +137,13 @@ namespace RepoUtils {
      */
     QStringList fetchChangeLogs() {
         const QDir rootDir(KLASS_DATABASE);
-        const QStringList repos = rootDir.entryList(QDir::Dirs | QDir::NoDotAndDotDot);
         QStringList foundFiles;
 
-        for (const QString &repo : repos) {
-            const QDir repoDir(KLASS_DATABASE + repo);
-            for (const QString &file : repoDir.entryList({QStringLiteral("ChangeLog.txt")}, QDir::Files, QDir::Name))
-                foundFiles << repoDir.absoluteFilePath(file);
+        for (const QString &repo: rootDir.entryList(QDir::Dirs | QDir::NoDotAndDotDot)) {
+            if (const QString path = KLASS_DATABASE + repo + QStringLiteral("/ChangeLog.txt");
+                QFileInfo::exists(path)) {
+                foundFiles << path;
+            }
         }
 
         return foundFiles;
@@ -187,11 +188,7 @@ namespace RepoUtils {
      * @return True if the file was written successfully, false otherwise.
      */
     bool writeConf(const QStringList &lines) {
-        const QFileInfo fileInfo(CONFIG_PATH);
-
-        if (const QDir dir = fileInfo.dir(); !dir.exists())
-            (void) dir.mkpath(QStringLiteral("."));
-
+        (void) QDir().mkpath(QFileInfo(CONFIG_PATH).path());
         return writeLines(CONFIG_PATH, lines);
     }
 
@@ -201,7 +198,7 @@ namespace RepoUtils {
      * @return Value substring or empty string if not found.
      */
     QString readConfigValue(const QString &keyPrefix) {
-        for (const QString &line : readConf()) {
+        for (const QString &line: readConf()) {
             if (const QString trimmed = line.trimmed(); trimmed.startsWith(keyPrefix))
                 return trimmed.mid(keyPrefix.length()).trimmed();
         }
@@ -219,7 +216,7 @@ namespace RepoUtils {
         QStringList lines = readConf();
         bool updated = false;
 
-        for (QString &line : lines) {
+        for (QString &line: lines) {
             if (line.trimmed().startsWith(keyPrefix)) {
                 line = newLine;
                 updated = true;
@@ -248,7 +245,7 @@ namespace RepoUtils {
         QStringList updated;
         bool removed = false;
 
-        for (const QString &line : lines) {
+        for (const QString &line: lines) {
             if (line.trimmed().startsWith(keyPrefix)) {
                 removed = true;
                 continue;
@@ -269,7 +266,7 @@ namespace RepoUtils {
         QStringList updatedLines;
         updatedLines.reserve(currentLines.size());
 
-        for (const QString &line : currentLines) {
+        for (const QString &line: currentLines) {
             if (!targets.contains(line.trimmed()))
                 updatedLines.append(line);
         }
@@ -285,7 +282,7 @@ namespace RepoUtils {
      */
     bool appendConfigLine(const QString &sectionHeader, const QString &newLine) {
         QStringList lines = readConf();
-        for (const QString &line : lines) {
+        for (const QString &line: lines) {
             if (line.trimmed() == newLine)
                 return true;
         }
@@ -309,7 +306,7 @@ namespace RepoUtils {
         QStringList lines = readConf();
         bool found = false;
 
-        for (QString &line : lines) {
+        for (QString &line: lines) {
             if (line.trimmed() == oldLine) {
                 line = newLine;
                 found = true;
@@ -344,10 +341,8 @@ namespace RepoUtils {
             }
         }
 
-        if (sectionStart != -1) {
-            for (int i = sectionEnd - 1; i >= sectionStart; --i)
-                lines.removeAt(i);
-        }
+        if (sectionStart != -1)
+            lines.remove(sectionStart, sectionEnd - sectionStart);
 
         QStringList block;
         block << sectionHeader;
