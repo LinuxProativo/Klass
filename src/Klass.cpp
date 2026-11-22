@@ -33,8 +33,9 @@ Klass::Klass(QWidget *parent) : QWidget(parent) {
     connect(helper, &HelperController::transactionFinished, this, &Klass::onTransactionFinished);
     connect(helper, &HelperController::newConfigFinished, this, &Klass::scanNewConfigFiles);
 
-    settingsManager = new SettingsManager(this);
     packagesManager = new Packages(this, false);
+    settingsManager = new SettingsManager(this);
+    hasPendingMirrorUpdate = settingsManager->pendingDatabaseUpdate();
 
     searchBar = new QLineEdit(this);
     searchBar->setMinimumHeight(30);
@@ -319,6 +320,11 @@ void Klass::updateStatusIndicator() const {
         return;
     }
 
+    if (hasPendingMirrorUpdate) {
+        statusBar->setStatus(StatusState::DatabaseUpdateRequired);
+        return;
+    }
+
     if (updateNotificationShown) {
         statusBar->setStatus(StatusState::DatabaseAvailable);
         return;
@@ -456,7 +462,7 @@ void Klass::loadRepositoryTabs(const bool reloadPackages) {
     orphanStorage.reset();
 
     const quint64 gen = loadGeneration;
-    auto cancelFlag = std::make_shared<std::atomic<bool>>(false);
+    auto cancelFlag = std::make_shared<std::atomic<bool> >(false);
     loadCancelFlag = cancelFlag;
 
     const bool attachPatchesEnabled = settingsManager && settingsManager->attachPatches();
@@ -878,6 +884,7 @@ void Klass::onShowChangelog() {
 void Klass::onUpdateFinished() {
     isCheckingUpdates = false;
     hasPendingMirrorUpdate = false;
+    settingsManager->pendingDatabaseUpdate(false);
     if (mirrorManager)
         mirrorManager->pendingUpdate(false);
 
@@ -940,10 +947,14 @@ void Klass::handleRepoVerificationChanged(const RepoVerificationEntry &entry) {
 }
 
 /**
- * @brief Cleans up databases of disabled official branches and refreshes repository tabs when the mirror manager closes.
+ * @brief Cleans up databases of disabled official branches and refreshes status when the mirror manager closes.
  */
 void Klass::onMirrorManagerClosed() {
-    loadRepositoryTabs(true);
+    if (mirrorManager && mirrorManager->pendingUpdate()) {
+        hasPendingMirrorUpdate = true;
+        settingsManager->pendingDatabaseUpdate(true);
+        updateStatusIndicator();
+    }
 }
 
 /**
@@ -1023,6 +1034,7 @@ void Klass::onHelperReady() {
     } else if (pending == PendingAction::SetMirror && !pendingMirrorUrl.isEmpty()) {
         helper->socket()->write(QByteArray("SETMIRROR:") + pendingMirrorUrl.toUtf8() + SEP);
         hasPendingMirrorUpdate = true;
+        settingsManager->pendingDatabaseUpdate(true);
         if (mirrorManager) {
             mirrorManager->officialMirrorWidget()->setText(pendingMirrorUrl);
             mirrorManager->pendingUpdate(true);
@@ -1034,6 +1046,7 @@ void Klass::onHelperReady() {
             parts << name + "=" + url;
         helper->socket()->write(QByteArray("ENABLEREPOS:") + parts.join(';').toUtf8() + SEP);
         hasPendingMirrorUpdate = true;
+        settingsManager->pendingDatabaseUpdate(true);
         if (mirrorManager) {
             mirrorManager->thirdMirrorUpdate(pendingRepoEnable);
             mirrorManager->pendingUpdate(true);
@@ -1042,6 +1055,7 @@ void Klass::onHelperReady() {
     } else if (pending == PendingAction::DisableRepo && !pendingRepoDisable.isEmpty()) {
         helper->socket()->write(QByteArray("DISABLEREPOS:") + pendingRepoDisable.join(';').toUtf8() + SEP);
         hasPendingMirrorUpdate = true;
+        settingsManager->pendingDatabaseUpdate(true);
         if (mirrorManager) {
             mirrorManager->thirdMirrorUpdate(pendingRepoDisable);
             mirrorManager->pendingUpdate(true);
@@ -1089,6 +1103,8 @@ void Klass::onHelperReady() {
                      pendingOfficialBranches.testing ? QStringLiteral("true") : QStringLiteral("false"),
                      pendingOfficialBranches.extra ? QStringLiteral("true") : QStringLiteral("false"));
         helper->socket()->write(payload.toUtf8() + SEP);
+        hasPendingMirrorUpdate = true;
+        settingsManager->pendingDatabaseUpdate(true);
     } else if (pending == PendingAction::SetRepoVerification) {
         const QString payload = QStringLiteral("SETREPOVERIFICATION:%1,%2,%3,%4,%5")
                 .arg(pendingRepoVerification.repo,
@@ -1117,7 +1133,7 @@ void Klass::onUpdateAvailable() {
         return;
 
     updateNotificationShown = true;
-    statusBar->setStatus(StatusState::DatabaseAvailable);
+    updateStatusIndicator();
 }
 
 /**
