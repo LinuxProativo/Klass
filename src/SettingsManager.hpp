@@ -69,6 +69,10 @@ public:
 
     [[nodiscard]] bool backupOriginalOnOverwrite() const;
 
+    void pendingDatabaseUpdate(bool b);
+
+    [[nodiscard]] bool pendingDatabaseUpdate() const;
+
 private:
     [[nodiscard]] QPoint center() const { return rect.center() - win->frameGeometry().center(); }
 

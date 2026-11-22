@@ -196,3 +196,19 @@ void SettingsManager::backupOriginalOnOverwrite(const bool b) {
 bool SettingsManager::backupOriginalOnOverwrite() const {
     return this->value(QStringLiteral("BackupOriginalOnOverwrite"), true).toBool();
 }
+
+/**
+ * @brief Sets whether a database update is required due to repository configuration changes.
+ * @param b True if repositories were modified and require a database update.
+ */
+void SettingsManager::pendingDatabaseUpdate(const bool b) {
+    this->setValue("PendingDatabaseUpdate", b);
+}
+
+/**
+ * @brief Retrieves whether a database update is required due to repository configuration changes.
+ * @return True if a database update is pending, false by default.
+ */
+bool SettingsManager::pendingDatabaseUpdate() const {
+    return this->value("PendingDatabaseUpdate", false).toBool();
+}
