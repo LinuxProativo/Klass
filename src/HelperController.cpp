@@ -51,10 +51,13 @@ HelperController::~HelperController() {
         }
     }
 
-    if (proc && proc->state() == QProcess::Running) {
-        proc->terminate();
-        if (!proc->waitForFinished(500)) {
-            proc->kill();
+    if (proc && proc->state() != QProcess::NotRunning) {
+        if (!proc->waitForFinished(300)) {
+            proc->terminate();
+            if (!proc->waitForFinished(300)) {
+                proc->kill();
+                proc->waitForFinished(300);
+            }
         }
     }
 }

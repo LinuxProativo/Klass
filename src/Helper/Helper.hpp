@@ -6,6 +6,7 @@
 #ifndef HELPER_HPP
 #define HELPER_HPP
 
+#include <QList>
 #include <QLocalServer>
 #include <QObject>
 #include <QStandardPaths>
@@ -25,11 +26,15 @@ public:
     ~Helper() override;
 
 private:
-    static bool validateClient(const QLocalSocket *socket);
+    static bool validateClient(const QLocalSocket *socket, bool &isInstaller);
+
+    static bool isInstallerClient(qint64 pid);
+
+    void removeClient(QLocalSocket *socket);
 
     QLocalServer *server{};
-    QLocalSocket *clientSocket{};
-    HelperUtils *helperUtils{};
+    QLocalSocket *mainClient{};
+    QList<QLocalSocket *> clients{};
 };
 
 #endif
