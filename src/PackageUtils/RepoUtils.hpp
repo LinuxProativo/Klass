@@ -30,12 +30,11 @@ namespace RepoUtils {
 
     bool isPackageArchive(QStringView fileName);
 
-    inline QStringView stripPackageExtension(const QStringView fileName){
+    inline QStringView stripPackageExtension(const QStringView fileName) {
         return isPackageArchive(fileName) ? fileName.chopped(4) : fileName;
     }
 
-    void appendPackageDescription(QStringView rawLine, QStringView prefix,
-                                  QString &outShortDesc, QString &outDetailedDesc);
+    void appendPkgDesc(QStringView rawLine, QStringView prefix, QString &outShortDesc, QString &outDetailedDesc);
 
     QStringList readConf();
 

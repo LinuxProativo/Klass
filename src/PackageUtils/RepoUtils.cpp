@@ -89,7 +89,7 @@ namespace RepoUtils {
      * @param outShortDesc Reference to the short summary description to populate.
      * @param outDetailedDesc Reference to the multi-line detailed description buffer.
      */
-    void appendPackageDescription(const QStringView rawLine, const QStringView prefix,
+    void appendPkgDesc(const QStringView rawLine, const QStringView prefix,
                                   QString &outShortDesc, QString &outDetailedDesc) {
         QStringView content = rawLine;
         content = content.mid(prefix.length());

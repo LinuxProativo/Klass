@@ -184,7 +184,7 @@ QHash<QString, QHash<QString, ChecksumEntry> > Packages::loadAllChecksums(const 
     for (const QString &repoName: repoNames) {
         const QString repoPath = KLASS_DATABASE + repoName + u'/';
         if (auto checksums = parseRepoChecksums(repoPath); !checksums.isEmpty())
-            result.insert(repoName, std::move(checksums));
+            result.insert(repoName, checksums);
     }
     return result;
 }
@@ -271,10 +271,10 @@ void Packages::loadPackages(const bool withChecksums) {
             QList<PkgInfo> packageList;
             parsePackagesContent(fileContent, packageList);
 
-            bool hasCats = false;
+            bool hasCats{false};
             for (PkgInfo &pkg: packageList) {
                 pkg.repoName = repoName;
-                if (!pkg.category.isEmpty())
+                if (!pkg.category.isEmpty() && !hasCats)
                     hasCats = true;
 
                 if (localPkgVersions.value(pkg.name) == pkg.version) {
@@ -336,7 +336,7 @@ void Packages::loadPackages(const bool withChecksums) {
                     capturandoDesc = true;
                 } else if (capturandoDesc) {
                     if (QStringView(lineStr).startsWith(descPrefix, Qt::CaseInsensitive)) {
-                        RepoUtils::appendPackageDescription(lineStr, descPrefix, pkg.description, pkg.detailedDesc);
+                        RepoUtils::appendPkgDesc(lineStr, descPrefix, pkg.description, pkg.detailedDesc);
                     } else if (line.isEmpty() && !pkg.detailedDesc.isEmpty()) {
                         capturandoDesc = false;
                     }
@@ -432,8 +432,7 @@ void Packages::parsePackagesContent(const QString &content, QList<PkgInfo> &pack
         } else if (trimmedLine.startsWith(u"PACKAGE SUGGESTS:")) {
             currentPkg.suggests = trimmedLine.mid(17).trimmed().toString();
         } else if (line.startsWith(currentDescPrefix, Qt::CaseInsensitive)) {
-            RepoUtils::appendPackageDescription(line, currentDescPrefix, currentPkg.description,
-                                                currentPkg.detailedDesc);
+            RepoUtils::appendPkgDesc(line, currentDescPrefix, currentPkg.description, currentPkg.detailedDesc);
             captureDesc = true;
         } else if (captureDesc && trimmedLine.isEmpty()) {
             captureDesc = false;
