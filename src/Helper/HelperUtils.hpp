@@ -6,11 +6,11 @@
 #ifndef HELPERUTILS_HPP
 #define HELPERUTILS_HPP
 
-#include <gpgme.h>
 #include <QList>
 #include <QLocalSocket>
 
 #include <TaskManager.hpp>
+#include <gpgme.h>
 
 /**
  * @struct TransactionPkg

@@ -3,7 +3,6 @@
  * Implementation of helper utilities for network operations and database updates.
  */
 
-#include <QCryptographicHash>
 #include <QDir>
 #include <QEventLoop>
 #include <QProcess>
@@ -16,7 +15,6 @@
 #include <SlackwareDefines.hpp>
 #include <Utils.hpp>
 
-#include <gpgme.h>
 #include <sys/utsname.h>
 
 /**
@@ -61,7 +59,7 @@ void HelperUtils::performUpdate(QLocalSocket *socket) {
                                     name == SLACK_TESTING || name == SLACK_PASTURE;
 
         for (const QString &fileName: filesToDownload) {
-            if (socket->readAll().contains("CANCEL_OPERATION")) // Só por garantia mesmo
+            if (socket->readAll().contains("CANCEL_OPERATION"))
                 operationCancelled = true;
 
             QStringList targets{};
@@ -741,8 +739,7 @@ void HelperUtils::processTransaction(QLocalSocket *socket, TaskManager *task, co
  * @return True if the signature is valid, false otherwise.
  */
 bool HelperUtils::executeGpgVerification(const gpgme_ctx_t *ctx, const QString &ascPath, const QString &pkgPath) {
-    gpgme_data_t sigData = nullptr;
-    gpgme_data_t textData = nullptr;
+    gpgme_data_t sigData = nullptr, textData = nullptr;
 
     if (gpgme_data_new_from_file(&sigData, ascPath.toLocal8Bit().constData(), 1) != GPG_ERR_NO_ERROR)
         return false;

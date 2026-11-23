@@ -7,7 +7,6 @@
 #define TASKMANAGER_HPP
 
 #include <QLocalSocket>
-#include <QObject>
 #include <QSocketNotifier>
 
 /**

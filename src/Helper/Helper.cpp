@@ -5,7 +5,6 @@
 
 #include <QCoreApplication>
 #include <QDir>
-#include <QEventLoop>
 #include <QTextStream>
 
 #include <AdminConfigManager.hpp>
@@ -16,11 +15,7 @@
 #include <SlackwareDefines.hpp>
 #include <TaskManager.hpp>
 
-#include <cerrno>
-#include <cstring>
 #include <sys/socket.h>
-#include <sys/types.h>
-#include <unistd.h>
 
 /**
  * @brief Constructs the helper service and initializes the local socket server.
@@ -31,8 +26,7 @@ Helper::Helper(QObject *parent) : QObject(parent) {
     server = new QLocalServer(this);
     server->setSocketOptions(QLocalServer::WorldAccessOption | QLocalServer::AbstractNamespaceOption);
 
-    const QString socketName = qEnvironmentVariable("KLASS_HELPER_SOCKET", QString::fromLatin1(SOCKET_PATH));
-    if (!server->listen(socketName))
+    if (!server->listen(qEnvironmentVariable("KLASS_HELPER_SOCKET", QString::fromLatin1(SOCKET_PATH))))
         QTextStream(stdout) << server->errorString();
 
     connect(server, &QLocalServer::newConnection, this, [this] {

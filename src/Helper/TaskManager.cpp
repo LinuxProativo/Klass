@@ -8,11 +8,8 @@
 #include <TaskManager.hpp>
 #include <SlackwareDefines.hpp>
 
-#include <cerrno>
 #include <pty.h>
 #include <sys/wait.h>
-#include <termios.h>
-#include <unistd.h>
 
 /**
  * @brief Constructs a task manager responsible for running commands inside a PTY.
