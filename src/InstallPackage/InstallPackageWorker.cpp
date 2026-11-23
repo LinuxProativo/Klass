@@ -27,8 +27,7 @@
  */
 QString InstallPackageWorker::readRepoPackagesText(const QString &repoName) {
     const QString dbDir = KLASS_DATABASE + repoName + u'/';
-    const QString gzPath = dbDir + QStringLiteral("PACKAGES.TXT.gz");
-    if (QFile::exists(gzPath))
+    if (const QString gzPath = dbDir + QStringLiteral("PACKAGES.TXT.gz"); QFile::exists(gzPath))
         return Utils::readGzipFile(gzPath);
 
     if (QFile f(dbDir + QStringLiteral("PACKAGES.TXT")); f.open(QIODevice::ReadOnly))
@@ -180,8 +179,7 @@ QStringList InstallPackageWorker::findPackageDepsInRepo(const QString &repoName,
 
     static const QRegularExpression depSep(QStringLiteral("[\\s|,>=<]+"));
     QStringList fallbackDeps;
-    bool inTargetPkg = false;
-    bool isExactVersion = false;
+    bool inTargetPkg = false, isExactVersion = false;
 
     for (const auto lineToken: QStringTokenizer(content, u'\n')) {
         const QStringView line = lineToken.trimmed();
@@ -195,7 +193,7 @@ QStringList InstallPackageWorker::findPackageDepsInRepo(const QString &repoName,
                 inTargetPkg = true;
                 if (outFoundPkg)
                     *outFoundPkg = true;
-                isExactVersion = (pVer == pkgVersion);
+                isExactVersion = pVer == pkgVersion;
             }
             continue;
         }
@@ -340,7 +338,6 @@ void InstallPackageWorker::analyze(const QString &packageFilePath) {
     }
 
     resolveDependenciesDownloadInfo(toInstallList);
-
     emit analysisFinished(meta, installed, installedVer, toInstallList, unresolvableList);
 }
 
@@ -372,8 +369,7 @@ PackageMetadata InstallPackageWorker::extractArchiveMetadata(const QString &file
         return meta;
     }
 
-    QString rawSlackDesc;
-    QString rawSlackRequired;
+    QString rawSlackDesc, rawSlackRequired;
     bool sawInstallDir = false;
 
     archive_entry *entry = nullptr;
@@ -458,8 +454,7 @@ PackageMetadata InstallPackageWorker::extractArchiveMetadata(const QString &file
  * @param outCleanRepoName Output clean repository identifier if resolved.
  * @return Mapped repository name, or with "(Not in database)" suffix, or "Unknown".
  */
-QString InstallPackageWorker::resolveRepositoryForPackage(const QString &packageName,
-                                                          const QString &buildTag,
+QString InstallPackageWorker::resolveRepositoryForPackage(const QString &packageName, const QString &buildTag,
                                                           QString &outCleanRepoName) {
     outCleanRepoName.clear();
     if (packageName.isEmpty())
@@ -482,16 +477,14 @@ QString InstallPackageWorker::resolveRepositoryForPackage(const QString &package
     for (const auto &entry: Mirrors::listActive())
         activeRepos << entry.name;
 
-    QString tagMatchedRepo;
-    QString nameMatchedOfficialRepo;
+    QString tagMatchedRepo, nameMatchedOfficialRepo;
 
     for (const QString &repoName: activeRepos) {
         const QString content = readRepoPackagesText(repoName);
         if (content.isEmpty())
             continue;
 
-        bool repoHasTag = false;
-        bool repoHasPackageName = false;
+        bool repoHasTag = false, repoHasPackageName = false;
 
         for (const auto lineToken: QStringTokenizer(content, u'\n')) {
             const QStringView line = lineToken.trimmed();

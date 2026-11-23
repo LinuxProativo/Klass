@@ -16,7 +16,9 @@
  * @param dialog Terminal dialog.
  * @param parent Parent object.
  */
-HelperController::HelperController(Terminal *dialog, QObject *parent) : QObject(parent), terminalDialog(dialog) {
+HelperController::HelperController(Terminal *dialog, QObject *parent)
+    : QObject(parent), terminalDialog(dialog),
+      socketName(QStringLiteral("%1_%2").arg(SOCKET_PATH).arg(QCoreApplication::applicationPid())) {
     proc = new Process(this);
     connect(proc, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished), this, &HelperController::onFinished);
 
@@ -43,15 +45,13 @@ HelperController::HelperController(Terminal *dialog, QObject *parent) : QObject(
  * @brief Destructor for HelperController.
  */
 HelperController::~HelperController() {
-    if (helperSocket) {
-        if (helperSocket->state() == QLocalSocket::ConnectedState) {
-            helperSocket->write(QByteArray("QUIT") + SEP);
-            helperSocket->waitForBytesWritten(300);
-            helperSocket->disconnectFromServer();
-        }
+    if (helperSocket->state() == QLocalSocket::ConnectedState) {
+        helperSocket->write(QByteArray("QUIT") + SEP);
+        helperSocket->waitForBytesWritten(300);
+        helperSocket->disconnectFromServer();
     }
 
-    if (proc && proc->state() != QProcess::NotRunning) {
+    if (proc->state() != QProcess::NotRunning) {
         if (!proc->waitForFinished(300)) {
             proc->terminate();
             if (!proc->waitForFinished(300)) {
@@ -101,6 +101,7 @@ void HelperController::setupHelper(const PendingAction pending) {
     if (!waylandDisplay.isEmpty()) envPrefix << QStringLiteral("WAYLAND_DISPLAY=%1").arg(waylandDisplay);
     if (!xdgRuntime.isEmpty()) envPrefix << QStringLiteral("XDG_RUNTIME_DIR=%1").arg(xdgRuntime);
     if (!xdgSession.isEmpty()) envPrefix << QStringLiteral("XDG_SESSION_TYPE=%1").arg(xdgSession);
+    envPrefix << QStringLiteral("KLASS_HELPER_SOCKET=%1").arg(socketName);
 
     QStringList args;
     args << "env" << envPrefix << appPath << "--helper";
@@ -127,7 +128,7 @@ void HelperController::onHelperSocketError(const QLocalSocket::LocalSocketError 
             tr("Authentication Timeout"),
             tr("Authentication timed out after 30 seconds."));
 
-        if (proc && proc->state() == QProcess::Running)
+        if (proc->state() == QProcess::Running)
             proc->kill();
 
         countConnect = 0;
@@ -139,7 +140,7 @@ void HelperController::onHelperSocketError(const QLocalSocket::LocalSocketError 
 
     QTimer::singleShot(200, this, [this] {
         helperSocket->abort();
-        helperSocket->connectToServer(SOCKET_PATH, QIODevice::ReadWrite);
+        helperSocket->connectToServer(socketName, QIODevice::ReadWrite);
     });
 }
 

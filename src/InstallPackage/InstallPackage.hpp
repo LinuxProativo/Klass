@@ -50,39 +50,25 @@ private:
 
     void onRemoveClicked();
 
-    QString currentPackagePath{};
-    QString pendingPayload{};
-    QString pendingTerminalTitle{};
+    QHBoxLayout *headerTopLayout{}, *buttonLayout{};
+    QLabel *lblName{}, *lblStatusRight{}, *lblVersionAndRepo{};
+    QLabel *lblMissingTitle{}, *lblMissingList{}, *lblToInstallTitle{}, *lblToInstallList{};
+    QPushButton *btnAction{}, *btnRemove{};
+    QTextEdit *txtDescription{};
+    QVBoxLayout *mainLayout{}, *toInstallLayout{}, *missingLayout{};
+    QWidget *missingBox{}, *toInstallBox{};
+
+    HelperController *helper{};
+    InstallPackageWorker *worker{};
+    Terminal *terminalDialog{};
+
+    QThread workerThread{};
     PackageMetadata metadata{};
 
     bool isInstalled{false};
-    QString installedVersion{};
     QList<DependencyResolution> dependenciesToInstall{};
+    QString currentPackagePath{}, pendingPayload{}, pendingTerminalTitle{}, installedVersion{};
     QStringList unresolvableDependencies{};
-
-    QLabel *lblName{};
-    QLabel *lblStatusRight{};
-    QLabel *lblVersionAndRepo{};
-
-    QWidget *missingBox{};
-    QLabel *lblMissingTitle{};
-    QLabel *lblMissingList{};
-
-    QWidget *toInstallBox{};
-    QLabel *lblToInstallTitle{};
-    QLabel *lblToInstallList{};
-
-    QTextEdit *txtDescription{};
-
-    QPushButton *btnAction{};
-    QPushButton *btnRemove{};
-    QPushButton *btnCancel{};
-
-    HelperController *helper{};
-    Terminal *terminalDialog{};
-
-    QThread workerThread;
-    InstallPackageWorker *worker{};
 };
 
 #endif

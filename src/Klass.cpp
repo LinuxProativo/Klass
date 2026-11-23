@@ -468,7 +468,6 @@ void Klass::loadRepositoryTabs(const bool reloadPackages) {
     const bool attachPatchesEnabled = settingsManager && settingsManager->attachPatches();
     const bool attachTestingEnabled = settingsManager && settingsManager->attachTesting();
 
-    // Cria e exibe a primeira aba imediatamente antes do carregamento em background
     auto *allTab = new RepositoryTab(tabWidget, false, packagesManager);
     allTab->setProperty("repoName", ALL_REPOSITORIES);
     allTab->setProperty("attachTesting", attachTestingEnabled);
@@ -481,11 +480,10 @@ void Klass::loadRepositoryTabs(const bool reloadPackages) {
     QPointer allTabPtr(allTab);
 
     loadThread = QThread::create(
-        [this, gen, reloadPackages, attachPatchesEnabled, attachTestingEnabled, cancelFlag, allTabPtr]() {
+        [this, gen, reloadPackages, attachPatchesEnabled, attachTestingEnabled, cancelFlag, allTabPtr] {
             if (cancelFlag->load(std::memory_order_relaxed))
                 return;
 
-            // Carrega os pacotes primeiro sem checksums para liberar a primeira aba o quanto antes
             if (reloadPackages)
                 packagesManager->loadPackages(false);
 
@@ -603,7 +601,6 @@ void Klass::loadRepositoryTabs(const bool reloadPackages) {
                 },
                 Qt::QueuedConnection);
 
-            // 1. Popula a primeira aba ("All Packages") em lotes imediatamente
             {
                 QList<PackageRowData> allRows = RepositoryTab::buildTableRows(
                     localAllPackages,
@@ -633,7 +630,6 @@ void Klass::loadRepositoryTabs(const bool reloadPackages) {
                 }
             }
 
-            // 2. Enfileira as demais abas para serem criadas e populadas sequencialmente (uma após a outra)
             auto queueTab = [&](const QString &repoKey, const QString &tabTitle, const bool hasCategories,
                                 const QList<const PkgInfo *> &tabPtrs) {
                 if (cancelFlag->load(std::memory_order_relaxed))
@@ -698,7 +694,6 @@ void Klass::loadRepositoryTabs(const bool reloadPackages) {
             }
             queueTab(SLACK_OTHERS, tr("Others"), false, orphanPointers);
 
-            // 3. Carrega os checksums (CHECKSUMS.md5.gz) em segundo plano após despachar as abas
             if (reloadPackages && !cancelFlag->load(std::memory_order_relaxed)) {
                 auto checksums = Packages::loadAllChecksums(repoMap.keys());
                 if (!cancelFlag->load(std::memory_order_relaxed)) {

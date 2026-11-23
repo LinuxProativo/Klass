@@ -1,13 +1,13 @@
 /**
- * @file HelperController.hpp
+* @file HelperController.hpp
  * @brief Header for privileged helper process control.
  */
 
 #ifndef HELPERCONTROLLER_HPP
 #define HELPERCONTROLLER_HPP
 
-#include <QObject>
 #include <QLocalSocket>
+#include <QObject>
 
 #include <Debug.hpp>
 #include <Process.hpp>
@@ -49,8 +49,6 @@ public:
 
     void setPendingAct(const PendingAction act) { pendingAction = act; }
 
-    void onHelperConnected();
-
 signals:
     void helperReady();
 
@@ -66,6 +64,8 @@ signals:
                                 const QString &newPath);
 
 private:
+    void onHelperConnected();
+
     void onHelperSocketError(QLocalSocket::LocalSocketError error);
 
     void onFinished(int exitCode, QProcess::ExitStatus);
@@ -73,12 +73,11 @@ private:
     void onHelperReadyRead();
 
     QLocalSocket *helperSocket{};
-
     Process *proc{};
     Terminal *terminalDialog{};
 
     PendingAction pendingAction{PendingAction::None};
-
+    QString socketName{};
     int countConnect{0};
     bool helperShutdownRequested{false};
 };

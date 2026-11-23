@@ -8,7 +8,6 @@
 
 #include <QList>
 #include <QObject>
-#include <QString>
 #include <QStringList>
 
 /**
@@ -53,7 +52,6 @@ class InstallPackageWorker final : public QObject {
 public:
     explicit InstallPackageWorker(QObject *parent = nullptr) : QObject(parent) {}
 
-public slots:
     void analyze(const QString &packageFilePath);
 
 signals:

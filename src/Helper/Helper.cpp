@@ -7,7 +7,6 @@
 #include <QDir>
 #include <QEventLoop>
 #include <QTextStream>
-#include <QTimer>
 
 #include <AdminConfigManager.hpp>
 #include <Helper.hpp>
@@ -28,59 +27,56 @@
  * @param parent Parent object.
  */
 Helper::Helper(QObject *parent) : QObject(parent) {
+    helperUtils = new HelperUtils(this);
     server = new QLocalServer(this);
     server->setSocketOptions(QLocalServer::WorldAccessOption | QLocalServer::AbstractNamespaceOption);
 
-    if (!server->listen(SOCKET_PATH)) {
+    const QString socketName = qEnvironmentVariable("KLASS_HELPER_SOCKET", QString::fromLatin1(SOCKET_PATH));
+    if (!server->listen(socketName))
         QTextStream(stdout) << server->errorString();
-        QTimer::singleShot(0, qApp, &QCoreApplication::quit);
-        return;
-    }
 
     connect(server, &QLocalServer::newConnection, this, [this] {
-        QLocalSocket *socket = server->nextPendingConnection();
-        if (!socket)
-            return;
-
-        bool isInstaller = false;
-        if (!validateClient(socket, isInstaller) || (!isInstaller && mainClient)) {
+        if (clientSocket) {
+            auto *socket = server->nextPendingConnection();
             socket->disconnectFromServer();
             socket->deleteLater();
             QTextStream(stdout) << "Rejected second connection";
             return;
         }
 
-        if (!isInstaller)
-            mainClient = socket;
+        clientSocket = server->nextPendingConnection();
 
-        clients.append(socket);
+        if (!validateClient(clientSocket)) {
+            clientSocket->disconnectFromServer();
+            clientSocket->deleteLater();
+            clientSocket = nullptr;
+            return;
+        }
 
-        auto *clientUtils = new HelperUtils(socket);
-        auto *task = new TaskManager(socket, socket);
+        auto *task = new TaskManager(clientSocket, clientSocket);
 
-        connect(socket, &QLocalSocket::readyRead, this, [socket, clientUtils, task, this] {
-            for (const QByteArray data = socket->readAll(); const QByteArray &rawCmd: data.split(SEP)) {
+        connect(clientSocket, &QLocalSocket::readyRead, this, [task, this] {
+            for (const QByteArray data = clientSocket->readAll(); const QByteArray &rawCmd: data.split(SEP)) {
                 const QByteArray raw = rawCmd.trimmed();
                 if (raw.isEmpty()) continue;
 
                 if (raw == "CANCEL") {
                     task->cancelCommand();
                 } else if (raw == "QUIT") {
-                    removeClient(socket);
-                    return;
+                    QCoreApplication::quit();
                 } else if (raw == "CANCEL_OPERATION") {
-                    clientUtils->setOperationCancelled(true);
+                    helperUtils->setOperationCancelled(true);
                 } else if (raw == "UPDATE") {
-                    clientUtils->setOperationCancelled(false);
-                    clientUtils->performUpdate(socket);
+                    helperUtils->setOperationCancelled(false);
+                    helperUtils->performUpdate(clientSocket);
                 } else if (raw.startsWith("SETMIRROR:")) {
                     if (!Mirrors::setActive(QString::fromUtf8(raw.mid(10)).trimmed()))
-                        socket->write(QByteArray(ERROR) + "Failed to update mirror" + SEP);
+                        clientSocket->write(QByteArray(ERROR) + "Failed to update mirror" + SEP);
                 } else if (raw.startsWith("ENABLEREPOS:")) {
                     for (const QString &part: QString::fromUtf8(raw.mid(12)).trimmed().split(';', Qt::SkipEmptyParts)) {
                         const int sep = static_cast<int>(part.indexOf('='));
                         if (!Mirrors::enable({part.left(sep), part.mid(sep + 1)}))
-                            socket->write(QByteArray(ERROR) + "Failed to enable repo" + SEP);
+                            clientSocket->write(QByteArray(ERROR) + "Failed to enable repo" + SEP);
                     }
                 } else if (raw.startsWith("SETOFFICIALBRANCHES:")) {
                     Mirrors::OfficialBranches branches;
@@ -92,7 +88,7 @@ Helper::Helper(QObject *parent) : QObject(parent) {
                         else if (kv[0] == QLatin1String("extra")) branches.extra = v;
                     }
                     if (!Mirrors::setOfficialBranches(branches))
-                        socket->write(QByteArray(ERROR) + "Failed to update official branches" + SEP);
+                        clientSocket->write(QByteArray(ERROR) + "Failed to update official branches" + SEP);
                 } else if (raw.startsWith("SETREPOVERIFICATION:")) {
                     const QStringList parts = QString::fromUtf8(raw.mid(20)).trimmed().split(',');
                     const RepoVerificationEntry entry{
@@ -103,18 +99,18 @@ Helper::Helper(QObject *parent) : QObject(parent) {
                         parts[4]
                     };
                     if (!RepoVerificationManager::saveVerification(entry))
-                        socket->write(QByteArray(ERROR) + "Failed to update repo verification" + SEP);
+                        clientSocket->write(QByteArray(ERROR) + "Failed to update repo verification" + SEP);
                 } else if (raw.startsWith("DISABLEREPOS:")) {
                     for (const QString &name: QString::fromUtf8(raw.mid(13)).trimmed().split(';', Qt::SkipEmptyParts)) {
                         RepoVerificationManager::removeVerification(name);
                         if (!Mirrors::disable(name))
-                            socket->write(QByteArray(ERROR) + "Failed to disable repo" + SEP);
+                            clientSocket->write(QByteArray(ERROR) + "Failed to disable repo" + SEP);
                     }
                 } else if (raw.startsWith("ADDRULE:")) {
                     const QStringList parts = QString::fromUtf8(raw.mid(8)).trimmed().split(',');
                     if (!RulesManager::addRule({parts[0], parts[1], parts[2], parts[3]}))
-                        socket->write(QByteArray(ERROR) + "Failed to add rule" + SEP);
-                    socket->write(QByteArray("UPDATE_RULES") + SEP);
+                        clientSocket->write(QByteArray(ERROR) + "Failed to add rule" + SEP);
+                    clientSocket->write(QByteArray("UPDATE_RULES") + SEP);
                 } else if (raw.startsWith("DELRULES:")) {
                     QList<RuleEntry> rulesToRemove;
                     for (const QString &block: QString::fromUtf8(raw.mid(9)).trimmed().split(';', Qt::SkipEmptyParts)) {
@@ -122,8 +118,8 @@ Helper::Helper(QObject *parent) : QObject(parent) {
                         rulesToRemove.append({parts[0], parts[1], parts[2], parts[3]});
                     }
                     if (!RulesManager::removeRules(rulesToRemove))
-                        socket->write(QByteArray(ERROR) + "Failed to remove rules" + SEP);
-                    socket->write(QByteArray("UPDATE_RULES") + SEP);
+                        clientSocket->write(QByteArray(ERROR) + "Failed to remove rules" + SEP);
+                    clientSocket->write(QByteArray("UPDATE_RULES") + SEP);
                 } else if (raw.startsWith("EDITRULE:")) {
                     const QStringList tuples = QString::fromUtf8(raw.mid(9)).trimmed().split('|');
                     const QStringList oldParts = tuples[0].split(',');
@@ -131,8 +127,8 @@ Helper::Helper(QObject *parent) : QObject(parent) {
                     const RuleEntry oldRule{oldParts[0], oldParts[1], oldParts[2], oldParts[3]};
                     const RuleEntry newRule{newParts[0], newParts[1], newParts[2], newParts[3]};
                     if (!RulesManager::editRule(oldRule, newRule))
-                        socket->write(QByteArray(ERROR) + "Failed to edit rule" + SEP);
-                    socket->write(QByteArray("UPDATE_RULES") + SEP);
+                        clientSocket->write(QByteArray(ERROR) + "Failed to edit rule" + SEP);
+                    clientSocket->write(QByteArray("UPDATE_RULES") + SEP);
                 } else if (raw.startsWith("TRANSACTION:")) {
                     const QString payload = QString::fromUtf8(raw.mid(12));
                     QList<TransactionPkg> transactionList;
@@ -149,11 +145,11 @@ Helper::Helper(QObject *parent) : QObject(parent) {
                         }
                     }
 
-                    clientUtils->setOperationCancelled(false);
-                    clientUtils->processTransaction(socket, task, transactionList);
+                    helperUtils->setOperationCancelled(false);
+                    helperUtils->processTransaction(clientSocket, task, transactionList);
                 } else if (raw.startsWith("SETADMINCONFIG:")) {
                     if (!AdminConfigManager::savePayload(QString::fromUtf8(raw.mid(15)).trimmed()))
-                        socket->write(QByteArray(ERROR) + "Failed to save admin config" + SEP);
+                        clientSocket->write(QByteArray(ERROR) + "Failed to save admin config" + SEP);
                 } else if (raw.startsWith("RESOLVENEWCONFIG:")) {
                     const QString payload = QString::fromUtf8(raw.mid(17)).trimmed();
                     bool allOk = true, backupOrig = true;
@@ -194,8 +190,8 @@ Helper::Helper(QObject *parent) : QObject(parent) {
                     }
 
                     if (!allOk)
-                        socket->write(QByteArray(ERROR) + "Failed to update conf files" + SEP);
-                    socket->write(QByteArray("RESOLVE_NEW_CONFIG_DONE") + SEP);
+                        clientSocket->write(QByteArray(ERROR) + "Failed to update conf files" + SEP);
+                    clientSocket->write(QByteArray("RESOLVE_NEW_CONFIG_DONE") + SEP);
                 } else if (raw.startsWith("READ_CONFIG_FILES:")) {
                     const QStringList parts = QString::fromUtf8(raw.mid(18)).trimmed().split(u'|');
                     const QString &oldPath = parts[0], &newPath = parts[1];
@@ -214,17 +210,19 @@ Helper::Helper(QObject *parent) : QObject(parent) {
                                                 newContent.toBase64() + "|" + oldPath.toUtf8() + "|" +
                                                 newPath.toUtf8() + SEP;
 
-                        socket->write(resp);
+                        clientSocket->write(resp);
                     }
                 } else if (raw.startsWith(INPUT_CHAR)) {
                     task->sendInput(raw.mid(INPUT_SIZE));
                 }
-                socket->write(QByteArray(LOG) + "Process completed successfully" + SEP);
+                clientSocket->write(QByteArray(LOG) + "Process completed successfully" + SEP);
             }
         });
 
-        connect(socket, &QLocalSocket::disconnected, this, [socket, this] {
-            removeClient(socket);
+        connect(clientSocket, &QLocalSocket::disconnected, qApp, [this] {
+            clientSocket->deleteLater();
+            clientSocket = nullptr;
+            QCoreApplication::quit();
         });
     });
 }
@@ -233,58 +231,22 @@ Helper::Helper(QObject *parent) : QObject(parent) {
  * Destructor for Helper
  */
 Helper::~Helper() {
-    for (QLocalSocket *socket: clients) {
-        socket->disconnectFromServer();
-        socket->abort();
+    helperUtils->setOperationCancelled(true);
+
+    if (clientSocket) {
+        clientSocket->disconnectFromServer();
+        clientSocket->abort();
     }
-    clients.clear();
+
     server->close();
-}
-
-/**
- * @brief Removes a client socket and terminates the helper once all clients disconnect.
- * @param socket Client socket to clean up.
- */
-void Helper::removeClient(QLocalSocket *socket) {
-    if (mainClient == socket)
-        mainClient = nullptr;
-
-    if (!clients.removeOne(socket))
-        return;
-
-    socket->disconnectFromServer();
-    socket->deleteLater();
-
-    if (clients.isEmpty())
-        QCoreApplication::quit();
-}
-
-/**
- * @brief Checks via /proc whether the given PID corresponds to the standalone package installer (-p / --package).
- * @param pid Process ID of the peer client.
- * @return True if the process was started in package installer mode.
- */
-bool Helper::isInstallerClient(const qint64 pid) {
-    QFile file(QStringLiteral("/proc/%1/cmdline").arg(pid));
-    if (!file.open(QIODevice::ReadOnly))
-        return false;
-
-    const QList<QByteArray> args = file.readAll().split('\0');
-    for (int i = 1; i < args.size(); ++i) {
-        if (const QByteArray &arg = args.at(i); arg == "-p" || arg == "--package" || arg.startsWith("--package="))
-            return true;
-    }
-    return false;
 }
 
 /**
  * @brief Validates whether the connected client is authorized.
  * @param socket Client socket.
- * @param isInstaller Output flag indicating whether the client is the standalone package installer.
  * @return True if the client is trusted.
  */
-bool Helper::validateClient(const QLocalSocket *socket, bool &isInstaller) {
-    isInstaller = false;
+bool Helper::validateClient(const QLocalSocket *socket) {
     if (!socket)
         return false;
 
@@ -311,6 +273,5 @@ bool Helper::validateClient(const QLocalSocket *socket, bool &isInstaller) {
         return false;
     }
 
-    isInstaller = isInstallerClient(cred.pid);
     return true;
 }

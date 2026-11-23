@@ -31,7 +31,7 @@ InstallPackage::InstallPackage(QWidget *parent) : Dialog(parent, Qt::NonModal) {
     lblStatusRight->setFont(baseFont);
     lblStatusRight->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
 
-    auto *headerTopLayout = new QHBoxLayout();
+    headerTopLayout = new QHBoxLayout();
     headerTopLayout->setContentsMargins(0, 0, 0, 0);
     headerTopLayout->addWidget(lblName);
     headerTopLayout->addStretch();
@@ -40,7 +40,7 @@ InstallPackage::InstallPackage(QWidget *parent) : Dialog(parent, Qt::NonModal) {
     lblVersionAndRepo = new QLabel(this);
 
     missingBox = new QWidget(this);
-    auto *missingLayout = new QVBoxLayout(missingBox);
+    missingLayout = new QVBoxLayout(missingBox);
     missingLayout->setContentsMargins(0, 4, 0, 4);
     missingLayout->setSpacing(2);
 
@@ -57,7 +57,7 @@ InstallPackage::InstallPackage(QWidget *parent) : Dialog(parent, Qt::NonModal) {
     missingBox->setVisible(false);
 
     toInstallBox = new QWidget(this);
-    auto *toInstallLayout = new QVBoxLayout(toInstallBox);
+    toInstallLayout = new QVBoxLayout(toInstallBox);
     toInstallLayout->setContentsMargins(0, 4, 0, 4);
     toInstallLayout->setSpacing(2);
 
@@ -80,22 +80,19 @@ InstallPackage::InstallPackage(QWidget *parent) : Dialog(parent, Qt::NonModal) {
 
     btnAction = new QPushButton(tr("Install"), this);
     btnRemove = new QPushButton(tr("Remove"), this);
-    btnCancel = new QPushButton(tr("Cancel"), this);
 
     btnAction->setEnabled(false);
     btnRemove->setVisible(false);
 
     connect(btnAction, &QPushButton::clicked, this, &InstallPackage::onActionClicked);
     connect(btnRemove, &QPushButton::clicked, this, &InstallPackage::onRemoveClicked);
-    connect(btnCancel, &QPushButton::clicked, this, &QDialog::reject);
 
-    auto *buttonLayout = new QHBoxLayout();
+    buttonLayout = new QHBoxLayout();
     buttonLayout->addStretch();
     buttonLayout->addWidget(btnAction);
     buttonLayout->addWidget(btnRemove);
-    buttonLayout->addWidget(btnCancel);
 
-    auto *mainLayout = new QVBoxLayout(this);
+    mainLayout = new QVBoxLayout(this);
     mainLayout->addLayout(headerTopLayout);
     mainLayout->addWidget(lblVersionAndRepo);
     mainLayout->addSpacing(4);
