@@ -7,7 +7,6 @@
 #define INSTALLPACKAGEWORKER_HPP
 
 #include <QList>
-#include <QObject>
 #include <QStringList>
 
 /**

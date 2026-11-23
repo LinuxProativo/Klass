@@ -469,9 +469,13 @@ QString InstallPackageWorker::resolveRepositoryForPackage(const QString &package
     if (const auto [officialUrl, country] = Mirrors::activeOne(); !officialUrl.isEmpty()) {
         activeRepos << SLACK_OFICIAL << SLACK_PATCHES;
         const auto branches = Mirrors::loadOfficialBranches();
-        if (branches.extra) activeRepos << SLACK_EXTRA;
-        if (branches.testing) activeRepos << SLACK_TESTING;
-        if (branches.pasture) activeRepos << SLACK_PASTURE;
+
+        if (branches.extra)
+            activeRepos << SLACK_EXTRA;
+        if (branches.testing)
+            activeRepos << SLACK_TESTING;
+        if (branches.pasture)
+            activeRepos << SLACK_PASTURE;
     }
 
     for (const auto &entry: Mirrors::listActive())
