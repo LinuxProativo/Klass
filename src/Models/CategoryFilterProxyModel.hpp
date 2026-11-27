@@ -23,8 +23,6 @@ public:
 
     void setSearchFilter(const QString &term);
 
-    [[nodiscard]] QString searchFilter() const { return search; }
-
     void setSkipNextSort(const bool skip) { skipNextSort = skip; }
 
     void sort(int column, Qt::SortOrder order = Qt::AscendingOrder) override;
@@ -33,8 +31,7 @@ protected:
     [[nodiscard]] bool filterAcceptsRow(int sourceRow, const QModelIndex &sourceParent) const override;
 
 private:
-    QString category;
-    QString search;
+    QString category{}, search{};
     bool skipNextSort{false};
 };
 

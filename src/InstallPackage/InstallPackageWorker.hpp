@@ -22,8 +22,6 @@ struct DependencyResolution {
     QString ascUrl{};
     QString md5{};
     QString ascMd5{};
-    bool isInstalled{false};
-    bool isAvailableInRepo{false};
 };
 
 /**
@@ -38,7 +36,6 @@ struct PackageMetadata {
     QString buildTag{};
     QString mappedRepository{};
     bool hasSlackRequired{false};
-    bool isValid{false};
 };
 
 /**

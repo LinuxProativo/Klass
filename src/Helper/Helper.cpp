@@ -4,7 +4,7 @@
  */
 
 #include <QCoreApplication>
-#include <QDir>
+#include <QFileInfo>
 #include <QTextStream>
 
 #include <AdminConfigManager.hpp>

@@ -3,10 +3,7 @@
  * @brief Implementation of filesystem scanning and file reading for .new configurations.
  */
 
-#include <QDir>
 #include <QDirIterator>
-#include <QFile>
-#include <QTextStream>
 
 #include <NewConfigManager.hpp>
 
@@ -26,7 +23,7 @@ QList<NewConfigFileItem> NewConfigManager::scanNewFiles(const QString &rootDir) 
         const QString newPath = it.filePath();
         const QString origPath = newPath.chopped(4);
 
-        results.append({newPath, origPath, QFile::exists(origPath), NewConfigAction::Keep});
+        results.append({newPath, origPath, NewConfigAction::Keep});
     }
 
     return results;

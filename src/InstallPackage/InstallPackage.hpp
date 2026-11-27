@@ -39,10 +39,8 @@ protected:
     void closeEvent(QCloseEvent *event) override;
 
 private:
-    void onAnalysisFinished(const PackageMetadata &meta, bool installed,
-                            const QString &installedVer,
-                            const QList<DependencyResolution> &toInstallDeps,
-                            const QStringList &unresolvableDeps);
+    void onAnalysisFinished(const PackageMetadata &meta, bool installed, const QString &installedVer,
+                            const QList<DependencyResolution> &toInstallDeps, const QStringList &unresolvableDeps);
 
     void ensureHelper();
 
@@ -68,7 +66,6 @@ private:
     bool isInstalled{false};
     QList<DependencyResolution> dependenciesToInstall{};
     QString currentPackagePath{}, pendingPayload{}, pendingTerminalTitle{}, installedVersion{};
-    QStringList unresolvableDependencies{};
 };
 
 #endif

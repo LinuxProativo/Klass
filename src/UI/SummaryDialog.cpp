@@ -4,7 +4,6 @@
  */
 
 #include <QHash>
-#include <QHeaderView>
 
 #include <SummaryDialog.hpp>
 

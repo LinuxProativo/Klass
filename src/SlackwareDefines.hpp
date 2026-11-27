@@ -7,7 +7,6 @@
 #define SLACKWARE_DEFINES_HPP
 
 #include <QColor>
-#include <QObject>
 #include <QStandardPaths>
 
 // Socket
@@ -35,7 +34,6 @@ inline const auto CONFIG_PATH = QStringLiteral("/etc/klass/klass.conf");
 inline const auto HOME_CONFIG = QStandardPaths::writableLocation(QStandardPaths::ConfigLocation);
 inline const auto AUTOSTART_CONFIG = HOME_CONFIG + QStringLiteral("/autostart");
 inline const auto DESKTOP_FILE = QStringLiteral("klass.desktop");
-inline const auto DESKTOP_FILE_PATH = AUTOSTART_CONFIG + QStringLiteral("/") + DESKTOP_FILE;
 
 // Repositories
 inline const auto SLACK_OFICIAL = QStringLiteral("Slackware");

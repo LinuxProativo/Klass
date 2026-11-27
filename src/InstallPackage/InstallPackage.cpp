@@ -228,7 +228,6 @@ void InstallPackage::onAnalysisFinished(const PackageMetadata &meta, const bool 
     isInstalled = installed;
     installedVersion = installedVer;
     dependenciesToInstall = toInstallDeps;
-    unresolvableDependencies = unresolvableDeps;
 
     lblName->setText(metadata.name);
 
@@ -242,7 +241,7 @@ void InstallPackage::onAnalysisFinished(const PackageMetadata &meta, const bool 
 
     QPalette statusPal = lblStatusRight->palette();
 
-    if (!unresolvableDependencies.isEmpty()) {
+    if (!unresolvableDeps.isEmpty()) {
         statusPal.setColor(QPalette::WindowText, COLOR_RED);
         lblStatusRight->setPalette(statusPal);
         lblStatusRight->setText(tr("Missing dependencies"));
@@ -284,11 +283,11 @@ void InstallPackage::onAnalysisFinished(const PackageMetadata &meta, const bool 
                                      ? tr("No description available.")
                                      : metadata.cleanDescription);
 
-    if (!unresolvableDependencies.isEmpty()) {
+    if (!unresolvableDeps.isEmpty()) {
         QStringList formattedMissing;
-        formattedMissing.reserve(unresolvableDependencies.size());
+        formattedMissing.reserve(unresolvableDeps.size());
 
-        for (const QString &dep: unresolvableDependencies)
+        for (const QString &dep: unresolvableDeps)
             formattedMissing.append(QStringLiteral("  • ") + dep);
 
         lblMissingList->setText(formattedMissing.join(u'\n'));

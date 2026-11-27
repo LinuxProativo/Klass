@@ -589,14 +589,13 @@ void Klass::loadRepositoryTabs(const bool reloadPackages) {
 
             QMetaObject::invokeMethod(
                 this,
-                [this, gen, orphans, localAllPackages, localGlobalByName, ruleStatuses, mMap, sortedRepos]() mutable {
+                [this, gen, orphans, localAllPackages, localGlobalByName, ruleStatuses, sortedRepos]() mutable {
                     if (gen != loadGeneration)
                         return;
 
                     orphanStorage = orphans;
                     allPackages = std::move(localAllPackages);
                     globalByName = std::move(localGlobalByName);
-                    mirrorMap = mMap;
                     cachedRepos = sortedRepos;
                 },
                 Qt::QueuedConnection);

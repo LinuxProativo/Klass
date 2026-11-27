@@ -89,8 +89,11 @@ namespace RepoUtils {
      * @param outShortDesc Reference to the short summary description to populate.
      * @param outDetailedDesc Reference to the multi-line detailed description buffer.
      */
-    void appendPkgDesc(const QStringView rawLine, const QStringView prefix,
-                                  QString &outShortDesc, QString &outDetailedDesc) {
+    void appendPkgDesc(QStringView rawLine, const QStringView prefix,
+                       QString &outShortDesc, QString &outDetailedDesc) {
+        while (rawLine.endsWith(u'\n') || rawLine.endsWith(u'\r'))
+            rawLine = rawLine.chopped(1);
+
         QStringView content = rawLine;
         content = content.mid(prefix.length());
 
@@ -157,7 +160,7 @@ namespace RepoUtils {
         QFile f(CONFIG_PATH);
 
         if (!f.exists()) {
-            const QStringList defaultTemplate = {
+            QStringList defaultTemplate = {
                 OFFICIAL_HEADER, EMPTY,
                 THIRD_HEADER, EMPTY,
                 VERIFICATION_HEADER, EMPTY,

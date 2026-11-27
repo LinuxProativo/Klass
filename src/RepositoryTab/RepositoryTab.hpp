@@ -55,7 +55,6 @@ struct PendingPkg {
     QString ascMd5sum{};
     QString dependencyOf{};
     QString previousVersion{};
-    bool hasAsc{false};
 };
 
 /**

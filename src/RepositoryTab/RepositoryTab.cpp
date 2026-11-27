@@ -746,8 +746,7 @@ PendingPkg RepositoryTab::createPendingPackage(const QString &pkg, const QString
 
     const ChecksumEntry ascEntry = packagesManager->getChecksumEntry(
         repo, pending.name, pending.version, FileFormat::Asc);
-    pending.hasAsc = !ascEntry.relativePath.isEmpty();
-    pending.ascUrl = pending.hasAsc ? (baseMirror + ascEntry.relativePath) : QString{};
+    pending.ascUrl = !ascEntry.relativePath.isEmpty() ? (baseMirror + ascEntry.relativePath) : QString{};
     pending.ascMd5sum = ascEntry.md5;
 
     return pending;
@@ -1173,24 +1172,24 @@ PkgInfo RepositoryTab::findDependencyCandidate(const QString &depName, const QSt
         if (const auto it = globalByName->find(depName); it != globalByName->end()) {
             const QList<const PkgInfo *> &candidates = it.value();
 
-            for (const auto *pkg : candidates) {
+            for (const auto *pkg: candidates) {
                 if (pkg->isInstalled)
                     return *pkg;
             }
 
-            for (const auto *pkg : candidates) {
+            for (const auto *pkg: candidates) {
                 if (pkg->repoName == parentRepoName)
                     return *pkg;
             }
         }
     } else {
         if (packagesManager->getInstalledNames().contains(depName)) {
-            for (const auto &repoData : packagesManager->getAvailablePackages()) {
-                for (const auto &pkg : repoData.packages) {
+            for (const auto &repoData: packagesManager->getAvailablePackages()) {
+                for (const auto &pkg: repoData.packages) {
                     if (pkg.name == depName && pkg.isInstalled) return pkg;
                 }
             }
-            for (const auto &pkg : packagesManager->getOrphanPackages()) {
+            for (const auto &pkg: packagesManager->getOrphanPackages()) {
                 if (pkg.name == depName) return pkg;
             }
         }

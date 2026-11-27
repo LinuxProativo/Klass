@@ -26,6 +26,7 @@ Buttons::Buttons(const Icon::Id icoName, const QString &tooltip, const int size,
         this->setToolTip(tooltip);
 
     this->setFocusPolicy(Qt::NoFocus);
+    this->setCursor(Qt::PointingHandCursor);
     this->setFixedSize(num + maxsize, num + maxsize);
     this->setStyleSheet(QStringLiteral("QPushButton { border: none; background-color: transparent; }"));
     updateIcon(false);

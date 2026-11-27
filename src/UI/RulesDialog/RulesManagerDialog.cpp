@@ -139,9 +139,9 @@ RulesManagerDialog::~RulesManagerDialog() {
  * @brief Populates the repository filter combo box in the Exceptions tab.
  * @param repos List of repository names/identifiers.
  */
-void RulesManagerDialog::setRepositories(const QStringList &repos) const {
+void RulesManagerDialog::setRepositories(const QStringList &repos) {
     RuleUtils::populateRepoCombo(repoCombo, repos, true);
-    const_cast<RulesManagerDialog *>(this)->m_repos = repos;
+    m_repos = repos;
 }
 
 /**

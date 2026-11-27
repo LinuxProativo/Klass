@@ -119,7 +119,6 @@ void MirrorPickerDialog::populate() const {
         model->appendRow({countryItem, new QStandardItem(url), latencyItem});
 
         if (url == activeUrl) {
-            countryItem->setData(true, Qt::UserRole + 1);
             const QModelIndex srcIdx = model->index(model->rowCount() - 1, 0);
             const QModelIndex proxyIdx = proxy->mapFromSource(srcIdx);
             mirrors->setCurrentIndex(proxyIdx);

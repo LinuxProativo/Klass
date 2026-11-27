@@ -35,10 +35,6 @@ HelperController::HelperController(Terminal *dialog, QObject *parent)
     connect(dialog, &Terminal::cancelOperationRequest, this, [this] {
         helperSocket->write(QByteArray("CANCEL_OPERATION") + SEP);
     });
-
-    connect(dialog, &Terminal::cancelRequested, this, [this] {
-        helperSocket->write(QByteArray("CANCEL") + SEP);
-    });
 }
 
 /**
@@ -79,14 +75,8 @@ void HelperController::setupHelper(const PendingAction pending) {
     QTimer::singleShot(350, this, [this] {
         helperShutdownRequested = false;
         countConnect = 0;
-        helperSocket->connectToServer(SOCKET_PATH, QIODevice::ReadWrite);
+        helperSocket->connectToServer(socketName, QIODevice::ReadWrite);
     });
-
-    if (helperSocket->waitForConnected(300)) {
-        emit helperReady();
-        Debug::msg("Connected to existing helper", "HelperController");
-        return;
-    }
 
     QStringList envPrefix;
     const QString appPath = QCoreApplication::applicationFilePath();

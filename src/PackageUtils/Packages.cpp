@@ -345,6 +345,10 @@ void Packages::loadPackages(const bool withChecksums) {
             if (!pkg.detailedDesc.isEmpty())
                 pkg.detailedDesc = pkg.detailedDesc.trimmed();
         }
+
+        if (pkg.category.isEmpty())
+            pkg.category = QStringLiteral("Packages");
+
         orphanCache.append(std::move(pkg));
     }
 }
@@ -402,6 +406,8 @@ void Packages::parsePackagesContent(const QString &content, QList<PkgInfo> &pack
             if (processPackage) {
                 if (!currentPkg.detailedDesc.isEmpty())
                     currentPkg.detailedDesc = currentPkg.detailedDesc.trimmed();
+                if (currentPkg.category.isEmpty())
+                    currentPkg.category = QStringLiteral("Packages");
                 packageList.append(std::move(currentPkg));
             }
             currentPkg = PkgInfo();
@@ -418,9 +424,15 @@ void Packages::parsePackagesContent(const QString &content, QList<PkgInfo> &pack
             continue;
 
         if (trimmedLine.startsWith(u"PACKAGE LOCATION:")) {
-            const QStringView loc = trimmedLine.mid(17).trimmed();
+            QStringView loc = trimmedLine.mid(17).trimmed();
+            while (loc.endsWith(u'/'))
+                loc = loc.chopped(1);
+
             const int lastSlash = static_cast<int>(loc.lastIndexOf(u'/'));
-            currentPkg.category = (lastSlash != -1 ? loc.mid(lastSlash + 1) : loc).toString();
+            const QStringView cat = lastSlash != -1 ? loc.mid(lastSlash + 1) : loc;
+            currentPkg.category = cat.isEmpty() || cat == u"." || cat == u".."
+                                      ? QStringLiteral("Packages")
+                                      : cat.toString();
         } else if (trimmedLine.startsWith(u"PACKAGE SIZE (compressed):")) {
             currentPkg.compressedSize = trimmedLine.mid(26).trimmed().toString();
         } else if (trimmedLine.startsWith(u"PACKAGE SIZE (uncompressed):")) {
@@ -442,6 +454,8 @@ void Packages::parsePackagesContent(const QString &content, QList<PkgInfo> &pack
     if (processPackage) {
         if (!currentPkg.detailedDesc.isEmpty())
             currentPkg.detailedDesc = currentPkg.detailedDesc.trimmed();
+        if (currentPkg.category.isEmpty())
+            currentPkg.category = QStringLiteral("Packages");
         packageList.append(std::move(currentPkg));
     }
 }

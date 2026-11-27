@@ -329,8 +329,6 @@ void InstallPackageWorker::analyze(const QString &packageFilePath) {
             res.name = depName;
             res.version = foundVer;
             res.repo = foundRepo;
-            res.isInstalled = false;
-            res.isAvailableInRepo = true;
             toInstallList.append(res);
         } else {
             unresolvableList.append(depName);
@@ -427,7 +425,6 @@ PackageMetadata InstallPackageWorker::extractArchiveMetadata(const QString &file
             cleanLines.removeFirst();
 
         meta.cleanDescription = cleanLines.join(u'\n');
-        meta.isValid = true;
     }
 
     if (!rawSlackRequired.isEmpty()) {

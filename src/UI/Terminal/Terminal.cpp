@@ -102,8 +102,6 @@ bool Terminal::confirmIfNeeded() {
 
     if (operationRequest)
         emit cancelOperationRequest();
-    if (taskRequest)
-        emit cancelRequested();
     return true;
 }
 
@@ -114,6 +112,11 @@ bool Terminal::confirmIfNeeded() {
 void Terminal::keyPressEvent(QKeyEvent *event) {
     terminalView->setFocus();
 
+    if (event->matches(QKeySequence::Copy)) {
+        terminalView->copy();
+        return;
+    }
+
     if (finished)
         return;
 
@@ -123,34 +126,24 @@ void Terminal::keyPressEvent(QKeyEvent *event) {
         case Qt::Key_Return:
         case Qt::Key_Enter:
             out = inputBuffer.toUtf8() + "\n";
-            appendText("\n"); // simula ENTER visual
+            appendText("\n");
             inputBuffer.clear();
             emit inputEntered(out);
             return;
-
         case Qt::Key_Backspace:
             if (!inputBuffer.isEmpty()) {
                 inputBuffer.chop(1);
                 terminalView->deleteLastChar();
             }
             return;
-
-        case Qt::Key_C:
-            if (event->modifiers() & Qt::ControlModifier) {
-                if (operationRequest)
-                    emit cancelOperationRequest();
-                if (taskRequest)
-                    emit cancelRequested();
-                appendText("^C\n");
-                inputBuffer.clear();
-            }
-            return;
-
         default:
             break;
     }
 
-    if (const QString text = event->text(); !text.isEmpty()) {
+    if (event->modifiers() & (Qt::ControlModifier | Qt::MetaModifier))
+        return;
+
+    if (const QString text = event->text(); !text.isEmpty() && text.at(0).isPrint()) {
         inputBuffer += text;
         appendText(text);
     }
@@ -167,6 +160,6 @@ void Terminal::closeEvent(QCloseEvent *event) {
     }
 
     resetTerminal();
-    operationRequest = taskRequest = false;
+    operationRequest = false;
     Dialog::closeEvent(event);
 }

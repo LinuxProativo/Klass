@@ -30,7 +30,7 @@ public:
 
     ~RulesManagerDialog() override;
 
-    void setRepositories(const QStringList &repos) const;
+    void setRepositories(const QStringList &repos);
 
     void setPriorityRepositories(const QStringList &repos) const;
 

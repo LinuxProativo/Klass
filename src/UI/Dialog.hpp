@@ -24,8 +24,6 @@ public:
 
     void fixed() { isfixed = true; }
 
-    void maximum() { this->setMaximumSize(SettingsManager::defSize()); }
-
     void minimum() { this->setMinimumSize(SettingsManager::defSize()); }
 
 protected:

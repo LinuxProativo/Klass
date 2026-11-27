@@ -23,8 +23,6 @@ public:
 
     static QSize defSize() { return {960, 540}; }
 
-    static QSize res() { return QGuiApplication::primaryScreen()->geometry().size(); }
-
     void windowMaximize(bool b);
 
     [[nodiscard]] bool windowMaximize() const;

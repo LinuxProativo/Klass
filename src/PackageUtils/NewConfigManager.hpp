@@ -26,7 +26,6 @@ enum class NewConfigAction {
 struct NewConfigFileItem {
     QString newFilePath{};
     QString originalFilePath{};
-    bool originalExists{false};
     NewConfigAction action{NewConfigAction::Keep};
 };
 

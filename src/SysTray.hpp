@@ -42,8 +42,6 @@ class SysTray : public QObject {
 public:
     explicit SysTray(QObject *parent = nullptr);
 
-    [[nodiscard]] QSystemTrayIcon *getTray() const { return trayIcon; }
-
     void resetIcon() const;
 
     void setUpdateAvailable(bool available) const;

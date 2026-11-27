@@ -30,16 +30,12 @@ public:
 
     void setOperationRequest(const bool b) { operationRequest = b; }
 
-    void setTaskRequest(const bool b) { taskRequest = b; }
-
     [[nodiscard]] bool isFinished() const { return finished; }
 
     bool confirmIfNeeded();
 
 signals:
     void inputEntered(const QByteArray &data);
-
-    void cancelRequested();
 
     void cancelOperationRequest();
 
@@ -60,7 +56,7 @@ private:
     TerminalView *terminalView{};
 
     QString inputBuffer{};
-    bool finished{false}, operationRequest{false}, taskRequest{false};
+    bool finished{false}, operationRequest{false};
 };
 
 #endif
