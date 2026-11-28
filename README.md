@@ -16,14 +16,14 @@
 
 ## 🔍 Visão Geral
 
-> VERSÃO RELEASE CANDIDATE 5 - AVISOS
+> VERSÃO RELEASE CANDIDATE 6 - AVISOS
 >
-> - RC6 FINAL será focado em otimizações de Estabilidade e suporte inicial a instalação txz via interface.
+> - Próxima versão Estável Finalmente.
 > - Não há qualquer tentativa de autoreinstalação de modulos dkms adicionais.
 > - Não há verificações automatizadas relacionadas ao uso de NVIDIA.
 > - Não há uma configuração de pós-instalação para o VMWare.
 > - Pós-instalação opcional de geração de initrd será removido nas versões para
->   Slackware 16, pois não será necessário.
+>   Slackware 16, pois não será mais necessário.
 >
 > Ajustes mapeados para a próxima versão estável:
 > - Opção de proceder com a atualização do sistema logo após o update.
@@ -34,8 +34,6 @@
 > - Regras avançadas de controle manual, se precisar (ex: controle manual do pacote).
 > - Ferramenta de migração de regras do slackpkg blacklist.
 > - Suporte a checksum SHA256SUM, atualmente verifica apenas MD5.
-> - TODO: ajustar tradução especificando que as ações é pra .new.
-> - TODO: atualizar tabela apos aplicar ações .new. 
 
 O **Klass** (Slac**K**ware c**LASS**ification Package Manager) é um gerenciador de
 pacote gráfico desenvolvido em `C++ moderno`, usando como interface gráfica o `Qt`.
@@ -221,7 +219,7 @@ usuário e redução de curva de aprendizagem. Dentre os principais:
   helper privilegiado que só tem o seu privilégio revogado imediatamente aṕos fechar o
   programa para a área de notificação. Assim, não precisa digitar a senha sempre. 
 - As informações de pacotes nas tabs de `Informações` e `Arquivos` são copiáveis.
-- **EM BREVE:** Pacotes baixados manualmente podem ser instalados via interface usando klass.
+- Pacotes baixados manualmente podem ser instalados via interface usando klass.
 - **EM BREVE:** Pacotes deb e rpm poderão ser convertidos e instalados facilmente.
 - **EM BREVE:** AppImage poderão ser intregrados com facilidade.
 - **EM BREVE:** Pacotes Slackbuilds poderão ser gerenciados de forma simplificada. 

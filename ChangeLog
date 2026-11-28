@@ -1,3 +1,21 @@
+Fri Nov 27 22:32:03 -03 2026:
+    - New program icons compatible with the Qt Breeze theme.
+    - New status for pending database updates.
+    - Implemented Slackware Package Installer via double-click.
+    - Added a custom MIME type for Slackware packages.
+    - Fixed bugs when opening Slackware packages for installation using the -p/--package parameter.
+    - Fixed failure when opening the dialog to handle system .new configuration files.
+    - Fixed issues in the Terminal Widget, followed by the cleanup of unused implementations.
+    - Fixed issues with detailed descriptions skipping a line for uncategorized packages.
+    - Fixed displaying a dot (.) as a category for packages without a specific directory.
+    - Updated the SlackBuild script to install the new icons, MIME, and desktop files.
+    - Refactored code for asynchronous package list loading, preventing UI freezes.
+    - Code cleanup in main and Klass after adjustments, fixes, and SingleApplication removal.
+    - Code cleanup in About to display only what is necessary.
+    - Cleanup of residual code and unnecessary includes resulting from refactoring.
+    - Cleanup of redundant and useless error-handling and check code.
+    - Cleanup of unnecessary includes.
+    - Removed SingleApplication implementation as it was no longer needed.
 Mon Nov 16 11:51:04 -03 2026:
     - Added support for managing and reviewing .new configuration files.
     - Added new icons for status indicators and new features.
