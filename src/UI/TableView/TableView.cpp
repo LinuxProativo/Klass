@@ -16,6 +16,7 @@ TableView::TableView(QWidget *parent) : QTableView(parent) {
     this->setAttribute(Qt::WA_StaticContents);
     this->setAttribute(Qt::WA_OpaquePaintEvent);
     this->setAttribute(Qt::WA_NoSystemBackground);
+    this->viewport()->setAttribute(Qt::WA_Hover, false);
 
     this->horizontalHeader()->setStretchLastSection(true);
     this->verticalHeader()->setSectionResizeMode(QHeaderView::Fixed);
@@ -26,6 +27,7 @@ TableView::TableView(QWidget *parent) : QTableView(parent) {
     this->setEditTriggers(NoEditTriggers);
     this->setSelectionBehavior(SelectRows);
     this->setSelectionMode(ExtendedSelection);
+    this->setFocusPolicy(Qt::NoFocus);
 
     this->setSortingEnabled(true);
     this->setCornerButtonEnabled(false);

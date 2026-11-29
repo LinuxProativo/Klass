@@ -16,6 +16,7 @@
 #include <TaskManager.hpp>
 
 #include <sys/socket.h>
+#include <unistd.h>
 
 /**
  * @brief Constructs the helper service and initializes the local socket server.

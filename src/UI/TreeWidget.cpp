@@ -21,6 +21,7 @@ TreeWidget::TreeWidget(QWidget *parent) : QTreeView(parent) {
     this->setAttribute(Qt::WA_StaticContents);
     this->setAttribute(Qt::WA_OpaquePaintEvent);
     this->setAttribute(Qt::WA_NoSystemBackground);
+    this->setFocusPolicy(Qt::NoFocus);
     this->setRootIsDecorated(true);
     this->setUniformRowHeights(true);
     this->setSelectionMode(ExtendedSelection);
@@ -35,13 +36,26 @@ TreeWidget::TreeWidget(QWidget *parent) : QTreeView(parent) {
  * @param pos The local position where the menu should appear.
  */
 void TreeWidget::showContextMenu(const QPoint &pos) {
-    if (!this->selectionModel() || !this->selectionModel()->hasSelection())
-        return;
-
     QMenu contextMenu(this);
-    QAction *copyAction = contextMenu.addAction(tr("Copy"));
+    const bool hasSelection = this->selectionModel() && this->selectionModel()->hasSelection();
+    const bool hasItems = this->model() && this->model()->rowCount() > 0;
+
+    const QIcon copyIcon = QIcon::fromTheme(
+        QStringLiteral("edit-copy"), this->style()->standardIcon(QStyle::SP_FileDialogDetailedView));
+    QAction *copyAction = contextMenu.addAction(copyIcon, tr("Copy"));
     copyAction->setShortcut(QKeySequence::Copy);
+    copyAction->setEnabled(hasSelection);
     connect(copyAction, &QAction::triggered, this, &TreeWidget::copySelectedItemsText);
+
+    contextMenu.addSeparator();
+
+    const QIcon selectAllIcon = QIcon::fromTheme(
+        QStringLiteral("edit-select-all"), this->style()->standardIcon(QStyle::SP_FileDialogListView));
+    QAction *selectAllAction = contextMenu.addAction(selectAllIcon, tr("Select All"));
+    selectAllAction->setShortcut(QKeySequence::SelectAll);
+    selectAllAction->setEnabled(hasItems);
+    connect(selectAllAction, &QAction::triggered, this, &QTreeView::selectAll);
+
     contextMenu.exec(this->viewport()->mapToGlobal(pos));
 }
 
@@ -80,47 +94,23 @@ void TreeWidget::drawBranches(QPainter *painter, const QRect &rect, const QModel
         return;
     }
 
-    if (!isRoot) {
-        const int indent = this->indentation();
-        QStyleOptionViewItem opt;
-        opt.initFrom(this);
-
-        if (index.parent().parent().isValid())
-            opt.rect = QRect(rect.left() + rect.width() - indent - 10, rect.top(), indent, rect.height());
-        else opt.rect = rect;
-        opt.state = QStyle::State_Item;
-
-        if (hasChildren)
-            opt.state |= QStyle::State_Children;
-        if (this->isExpanded(index))
-            opt.state |= QStyle::State_Open;
-
-        this->style()->drawPrimitive(QStyle::PE_IndicatorBranch, &opt, painter, this);
-    }
-
-    QColor unselect = QPalette().color(QPalette::Text);
-    unselect.setAlpha(60);
-
     painter->save();
-    painter->setPen(QPen(unselect, 1, Qt::SolidLine));
+    painter->setRenderHint(QPainter::Antialiasing, true);
 
     const int indent = this->indentation();
     const int centerX = rect.left() + rect.width() - indent + 8;
     const int centerY = rect.top() + rect.height() / 2;
     const bool hasNextSibling = index.sibling(index.row() + 1, 0).isValid();
 
-    if (hasChildren) {
-        painter->drawLine(centerX, centerY, rect.right(), centerY);
-        painter->drawLine(centerX, rect.top(), centerX, centerY);
-        if (hasNextSibling)
-            painter->drawLine(centerX, centerY, centerX, rect.bottom());
+    QColor lineColor = this->palette().color(QPalette::Text);
+    lineColor.setAlpha(50);
+    painter->setPen(QPen(lineColor, 1, Qt::SolidLine));
+
+    painter->drawLine(centerX, centerY, rect.right(), centerY);
+    if (hasNextSibling) {
+        painter->drawLine(centerX, rect.top(), centerX, rect.bottom());
     } else {
-        painter->drawLine(centerX, centerY, rect.right(), centerY);
-        if (hasNextSibling) {
-            painter->drawLine(centerX, rect.top(), centerX, rect.bottom());
-        } else {
-            painter->drawLine(centerX, rect.top(), centerX, centerY);
-        }
+        painter->drawLine(centerX, rect.top(), centerX, centerY);
     }
 
     QModelIndex ancestor = index.parent();
@@ -132,6 +122,31 @@ void TreeWidget::drawBranches(QPainter *painter, const QRect &rect, const QModel
             painter->drawLine(ancestorX, rect.top(), ancestorX, rect.bottom());
         ancestor = ancestor.parent();
         depth++;
+    }
+
+    if (!isRoot && hasChildren) {
+        QColor arrowColor = this->palette().color(QPalette::Text);
+        arrowColor.setAlpha(180);
+        painter->setPen(Qt::NoPen);
+        painter->setBrush(arrowColor);
+
+        constexpr int arrowSize = 4;
+        QPolygonF arrow;
+
+        if (this->isExpanded(index)) {
+            arrow << QPointF(centerX - arrowSize, centerY - arrowSize / 2.0)
+                    << QPointF(centerX + arrowSize, centerY - arrowSize / 2.0)
+                    << QPointF(centerX, centerY + arrowSize);
+        } else {
+            arrow << QPointF(centerX - arrowSize / 2.0, centerY - arrowSize)
+                    << QPointF(centerX + arrowSize, centerY)
+                    << QPointF(centerX - arrowSize / 2.0, centerY + arrowSize);
+        }
+
+        painter->setBrush(this->palette().color(QPalette::Base));
+        painter->drawEllipse(QPointF(centerX, centerY), arrowSize + 2, arrowSize + 2);
+        painter->setBrush(arrowColor);
+        painter->drawPolygon(arrow);
     }
 
     painter->restore();

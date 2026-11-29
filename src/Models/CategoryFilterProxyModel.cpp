@@ -4,6 +4,7 @@
  */
 
 #include <CategoryFilterProxyModel.hpp>
+#include <QtGlobal>
 
 /**
  * @brief Constructs a CategoryFilterProxyModel instance.
@@ -16,8 +17,17 @@ CategoryFilterProxyModel::CategoryFilterProxyModel(QObject *parent) : QSortFilte
  * @param cat Category name to filter by.
  */
 void CategoryFilterProxyModel::setCategoryFilter(const QString &cat) {
+    if (category == cat)
+        return;
+
+#if QT_VERSION >= QT_VERSION_CHECK(6, 9, 0)
+    beginFilterChange();
+    category = cat;
+    endFilterChange(QSortFilterProxyModel::Direction::Rows);
+#else
     category = cat;
     invalidateFilter();
+#endif
 }
 
 /**
@@ -25,8 +35,17 @@ void CategoryFilterProxyModel::setCategoryFilter(const QString &cat) {
  * @param term Search term to match against name and description.
  */
 void CategoryFilterProxyModel::setSearchFilter(const QString &term) {
+    if (search == term)
+        return;
+
+#if QT_VERSION >= QT_VERSION_CHECK(6, 9, 0)
+    beginFilterChange();
+    search = term;
+    endFilterChange(QSortFilterProxyModel::Direction::Rows);
+#else
     search = term;
     invalidateFilter();
+#endif
 }
 
 /**
