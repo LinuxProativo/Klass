@@ -85,3 +85,30 @@ void CategoryFilterProxyModel::sort(const int column, const Qt::SortOrder order)
     }
     QSortFilterProxyModel::sort(column, order);
 }
+
+/**
+ * @brief Compares rows using status metadata when sorting by the status column.
+ * @param sourceLeft Left source model index.
+ * @param sourceRight Right source model index.
+ * @return True if sourceLeft should precede sourceRight.
+ */
+bool CategoryFilterProxyModel::lessThan(const QModelIndex &sourceLeft, const QModelIndex &sourceRight) const {
+    if (sourceLeft.column() == 0 && sourceRight.column() == 0) {
+        const int leftStatus = sourceLeft.data(RepositoryTabUtils::PackageStatusRole).toInt();
+        const int rightStatus = sourceRight.data(RepositoryTabUtils::PackageStatusRole).toInt();
+        if (leftStatus != rightStatus)
+            return leftStatus < rightStatus;
+
+        const bool leftPrioritized = sourceLeft.data(Qt::UserRole + 3).toBool();
+        const bool rightPrioritized = sourceRight.data(Qt::UserRole + 3).toBool();
+        if (leftPrioritized != rightPrioritized)
+            return leftPrioritized < rightPrioritized;
+
+        const QString leftName = sourceLeft.siblingAtColumn(1).data(Qt::DisplayRole).toString();
+        const QString rightName = sourceRight.siblingAtColumn(1).data(Qt::DisplayRole).toString();
+        const int cmp = QString::compare(leftName, rightName, Qt::CaseSensitive);
+        return sortOrder() == Qt::DescendingOrder ? cmp > 0 : cmp < 0;
+    }
+
+    return QSortFilterProxyModel::lessThan(sourceLeft, sourceRight);
+}
