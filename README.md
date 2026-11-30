@@ -16,24 +16,22 @@
 
 ## 🔍 Visão Geral
 
-> VERSÃO RELEASE CANDIDATE 6 - AVISOS
+> VERSÃO STABLE
 >
-> - Próxima versão Estável Finalmente.
-> - Não há qualquer tentativa de autoreinstalação de modulos dkms adicionais.
+> - Não há tentativa de autoreinstalação de modulos dkms adicionais.
 > - Não há verificações automatizadas relacionadas ao uso de NVIDIA.
 > - Não há uma configuração de pós-instalação para o VMWare.
-> - Pós-instalação opcional de geração de initrd será removido nas versões para
->   Slackware 16, pois não será mais necessário.
+> - Pós-instalação opcional ao gerar initrd será removido nas versões para Slackware 16.
 >
-> Ajustes mapeados para a próxima versão estável:
+> Recursos para as próximas versões:
 > - Opção de proceder com a atualização do sistema logo após o update.
 > - Rollback em caso de necessidade.
-> - Download paralelo opcional (aria2c).
+> - Comandos externos para download (wget e aria2c).
 > - Menu para atualizar a base de dados sem abrir a interface.
-> - Atualização da lista de pacotes na interface, no hide/show, e via parametro --list-update.
-> - Regras avançadas de controle manual, se precisar (ex: controle manual do pacote).
+> - Atualização da lista de pacotes na interface via parametro --list-update.
+> - Regras avançadas de controle manual (ex: controle manual do pacote).
 > - Ferramenta de migração de regras do slackpkg blacklist.
-> - Suporte a checksum SHA256SUM, atualmente verifica apenas MD5.
+> - Suporte a checksum SHA256SUM.
 
 O **Klass** (Slac**K**ware c**LASS**ification Package Manager) é um gerenciador de
 pacote gráfico desenvolvido em `C++ moderno`, usando como interface gráfica o `Qt`.

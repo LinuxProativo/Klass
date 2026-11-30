@@ -1,3 +1,9 @@
+Mon Nov 30 13:31:21 -03 2026:
+    - Styling fixes in TableView, improving visual behavior.
+    - Fixed TreeView styling to prevent system style overrides.
+    - Fixed deprecated invalidateFilter() while maintaining backward compatibility.
+    - Build fixes for Slackware Current.
+    - Fixed and cleaned up inefficient styling rules.
 Fri Nov 27 22:32:03 -03 2026:
     - New program icons compatible with the Qt Breeze theme.
     - New status for pending database updates.
