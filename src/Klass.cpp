@@ -120,11 +120,11 @@ Klass::Klass(QWidget *parent) : QWidget(parent) {
     toolBarLayout->addWidget(btnUp);
     toolBarLayout->addWidget(btnApply);
     toolBarLayout->addWidget(btnNewConfig);
-    toolBarLayout->addSpacing(15);
+    toolBarLayout->addSpacing(20);
     toolBarLayout->addWidget(viewLabel);
     toolBarLayout->addSpacing(5);
     toolBarLayout->addWidget(statusFilterCombo);
-    toolBarLayout->addSpacing(10);
+    toolBarLayout->addSpacing(5);
     toolBarLayout->addWidget(searchBar);
     toolBarLayout->addSpacing(15);
     toolBarLayout->addWidget(btnSettings);
