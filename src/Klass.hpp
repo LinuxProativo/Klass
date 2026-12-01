@@ -73,6 +73,8 @@ protected:
 private:
     void applySearchFilterToAllTabs() const;
 
+    void applyStatusFilterToAllTabs() const;
+
     void handlePackageAction(const QList<PendingPkg> &pkgs, ActionType type);
 
     void handlePackageUnselectBatch(const QList<PendingPkg> &pkgs);
@@ -147,7 +149,9 @@ private:
 
     void updateStatusIndicator() const;
 
+    QComboBox *statusFilterCombo{};
     QHBoxLayout *searchLayout{}, *toolBarLayout{};
+    QLabel *viewLabel{};
     QLineEdit *searchBar{};
     QTabWidget *tabWidget{};
     QVBoxLayout *mainLayout{}, *tabLayout{};
@@ -183,7 +187,7 @@ private:
     RepoVerificationEntry pendingRepoVerification{};
 
     QThread *loadThread{nullptr};
-    std::shared_ptr<std::atomic<bool>> loadCancelFlag{};
+    std::shared_ptr<std::atomic<bool> > loadCancelFlag{};
     quint64 loadGeneration{0};
     bool batchInProgress{false}, workerLoadFinished{false};
     bool updateNotificationShown{false}, hasPendingMirrorUpdate{false}, isCheckingUpdates{false};

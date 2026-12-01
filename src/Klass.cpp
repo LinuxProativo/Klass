@@ -77,6 +77,33 @@ Klass::Klass(QWidget *parent) : QWidget(parent) {
     btnAbout = new Buttons(Icon::Id::About, tr("About"));
     connect(btnAbout, &Buttons::clicked, this, &Klass::onShowAbout);
 
+    QFont font = this->font();
+    font.setBold(true);
+    font.setPointSizeF(font.pointSizeF() + 1.0);
+
+    viewLabel = new QLabel(tr("View") + QStringLiteral(":"), this);
+    viewLabel->setFont(font);
+
+    const Icon::IconManager iconFactory(16);
+    statusFilterCombo = new QComboBox(this);
+    statusFilterCombo->setMinimumHeight(30);
+    statusFilterCombo->addItem(tr("All Packages"), static_cast<int>(StatusFilter::All));
+    statusFilterCombo->addItem(StatusIcons::statusIcon(PkgStatus::Installed), tr("Installed"),
+                               static_cast<int>(StatusFilter::Installed));
+    statusFilterCombo->addItem(StatusIcons::statusIcon(PkgStatus::Available), tr("Not Installed"),
+                               static_cast<int>(StatusFilter::NotInstalled));
+    statusFilterCombo->addItem(iconFactory.getIcon(Icon::Id::MarkUpdate, COLOR_PURPLE), tr("Updatable"),
+                               static_cast<int>(StatusFilter::Updatable));
+    statusFilterCombo->addItem(StatusIcons::statusIcon(PkgStatus::Excluded), tr("Blocked"),
+                               static_cast<int>(StatusFilter::Excluded));
+    statusFilterCombo->addItem(iconFactory.getIcon(Icon::Id::MarkPriority, COLOR_PURPLE), tr("Prioritized"),
+                               static_cast<int>(StatusFilter::Prioritized));
+    statusFilterCombo->addItem(iconFactory.getIcon(Icon::Id::MarkInstall, COLOR_GREEN), tr("Pending"),
+                               static_cast<int>(StatusFilter::Pending));
+
+    connect(statusFilterCombo, QOverload<int>::of(&QComboBox::currentIndexChanged), this,
+            &Klass::applyStatusFilterToAllTabs);
+
     searchLayout = new QHBoxLayout(searchBar);
     searchLayout->addWidget(resetButton, 0, Qt::AlignRight | Qt::AlignVCenter);
     searchLayout->setContentsMargins(0, 0, 2, 0);
@@ -94,6 +121,10 @@ Klass::Klass(QWidget *parent) : QWidget(parent) {
     toolBarLayout->addWidget(btnApply);
     toolBarLayout->addWidget(btnNewConfig);
     toolBarLayout->addSpacing(15);
+    toolBarLayout->addWidget(viewLabel);
+    toolBarLayout->addSpacing(5);
+    toolBarLayout->addWidget(statusFilterCombo);
+    toolBarLayout->addSpacing(10);
     toolBarLayout->addWidget(searchBar);
     toolBarLayout->addSpacing(15);
     toolBarLayout->addWidget(btnSettings);
@@ -151,6 +182,18 @@ void Klass::applySearchFilterToAllTabs() const {
     for (int i = 0; i < tabWidget->count(); ++i) {
         if (const auto *tab = qobject_cast<RepositoryTab *>(tabWidget->widget(i)))
             tab->setSearchFilter(filterText);
+    }
+}
+
+/**
+ * @brief Propagates the selected status filter from the toolbar combo box to all active repository tabs.
+ */
+void Klass::applyStatusFilterToAllTabs() const {
+    const auto filter = static_cast<StatusFilter>(statusFilterCombo->currentData().toInt());
+
+    for (int i = 0; i < tabWidget->count(); ++i) {
+        if (const auto *tab = qobject_cast<RepositoryTab *>(tabWidget->widget(i)))
+            tab->setStatusFilter(filter);
     }
 }
 
@@ -475,6 +518,10 @@ void Klass::loadRepositoryTabs(const bool reloadPackages) {
     connectTabSignals(allTab);
     if (const QString query = searchBar->text().trimmed(); !query.isEmpty())
         allTab->setSearchFilter(query);
+    if (const auto filter = static_cast<StatusFilter>(statusFilterCombo->currentData().toInt());
+        filter != StatusFilter::All) {
+        allTab->setStatusFilter(filter);
+    }
     tabWidget->addTab(allTab, tr("All Packages"));
 
     QPointer allTabPtr(allTab);
@@ -765,6 +812,11 @@ void Klass::startNextQueuedTab() {
 
     if (const QString query = searchBar->text().trimmed(); !query.isEmpty())
         tab->setSearchFilter(query);
+
+    if (const auto filter = static_cast<StatusFilter>(statusFilterCombo->currentData().toInt());
+        filter != StatusFilter::All) {
+        tab->setStatusFilter(filter);
+    }
 
     tab->fillTableAsync(std::move(data.rows), data.sortedCategories);
 }

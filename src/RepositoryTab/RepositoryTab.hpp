@@ -93,6 +93,7 @@ public:
 
     void setSearchFilter(const QString &term) const { proxyModel->setSearchFilter(term); }
 
+    void setStatusFilter(const StatusFilter filter) const { proxyModel->setStatusFilter(filter); }
 signals:
     void packageActionRequested(const QList<PendingPkg> &pkgs, ActionType type);
 

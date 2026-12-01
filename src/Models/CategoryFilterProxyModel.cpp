@@ -4,13 +4,36 @@
  */
 
 #include <CategoryFilterProxyModel.hpp>
+#include <RepositoryTabUtils.hpp>
+#include <StatusIcons.hpp>
+
 #include <QtGlobal>
 
 /**
  * @brief Constructs a CategoryFilterProxyModel instance.
  * @param parent Optional parent QObject for lifetime management.
  */
-CategoryFilterProxyModel::CategoryFilterProxyModel(QObject *parent) : QSortFilterProxyModel(parent) {}
+CategoryFilterProxyModel::CategoryFilterProxyModel(QObject *parent) : QSortFilterProxyModel(parent) {
+    this->setDynamicSortFilter(true);
+}
+
+/**
+ * @brief Sets the active status visibility filter.
+ * @param filter StatusFilter value indicating which package states remain visible.
+ */
+void CategoryFilterProxyModel::setStatusFilter(const StatusFilter filter) {
+    if (statusFilter == filter)
+        return;
+
+#if QT_VERSION >= QT_VERSION_CHECK(6, 9, 0)
+    beginFilterChange();
+    statusFilter = filter;
+    endFilterChange(QSortFilterProxyModel::Direction::Rows);
+#else
+    statusFilter = filter;
+    invalidateFilter();
+#endif
+}
 
 /**
  * @brief Sets the active category filter string.
@@ -55,6 +78,45 @@ void CategoryFilterProxyModel::setSearchFilter(const QString &term) {
  * @return True if the row satisfies category and search criteria, false otherwise.
  */
 bool CategoryFilterProxyModel::filterAcceptsRow(const int sourceRow, const QModelIndex &sourceParent) const {
+    if (statusFilter != StatusFilter::All) {
+        const QModelIndex col0 = sourceModel()->index(sourceRow, 0, sourceParent);
+        const auto pkgStatus = static_cast<PkgStatus>(col0.data(RepositoryTabUtils::PackageStatusRole).toInt());
+
+        switch (statusFilter) {
+            case StatusFilter::Installed:
+                if (!sourceModel()->index(sourceRow, 1, sourceParent).data(Qt::UserRole + 1).toBool())
+                    return false;
+                break;
+            case StatusFilter::NotInstalled:
+                if (sourceModel()->index(sourceRow, 1, sourceParent).data(Qt::UserRole + 1).toBool())
+                    return false;
+                break;
+            case StatusFilter::Updatable:
+                if (!sourceModel()->index(sourceRow, 2, sourceParent).data(Qt::UserRole + 2).toBool())
+                    return false;
+                break;
+            case StatusFilter::Excluded:
+                if (pkgStatus != PkgStatus::Excluded)
+                    return false;
+                break;
+            case StatusFilter::Prioritized:
+                if (!col0.data(Qt::UserRole + 3).toBool())
+                    return false;
+                break;
+            case StatusFilter::Pending:
+                if (pkgStatus != PkgStatus::PendingInstall &&
+                    pkgStatus != PkgStatus::PendingUpdate &&
+                    pkgStatus != PkgStatus::PendingReinstall &&
+                    pkgStatus != PkgStatus::PendingRemove) {
+                    return false;
+                }
+                break;
+            case StatusFilter::All:
+            default:
+                break;
+        }
+    }
+
     if (!category.isEmpty() && category != tr("Overview")) {
         const QModelIndex catIndex = sourceModel()->index(sourceRow, 1, sourceParent);
         if (const QString rowCat = catIndex.data(Qt::UserRole).toString(); rowCat != category)
@@ -87,9 +149,9 @@ void CategoryFilterProxyModel::sort(const int column, const Qt::SortOrder order)
 }
 
 /**
- * @brief Compares rows using status metadata when sorting by the status column.
- * @param sourceLeft Left source model index.
- * @param sourceRight Right source model index.
+ * @brief Compares two source model indices for sorting, ordering by status while keeping package names A-Z.
+ * @param sourceLeft Left model index to compare.
+ * @param sourceRight Right model index to compare.
  * @return True if sourceLeft should precede sourceRight.
  */
 bool CategoryFilterProxyModel::lessThan(const QModelIndex &sourceLeft, const QModelIndex &sourceRight) const {
