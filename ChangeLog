@@ -1,3 +1,11 @@
+Fri Dec 04 21:44:49 -03 2026:
+    - Reviewed and improved program translations.
+    - Added a ComboBox to select the package view mode (e.g., installed, prioritized...).
+    - Added validation checks for valid packages.
+    - Fixed status sorting when clicking the column header.
+    - Fixed installation of arbitrary/random packages.
+    - Fixed update checking for Slackware packages.
+    - Fixed --help not working in TTY.
 Mon Nov 30 13:31:21 -03 2026:
     - Styling fixes in TableView, improving visual behavior.
     - Fixed TreeView styling to prevent system style overrides.
