@@ -233,6 +233,10 @@ QStringList InstallPackageWorker::findPackageDepsInRepo(const QString &repoName,
  */
 void InstallPackageWorker::analyze(const QString &packageFilePath) {
     PackageMetadata meta = extractArchiveMetadata(packageFilePath);
+    if (!meta.isValid) {
+        emit analysisFinished(meta, false, {}, {}, {});
+        return;
+    }
 
     QString primaryRepo;
     meta.mappedRepository = resolveRepositoryForPackage(meta.name, meta.buildTag, primaryRepo);
@@ -340,92 +344,150 @@ void InstallPackageWorker::analyze(const QString &packageFilePath) {
 }
 
 /**
- * @brief Fast archive inspection that stops reading as soon as the install/ metadata is traversed.
+ * @brief Fast archive inspection and validation that checks Slackware package structure and install/ metadata.
  * @param filePath Absolute path to the package archive.
- * @return Extracted PackageMetadata record containing clean descriptions and dependencies.
+ * @return Extracted PackageMetadata record with validation status, clean description, and dependencies.
  */
 PackageMetadata InstallPackageWorker::extractArchiveMetadata(const QString &filePath) {
     PackageMetadata meta;
 
     const QFileInfo fileInfo(filePath);
-    const QString fileName = fileInfo.fileName();
-    const QStringView rawName = RepoUtils::stripPackageExtension(fileName);
+    if (!fileInfo.exists() || !fileInfo.isFile() || !fileInfo.isReadable() || fileInfo.size() <= 0) {
+        meta.validationError = tr("The selected file does not exist, is empty, or cannot be read.");
+        return meta;
+    }
 
+    const QString fileName = fileInfo.fileName();
+    if (!RepoUtils::isPackageArchive(fileName)) {
+        meta.name = fileName;
+        meta.validationError = tr("Unsupported file extension. Expected a Slackware package (.txz, .tgz, .tbz, .tlz).");
+        return meta;
+    }
+
+    const QStringView rawName = RepoUtils::stripPackageExtension(fileName);
     if (!Packages::splitPackageParts(rawName, meta.name, meta.version)) {
         meta.name = rawName.toString();
         meta.version = QStringLiteral("Unknown");
+        meta.validationError = tr("Invalid Slackware package filename format (expected name-version-arch-build).");
+        return meta;
+    }
+
+    if (const QStringList verParts = meta.version.split(u'-');
+        verParts.size() != 3 || verParts.at(0).isEmpty() || verParts.at(1).isEmpty() || verParts.at(2).isEmpty()) {
+        meta.validationError = tr("Invalid Slackware package version, architecture, or build tag.");
+        return meta;
     }
 
     meta.buildTag = Utils::extractBuildTag(meta.version);
 
     archive *a = archive_read_new();
-    archive_read_support_filter_all(a);
-    archive_read_support_format_all(a);
+    archive_read_support_filter_gzip(a);
+    archive_read_support_filter_xz(a);
+    archive_read_support_filter_bzip2(a);
+    archive_read_support_filter_lzma(a);
+    archive_read_support_format_tar(a);
 
     if (archive_read_open_filename(a, filePath.toLocal8Bit().constData(), 16384) != ARCHIVE_OK) {
+        meta.validationError = tr("Invalid or corrupted package archive") +
+                               QStringLiteral(": %1").arg(QString::fromUtf8(archive_error_string(a)));
         archive_read_free(a);
         return meta;
     }
 
     QString rawSlackDesc, rawSlackRequired;
     bool sawInstallDir = false;
+    bool hasSlackDesc = false;
+    bool archiveError = false;
+    bool stoppedEarly = false;
 
     archive_entry *entry = nullptr;
-    while (archive_read_next_header(a, &entry) == ARCHIVE_OK) {
-        const QString entryPath = QString::fromUtf8(archive_entry_pathname(entry));
-        const bool isInsideInstall = entryPath.startsWith(QLatin1String("install/")) ||
-                                     entryPath.contains(QLatin1String("/install/"));
+    int r = ARCHIVE_OK;
+    while ((r = archive_read_next_header(a, &entry)) == ARCHIVE_OK || r == ARCHIVE_WARN) {
+        QString entryPath = QString::fromUtf8(archive_entry_pathname(entry));
+        if (entryPath.startsWith(QLatin1String("./")))
+            entryPath = entryPath.mid(2);
 
-        if (isInsideInstall) {
+        if (entryPath.startsWith(QLatin1String("install/"))) {
             sawInstallDir = true;
 
-            if (entryPath.endsWith(QLatin1String("slack-desc"))) {
-                const la_int64_t size = archive_entry_size(entry);
-                QByteArray buffer(size > 0 ? size : 16384, '\0');
-                const la_ssize_t bytesRead = archive_read_data(a, buffer.data(), buffer.size());
-                if (bytesRead > 0) {
-                    buffer.resize(bytesRead);
-                    rawSlackDesc = QString::fromUtf8(buffer);
+            if (entryPath == QLatin1String("install/slack-desc") &&
+                archive_entry_filetype(entry) == AE_IFREG) {
+                hasSlackDesc = true;
+                const la_int64_t size = qMin<la_int64_t>(archive_entry_size(entry), 1024 * 1024);
+                if (size > 0) {
+                    QByteArray buffer(size, '\0');
+                    const la_ssize_t bytesRead = archive_read_data(a, buffer.data(), buffer.size());
+                    if (bytesRead > 0) {
+                        buffer.resize(bytesRead);
+                        rawSlackDesc = QString::fromUtf8(buffer);
+                    } else if (bytesRead < 0) {
+                        archiveError = true;
+                        break;
+                    }
                 }
-            } else if (entryPath.endsWith(QLatin1String("slack-required"))) {
+            } else if (entryPath == QLatin1String("install/slack-required") &&
+                       archive_entry_filetype(entry) == AE_IFREG) {
                 meta.hasSlackRequired = true;
-                const la_int64_t size = archive_entry_size(entry);
-                QByteArray buffer(size > 0 ? size : 8192, '\0');
-                const la_ssize_t bytesRead = archive_read_data(a, buffer.data(), buffer.size());
-                if (bytesRead > 0) {
-                    buffer.resize(bytesRead);
-                    rawSlackRequired = QString::fromUtf8(buffer);
+                const la_int64_t size = qMin<la_int64_t>(archive_entry_size(entry), 1024 * 1024);
+                if (size > 0) {
+                    QByteArray buffer(size, '\0');
+                    const la_ssize_t bytesRead = archive_read_data(a, buffer.data(), buffer.size());
+                    if (bytesRead > 0) {
+                        buffer.resize(bytesRead);
+                        rawSlackRequired = QString::fromUtf8(buffer);
+                    }
                 }
             }
         } else if (sawInstallDir) {
+            stoppedEarly = true;
             break;
         }
     }
 
+    if (!stoppedEarly && r != ARCHIVE_EOF)
+        archiveError = true;
+
+    const QString archiveErrStr = QString::fromUtf8(archive_error_string(a));
     archive_read_close(a);
     archive_read_free(a);
 
-    if (!rawSlackDesc.isEmpty()) {
-        const QString prefix = meta.name + u':';
-        QStringList cleanLines;
+    if (archiveError) {
+        meta.validationError = tr("Corrupted package archive") + QStringLiteral(": %1").arg(archiveErrStr);
+        return meta;
+    }
 
-        for (const auto lineToken: QStringTokenizer(rawSlackDesc, u'\n')) {
-            const QStringView trimmed = lineToken.trimmed();
-            if (trimmed.isEmpty() || trimmed.startsWith(u'#') || trimmed.contains(u"|-----handy-ruler"))
-                continue;
+    if (!hasSlackDesc || rawSlackDesc.trimmed().isEmpty()) {
+        meta.validationError = tr("Invalid Slackware package: missing or empty install/slack-desc.");
+        return meta;
+    }
 
-            QString lineStr = lineToken.toString();
-            if (lineStr.startsWith(prefix, Qt::CaseInsensitive))
-                lineStr = lineStr.mid(prefix.length());
+    const QString prefix = meta.name + u':';
+    bool hasMatchingDescPrefix = false;
+    QStringList cleanLines;
 
-            cleanLines.append(lineStr.trimmed());
+    for (const auto lineToken: QStringTokenizer(rawSlackDesc, u'\n')) {
+        const QStringView trimmed = lineToken.trimmed();
+        if (trimmed.isEmpty() || trimmed.startsWith(u'#') || trimmed.contains(u"|-----handy-ruler"))
+            continue;
+
+        QString lineStr = lineToken.toString();
+        if (lineStr.startsWith(prefix, Qt::CaseInsensitive)) {
+            hasMatchingDescPrefix = true;
+            lineStr = lineStr.mid(prefix.length());
         }
 
-        while (!cleanLines.isEmpty() && cleanLines.first().isEmpty())
-            cleanLines.removeFirst();
-
-        meta.cleanDescription = cleanLines.join(u'\n');
+        cleanLines.append(lineStr.trimmed());
     }
+
+    if (!hasMatchingDescPrefix) {
+        meta.validationError = tr("Invalid install/slack-desc: missing package description entries.");
+        return meta;
+    }
+
+    while (!cleanLines.isEmpty() && cleanLines.first().isEmpty())
+        cleanLines.removeFirst();
+
+    meta.cleanDescription = cleanLines.join(u'\n');
 
     if (!rawSlackRequired.isEmpty()) {
         static const QRegularExpression depSep(QStringLiteral("[\\s|,>=<]+"));
@@ -441,6 +503,7 @@ PackageMetadata InstallPackageWorker::extractArchiveMetadata(const QString &file
         }
     }
 
+    meta.isValid = true;
     return meta;
 }
 

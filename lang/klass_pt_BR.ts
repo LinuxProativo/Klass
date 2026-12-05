@@ -28,22 +28,6 @@
         <source>Klass is a Qt-based graphical interface for Slackware package management, intuitively organized by categories. Acting as a frontend for pkgbuild, the tool aims to simplify system maintenance and mitigate instability issues.</source>
         <translation>O Klass é uma interface gráfica desenvolvida em Qt para o gerenciamento de pacotes do Slackware, organizada de forma intuitiva por categorias. Atuando como um frontend para o pkgbuild, a ferramenta visa simplificar a manutenção do sistema e mitigar problemas de instabilidade.</translation>
     </message>
-    <message>
-        <source>Close</source>
-        <translation type="vanished">Fechar</translation>
-    </message>
-    <message>
-        <source>Klass License</source>
-        <translation type="vanished">Licença do Klass</translation>
-    </message>
-    <message>
-        <source>Material Icons by Google License</source>
-        <translation type="vanished">Licença do Material Icons do Google</translation>
-    </message>
-    <message>
-        <source>Material Icons License</source>
-        <translation type="vanished">Licença do Material Icons do Google</translation>
-    </message>
 </context>
 <context>
     <name>CategoryFilterProxyModel</name>
@@ -148,26 +132,27 @@
     <message>
         <location filename="../src/InstallPackage/InstallPackage.cpp" line="27"/>
         <source>Loading package...</source>
-        <translation type="unfinished"></translation>
+        <translation>Carregando Pacote ...</translation>
     </message>
     <message>
         <location filename="../src/InstallPackage/InstallPackage.cpp" line="47"/>
         <source>Missing packages (not in repositories):</source>
-        <translation type="unfinished"></translation>
+        <translation>Pacotes Ausentes (Não Encontrado nos Repositórios):</translation>
     </message>
     <message>
         <location filename="../src/InstallPackage/InstallPackage.cpp" line="64"/>
         <source>Dependencies to be installed:</source>
-        <translation type="unfinished"></translation>
+        <translation>Dependências a Serem Instaladas:</translation>
     </message>
     <message>
         <location filename="../src/InstallPackage/InstallPackage.cpp" line="79"/>
         <source>Reading package archive...</source>
-        <translation type="unfinished"></translation>
+        <translation>Lendo o Pacote...</translation>
     </message>
     <message>
         <location filename="../src/InstallPackage/InstallPackage.cpp" line="81"/>
-        <location filename="../src/InstallPackage/InstallPackage.cpp" line="278"/>
+        <location filename="../src/InstallPackage/InstallPackage.cpp" line="243"/>
+        <location filename="../src/InstallPackage/InstallPackage.cpp" line="297"/>
         <source>Install</source>
         <translation>Instalar</translation>
     </message>
@@ -183,80 +168,123 @@
         <translation>Pacote</translation>
     </message>
     <message>
+        <location filename="../src/InstallPackage/InstallPackage.cpp" line="234"/>
+        <source>Invalid Slackware Package</source>
+        <translation>Pacote do Slackware Inválido</translation>
+    </message>
+    <message>
         <location filename="../src/InstallPackage/InstallPackage.cpp" line="239"/>
+        <source>Invalid Package</source>
+        <translation>Pacote Inválido</translation>
+    </message>
+    <message>
+        <location filename="../src/InstallPackage/InstallPackage.cpp" line="258"/>
         <source>Version</source>
         <translation>Versão</translation>
     </message>
     <message>
-        <location filename="../src/InstallPackage/InstallPackage.cpp" line="240"/>
+        <location filename="../src/InstallPackage/InstallPackage.cpp" line="259"/>
         <source>Repository</source>
         <translation>Repositório</translation>
     </message>
     <message>
-        <location filename="../src/InstallPackage/InstallPackage.cpp" line="247"/>
+        <location filename="../src/InstallPackage/InstallPackage.cpp" line="266"/>
         <source>Missing dependencies</source>
         <translation>Dependências Faltantes</translation>
     </message>
     <message>
-        <location filename="../src/InstallPackage/InstallPackage.cpp" line="251"/>
+        <location filename="../src/InstallPackage/InstallPackage.cpp" line="270"/>
         <source>Not installed</source>
         <translation>Não Instalado</translation>
     </message>
     <message>
-        <location filename="../src/InstallPackage/InstallPackage.cpp" line="255"/>
+        <location filename="../src/InstallPackage/InstallPackage.cpp" line="274"/>
         <source>Installed</source>
         <translation>Instalado</translation>
     </message>
     <message>
-        <location filename="../src/InstallPackage/InstallPackage.cpp" line="259"/>
+        <location filename="../src/InstallPackage/InstallPackage.cpp" line="278"/>
         <source>Outdated</source>
         <translation>Desatualizado</translation>
     </message>
     <message>
-        <location filename="../src/InstallPackage/InstallPackage.cpp" line="263"/>
+        <location filename="../src/InstallPackage/InstallPackage.cpp" line="282"/>
         <source>Updatable</source>
         <translation>Atualização</translation>
     </message>
     <message>
-        <location filename="../src/InstallPackage/InstallPackage.cpp" line="271"/>
+        <location filename="../src/InstallPackage/InstallPackage.cpp" line="290"/>
         <source>Reinstall</source>
         <translation>Reinstalar</translation>
     </message>
     <message>
-        <location filename="../src/InstallPackage/InstallPackage.cpp" line="273"/>
+        <location filename="../src/InstallPackage/InstallPackage.cpp" line="292"/>
         <source>Downgrade</source>
-        <translation type="unfinished"></translation>
+        <translation>Desatualizar</translation>
     </message>
     <message>
-        <location filename="../src/InstallPackage/InstallPackage.cpp" line="275"/>
+        <location filename="../src/InstallPackage/InstallPackage.cpp" line="294"/>
         <source>Upgrade</source>
         <translation>Atualizar</translation>
     </message>
     <message>
-        <location filename="../src/InstallPackage/InstallPackage.cpp" line="283"/>
+        <location filename="../src/InstallPackage/InstallPackage.cpp" line="302"/>
         <source>No description available.</source>
-        <translation type="unfinished"></translation>
-    </message>
-</context>
-<context>
-    <name>InstallPackage::Install</name>
-    <message>
-        <source>Install Package</source>
-        <translation type="vanished">Instalar Pacote</translation>
+        <translation>Descrição Indisponível.</translation>
     </message>
 </context>
 <context>
     <name>InstallPackageWorker</name>
     <message>
-        <location filename="../src/InstallPackage/InstallPackageWorker.cpp" line="458"/>
-        <location filename="../src/InstallPackage/InstallPackageWorker.cpp" line="543"/>
+        <location filename="../src/InstallPackage/InstallPackageWorker.cpp" line="356"/>
+        <source>The selected file does not exist, is empty, or cannot be read.</source>
+        <translation>O Arquivo Selecionado Não Existe, Está Vazio ou Não Pôde ser Lido.</translation>
+    </message>
+    <message>
+        <location filename="../src/InstallPackage/InstallPackageWorker.cpp" line="363"/>
+        <source>Unsupported file extension. Expected a Slackware package (.txz, .tgz, .tbz, .tlz).</source>
+        <translation>Extensão de Arquivo não Suportada. Esperado um Pacote do Slackware (.txz, .tgz, .tbz, .tlz).</translation>
+    </message>
+    <message>
+        <location filename="../src/InstallPackage/InstallPackageWorker.cpp" line="371"/>
+        <source>Invalid Slackware package filename format (expected name-version-arch-build).</source>
+        <translation>Formato Inválido para Pacote do Slackware (Esperado nome-versão-arch-build).</translation>
+    </message>
+    <message>
+        <location filename="../src/InstallPackage/InstallPackageWorker.cpp" line="377"/>
+        <source>Invalid Slackware package version, architecture, or build tag.</source>
+        <translation>Versão, Arquitetura ou Tag de Build do Pacote Inválidas.</translation>
+    </message>
+    <message>
+        <location filename="../src/InstallPackage/InstallPackageWorker.cpp" line="391"/>
+        <source>Invalid or corrupted package archive</source>
+        <translation>Arquivo de Pacote Inválido ou Corrompido</translation>
+    </message>
+    <message>
+        <location filename="../src/InstallPackage/InstallPackageWorker.cpp" line="455"/>
+        <source>Corrupted package archive</source>
+        <translation>Arquivo de Pacote Corrompido</translation>
+    </message>
+    <message>
+        <location filename="../src/InstallPackage/InstallPackageWorker.cpp" line="460"/>
+        <source>Invalid Slackware package: missing or empty install/slack-desc.</source>
+        <translation>Pacote do Slackware Inválido: Arquivo install/slack-desc Ausente ou Vazio.</translation>
+    </message>
+    <message>
+        <location filename="../src/InstallPackage/InstallPackageWorker.cpp" line="483"/>
+        <source>Invalid install/slack-desc: missing package description entries.</source>
+        <translation>Arquivo install/slack-desc Inválido: Faltam Entradas de Descrição do Pacote.</translation>
+    </message>
+    <message>
+        <location filename="../src/InstallPackage/InstallPackageWorker.cpp" line="521"/>
+        <location filename="../src/InstallPackage/InstallPackageWorker.cpp" line="606"/>
         <source>Unknown</source>
         <translation>Indisponível</translation>
     </message>
     <message>
-        <location filename="../src/InstallPackage/InstallPackageWorker.cpp" line="535"/>
+        <location filename="../src/InstallPackage/InstallPackageWorker.cpp" line="598"/>
         <source>Not in database</source>
-        <translation type="unfinished"></translation>
+        <translation>Fora da Base de Dados</translation>
     </message>
 </context>
 <context>
@@ -412,13 +440,6 @@
         <location filename="../src/Klass.cpp" line="1132"/>
         <source>Processing Packages</source>
         <translation>Processando Pacotes</translation>
-    </message>
-</context>
-<context>
-    <name>LicenseView</name>
-    <message>
-        <source>Could not load license file.</source>
-        <translation type="vanished">Não foi Possível Carregar o Arquivo de Licença.</translation>
     </message>
 </context>
 <context>
@@ -729,12 +750,14 @@
 <context>
     <name>QObject</name>
     <message>
-        <location filename="../src/main.cpp" line="82"/>
+        <location filename="../src/main.cpp" line="113"/>
+        <location filename="../src/main.cpp" line="142"/>
         <source>Start the application in system tray.</source>
         <translation>Iniciar o Programa na Bandeja do Sistema.</translation>
     </message>
     <message>
-        <location filename="../src/main.cpp" line="84"/>
+        <location filename="../src/main.cpp" line="115"/>
+        <location filename="../src/main.cpp" line="144"/>
         <source>Install package in system.</source>
         <translation>Instalar um Pacote no Sistema.</translation>
     </message>
@@ -1289,7 +1312,7 @@
     <message>
         <location filename="../src/UI/StatusBar.cpp" line="166"/>
         <source>Repositories changed. Database update required.</source>
-        <translation type="unfinished"></translation>
+        <translation>Repositórios Modificados. Atualize a Base de Dados.</translation>
     </message>
     <message>
         <location filename="../src/UI/StatusBar.cpp" line="171"/>
@@ -1437,7 +1460,7 @@
     <message>
         <location filename="../src/UI/TreeWidget.cpp" line="54"/>
         <source>Select All</source>
-        <translation>Selecionar Todos</translation>
+        <translation>Selecionar Tudo</translation>
     </message>
 </context>
 </TS>

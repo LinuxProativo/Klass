@@ -164,13 +164,13 @@ void InstallPackage::onActionClicked() {
 
     for (const auto &dep: dependenciesToInstall) {
         installEntries.append(QStringLiteral("%1|%2|%3|%4|%5|%6|%7|%8")
-                                  .arg(dep.name, dep.version, dep.repo, dep.category,
-                                       dep.downloadUrl, dep.ascUrl, dep.md5, dep.ascMd5));
+            .arg(dep.name, dep.version, dep.repo, dep.category,
+                 dep.downloadUrl, dep.ascUrl, dep.md5, dep.ascMd5));
     }
 
     const QString localEntry = QStringLiteral("%1|%2|%3|Local|%4|||")
-                                   .arg(metadata.name, metadata.version,
-                                        metadata.mappedRepository, currentPackagePath);
+            .arg(metadata.name, metadata.version,
+                 metadata.mappedRepository, currentPackagePath);
 
     QString reinstallEntry;
     if (isInstalled && installedVersion == metadata.version)
@@ -196,7 +196,7 @@ void InstallPackage::onRemoveClicked() {
     ensureHelper();
 
     const QString entry = QStringLiteral("%1|%2|%3|||||")
-                              .arg(metadata.name, installedVersion, metadata.mappedRepository);
+            .arg(metadata.name, installedVersion, metadata.mappedRepository);
 
     pendingPayload = QStringLiteral("TRANSACTION:REMOVE=%1;").arg(entry);
     pendingTerminalTitle = tr("Remove") + QStringLiteral(": ") + metadata.name;
@@ -228,6 +228,25 @@ void InstallPackage::onAnalysisFinished(const PackageMetadata &meta, const bool 
     isInstalled = installed;
     installedVersion = installedVer;
     dependenciesToInstall = toInstallDeps;
+
+    if (!metadata.isValid) {
+        lblName->setText(metadata.name.isEmpty() ? QFileInfo(currentPackagePath).fileName() : metadata.name);
+        lblVersionAndRepo->setText(tr("Invalid Slackware Package"));
+
+        QPalette statusPal = lblStatusRight->palette();
+        statusPal.setColor(QPalette::WindowText, COLOR_RED);
+        lblStatusRight->setPalette(statusPal);
+        lblStatusRight->setText(tr("Invalid Package"));
+
+        missingBox->setVisible(false);
+        toInstallBox->setVisible(false);
+        btnAction->setText(tr("Install"));
+        btnAction->setEnabled(false);
+        btnRemove->setVisible(false);
+
+        txtDescription->setPlainText(metadata.validationError);
+        return;
+    }
 
     lblName->setText(metadata.name);
 

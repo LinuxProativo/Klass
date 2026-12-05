@@ -35,7 +35,9 @@ struct PackageMetadata {
     QStringList rawDependencies{};
     QString buildTag{};
     QString mappedRepository{};
+    QString validationError{};
     bool hasSlackRequired{false};
+    bool isValid{false};
 };
 
 /**

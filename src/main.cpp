@@ -48,6 +48,32 @@ inline QString trayIpcServerName() {
     return QStringLiteral("klass_tray_ipc_%1").arg(getuid());
 }
 
+/**
+ * @brief Loads and installs the application translation file for the current system locale.
+ * @param appTr Translator instance kept alive for the application lifetime.
+ */
+static void loadAppTranslation(QTranslator &appTr) {
+    const auto lang = QLocale::system().name();
+    if (const auto trFile = DefaultPath::defaultPath(QString("lang/klass_%1.qm").arg(lang));
+        appTr.load(trFile)) {
+        Debug::msg("Loading translation", "Translator", {trFile, DColor::LightGreen});
+        QCoreApplication::installTranslator(&appTr);
+    } else {
+        Debug::msg("Translation not available", "Translator", {DColor::LightRed});
+    }
+}
+
+/**
+ * @brief Loads and installs Qt's base translation file for standard dialogs and CLI strings.
+ * @param qtTr Translator instance kept alive for the application lifetime.
+ */
+static void loadQtTranslation(QTranslator &qtTr) {
+    if (qtTr.load(QLocale::system(), QStringLiteral("qtbase"), QStringLiteral("_"),
+                  QLibraryInfo::path(QLibraryInfo::TranslationsPath))) {
+        QCoreApplication::installTranslator(&qtTr);
+    }
+}
+
 int main(int argc, char *argv[]) {
     for (int i = 1; i < argc; ++i) {
         if (std::strcmp(argv[i], "--helper") == 0) {
@@ -66,9 +92,40 @@ int main(int argc, char *argv[]) {
         }
     }
 
+    for (int i = 1; i < argc; ++i) {
+        if (std::strcmp(argv[i], "--") == 0)
+            break;
+
+        if (std::strcmp(argv[i], "-h") == 0 ||
+            std::strcmp(argv[i], "--help") == 0 ||
+            std::strcmp(argv[i], "--help-all") == 0 ||
+            std::strcmp(argv[i], "-v") == 0 ||
+            std::strcmp(argv[i], "--version") == 0) {
+            QCoreApplication cliApp(argc, argv);
+            QCoreApplication::setApplicationName("Klass");
+            QCoreApplication::setOrganizationName(QCoreApplication::applicationName());
+            QCoreApplication::setApplicationVersion(VERSION);
+
+            QTranslator qtTranslator, translator;
+            loadQtTranslation(qtTranslator);
+            loadAppTranslation(translator);
+
+            const QCommandLineOption autoStartOption("autostart", QObject::tr("Start the application in system tray."));
+            const QCommandLineOption packageOption(QStringList() << "p" << "package",
+                                                   QObject::tr("Install package in system."), "package");
+
+            QCommandLineParser parser;
+            parser.addOption(autoStartOption);
+            parser.addOption(packageOption);
+            parser.addHelpOption();
+            parser.addVersionOption();
+            parser.process(cliApp);
+            return 0;
+        }
+    }
+
     QApplication::setAttribute(Qt::AA_DontCreateNativeWidgetSiblings, true);
     QApplication::setAttribute(Qt::AA_CompressHighFrequencyEvents, true);
-
     QApplication app(argc, argv);
 
     QApplication::setApplicationName("Klass");
@@ -78,6 +135,9 @@ int main(int argc, char *argv[]) {
 
     Debug::msg("Program version", "Main", {QApplication::applicationVersion()});
     Debug::msg("Program pid", "Main", {QString::number(QApplication::applicationPid())});
+
+    QTranslator qtTranslator, translator;
+    loadAppTranslation(translator);
 
     const QCommandLineOption autoStartOption("autostart", QObject::tr("Start the application in system tray."));
     const QCommandLineOption packageOption(QStringList() << "p" << "package",
@@ -90,28 +150,11 @@ int main(int argc, char *argv[]) {
     parser.addVersionOption();
     parser.process(app);
 
-    auto loadTranslations = [](QTranslator &qtTr, QTranslator &appTr, const bool loadQtBase) {
-        if (loadQtBase && qtTr.load(QLocale::system(), QStringLiteral("qtbase"), QStringLiteral("_"),
-                                    QLibraryInfo::path(QLibraryInfo::TranslationsPath))) {
-            QApplication::installTranslator(&qtTr);
-        }
-
-        const auto lang = QLocale::system().name();
-        if (auto trFile = DefaultPath::defaultPath(QString("lang/klass_%1.qm").arg(lang));
-            appTr.load(trFile)) {
-            Debug::msg("Loading translation", "Translator", {trFile, DColor::LightGreen});
-            QApplication::installTranslator(&appTr);
-        } else {
-            Debug::msg("Translation not available", "Translator", {DColor::LightRed});
-        }
-    };
-
     if (parser.isSet(packageOption)) {
         const QString pkgPath = parser.value(packageOption);
         Debug::msg("Starting standalone package installer", "Main", {pkgPath});
 
-        QTranslator qtTranslator, translator;
-        loadTranslations(qtTranslator, translator, true);
+        loadQtTranslation(qtTranslator);
 
         Theme::applyTheme();
         auto *installer = new InstallPackage();
@@ -151,8 +194,7 @@ int main(int argc, char *argv[]) {
 
         Debug::msg("GUI instance: Opening Klass GUI", "Main");
 
-        QTranslator qtTranslator, translator;
-        loadTranslations(qtTranslator, translator, true);
+        loadQtTranslation(qtTranslator);
 
         Theme::applyTheme();
         StatusIcons::init();
@@ -218,9 +260,6 @@ int main(int argc, char *argv[]) {
 
         return QApplication::exec();
     }
-
-    QTranslator qtTranslator, translator;
-    loadTranslations(qtTranslator, translator, false);
 
     SysTray tray(&app);
     const SettingsManager sm;
