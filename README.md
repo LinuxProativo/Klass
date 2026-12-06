@@ -158,12 +158,6 @@ alguém seria doido de mexer nesses pacotes, mas vale o aviso).
 - **polkit:** Pacote do binário pkexec.
 - **qt6:** Para a Interface gráfica.
 
-> **OBSERVAÇÃO:**
->
-> - Para o `Slackware 15.0 Stable` é necessário a instalação do `Qt6`.
-> - Pode haver mais pacotes do `polkit` que pode ser necessário.
-> - Pode haver novos requisitos no futuro, a medida que o projeto evoluir.
-
 ## 📥 Compilação e Instalação
 
 Se você preferir compilar o pacote, vai precisar do kit de desenvolvimento `d`
@@ -211,13 +205,18 @@ Essa versão do Slackbuild já faz a instalação e atualização do pacote no s
 A interface, a arquitetura e o comportamento do programa é pensado em experiência de
 usuário e redução de curva de aprendizagem. Dentre os principais:
 
-- Interface simplificada.
-- Ícone na área de notificação e opção de inicialização com o sistema.
-- Digita a senha de superusuário apenas uma vez quando é soliciado, isso inicia um
-  helper privilegiado que só tem o seu privilégio revogado imediatamente aṕos fechar o
-  programa para a área de notificação. Assim, não precisa digitar a senha sempre. 
-- As informações de pacotes nas tabs de `Informações` e `Arquivos` são copiáveis.
-- Pacotes baixados manualmente podem ser instalados via interface usando klass.
+- O programa foi pensado para ter uma interface minimalista e simplificada.
+- O programa possui um ícone na área de notificação e pode ser cunfigurado para iniciar
+  junto ao sistema, além de pussuir uma barra de status que facilita na visualização das
+  operações que precisam ser feitas no sistema.
+- Geralmente, só é necessário digitar a senha de superusuário apenas uma vez quando
+  necessárioé soliciado, pois isso inicia um helper privilegiado que só tem o seu
+  privilégio revogado imediatamente aṕos finalizar o programa ou fechar para a área
+  de notificação. Assim, não precisa digitar a senha sempre. 
+- As informações de pacotes nas tabs de `Informações` e `Arquivos` são facilmente
+  copiáveis, caso você precise copiar alguma informação que possa ser útil.
+- Pacotes baixados manualmente também podem ser instalados facilmente usando o 
+  instalador de pacotes que vem imbutido no klass.
 - **EM BREVE:** Pacotes deb e rpm poderão ser convertidos e instalados facilmente.
 - **EM BREVE:** AppImage poderão ser intregrados com facilidade.
 - **EM BREVE:** Pacotes Slackbuilds poderão ser gerenciados de forma simplificada. 
@@ -228,24 +227,34 @@ O gerenciador de pacotes Klass usa o diretório /var/lib/klass para baixar a bas
 e fazer o download dos pacotes para a instalação:
 
 - `/var/lib/klass/database`  
-  Onde são baixados a dase de dados de pacotes dos repositórios.
+  Onde são baixados a dase de dados de pacotes dos repositórios, cada um em seu
+  próprio diretório.
 
 - `/var/lib/klass/packages`  
-  Onde são baixados os pacotes para a instalação ou atualização.
+  Onde são baixados os pacotes para a instalação ou atualização, também separados por
+  repositório.
 
 - `/etc/klass/klass.conf`  
-  Onde ficam as configurações do gerenciador de pacotes.
+  Onde ficam as configurações do gerenciador de pacotes, que devem ser definidos
+  globalmente para o modo linha de comando (FUTURAMENTE).
+
+- `$HOME/.config/Klass/Klass.conf`  
+  Opções relacionados a interface e opções que não devem ser manipulados via helper
+  privilegiado.
 
 ## 📟 Economia de memória
 
 Trabalhando para mais melhorias. Relatório assim que possível.  
 Changelog já dá uma ideia.
 
+Esse comando já ajuda a visualizar:
+```
 for p in $(pgrep klass); do cat /proc/$p/status | grep -i VmRSS; done
+```
 
 ## 🛠️ Opções de Tarefas de Pós-Instalação Disponíveis
 
-Ferramentas oficiais do Slackware não costumam automatizar operações de
+Ferramentas oficiais do Slackware não costumavam automatizar muitas operações de
 pós-configurações. Mas o **Klass** pode executar rotinas administrativas de forma
 totalmente automatizada após a conclusão de transações de pacotes. Essas rotinas
 garantem a integridade das bibliotecas do sistema, menus gráficos, índices de manuais,
@@ -284,22 +293,12 @@ Executadas sempre que pacotes são adicionados, atualizados ou removidos:
 Disparadas automaticamente e em ordem prioritária caso a transação envolva pacotes
 de **Kernel (`kernel-*`)**:
 
-5. **Gerar initrd com proteção contra falhas (`mkinitrd`)**  
-    - **Comando:** `/usr/share/mkinitrd/mkinitrd_command_generator.sh | bash`  
-      Detecta a configuração de hardware do sistema e compila a imagem de boot em
-      RAM necessária para inicializar o kernel genérico (`generic`).
-    - **Segurança integrada:** Realiza uma cópia preventiva do `initrd.gz` antes da
-      compilação. Se o processo for bem-sucedido, o arquivo é versionado como
-      `initrd-$(uname -r).gz`, o link simbólico padrão é atualizado e a cópia
-      temporária é removido; em caso de falha, a cópia anterior é restaurada
-      automaticamente para não comprometer o boot.
-
-6. **Atualizar carregador de boot GRUB (`grub-mkconfig`)**
+5. **Atualizar carregador de boot GRUB (`grub-mkconfig`)**
     - **Comando:** `/usr/sbin/grub-mkconfig -o /boot/grub/grub.cfg`  
       Detecta dinamicamente todos os kernels e sistemas operacionais instalados
       na máquina e regrava o arquivo de configuração `/boot/grub/grub.cfg`.
 
-7. **Atualizar carregador de boot LILO (`lilo`) com suporte multi-kernel**
+6. **Atualizar carregador de boot LILO (`lilo`) com suporte multi-kernel**
     - **Comando:** `/sbin/lilo` (com varredura dinâmica e teste preventivo)  
       Varre `/boot/vmlinuz-*` e `/boot/initrd-*.gz`, gerando novas entradas no
       `/etc/lilo.conf` para versões de kernel ainda não cadastradas
@@ -307,7 +306,7 @@ de **Kernel (`kernel-*`)**:
       (`/sbin/lilo -t`) e, somente após confirmação de integridade, grava o
       novo mapa na MBR do disco.
 
-8. **Atualizar carregador de boot ELILO (Sincronização UEFI multi-kernel)**
+7. **Atualizar carregador de boot ELILO (Sincronização UEFI multi-kernel)**
     - **Comando:** Sincronização automatizada para `/boot/efi/EFI/Slackware/`  
       Projeta o suporte nativo a múltiplos kernels em sistemas UEFI com ELILO:
       - Copia kernels (`vmlinuz-*`) e initrds (`initrd-*.gz`) para o diretório EFI
@@ -316,7 +315,7 @@ de **Kernel (`kernel-*`)**:
       - Analisa e atualiza o `/boot/efi/EFI/Slackware/elilo.conf`, criando seções
         de boot individuais para cada versão de kernel mapeada.
 
-9. **Recompilar módulos do VirtualBox (`vboxconfig` / `rcvboxdrv`)**
+8. **Recompilar módulos do VirtualBox (`vboxconfig` / `rcvboxdrv`)**
     - **Comando:** `/sbin/vboxconfig` (com fallback para `/sbin/rcvboxdrv setup` ou `/etc/rc.d/rc.vboxdrv setup`)  
       Recompila e recarrega os módulos de driver do VirtualBox
       (`vboxdrv`, `vboxnetflt`, `vboxnetadp`) contra os cabeçalhos (`kernel-headers`)
