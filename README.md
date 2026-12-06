@@ -150,6 +150,7 @@ O Klass pode ser considerado um front-end para o `pkgtools`. Ele é feito para f
 no `Slackware` sem dependências adicionais. Mas para um sistema minimalista, é necessário
 garantir alguns requisitos:
 
+- **cmake:** Necessário apenas para compilação do programa.
 - **pkgtools:** Gerenciador de pacotes do Slackware. (Nem precisava pontuar).
 - **slackpkg:** É sério, devido ao acesso ao `/etc/slackpkg/mirrors`. (Duvido que
 alguém seria doido de mexer nesses pacotes, mas vale o aviso).
