@@ -179,7 +179,6 @@ private:
     QList<Mirrors::MirrorPlusEntry> pendingRepoEnable{};
     QList<NewConfigFileItem> pendingNewConfigFiles{};
     QList<RuleEntry> pendingRules{};
-    QMap<QString, QString> mirrorMap{};
     QStringList pendingRepoDisable{};
     QStringList cachedRepos{};
     QString pendingMirrorUrl{}, pendingAdminConfigPayload{}, pendingNewConfigPayload{};

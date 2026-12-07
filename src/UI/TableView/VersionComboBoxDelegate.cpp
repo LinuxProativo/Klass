@@ -146,7 +146,6 @@ bool VersionComboBoxDelegate::editorEvent(QEvent *event, QAbstractItemModel *mod
 
                     if (selectedAction && selectedAction->text() != currentVersion) {
                         const int selectedIdx = selectedAction->data().toInt();
-                        model->setData(index, selectedAction->text(), Qt::DisplayRole);
                         emit versionChanged(index, selectedIdx);
                     }
 
