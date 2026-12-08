@@ -1,16 +1,17 @@
 /**
  * @file ContextMenu.cpp
- * @brief Implementation of ContextMenu and IconContextMenuStyle.
+ * @brief Implementation of ContextMenu.
  */
 
 #include <ContextMenu.hpp>
+#include <IconContextMenu.hpp>
 
 /**
  * @brief Constructs a ContextMenu instance.
  * @param parent Parent widget.
  */
 ContextMenu::ContextMenu(QWidget *parent) : QMenu(parent) {
-    this->setStyle(new IconContextMenu());
+    this->setStyle(new IconContextMenu(this));
 }
 
 /**
@@ -19,7 +20,7 @@ ContextMenu::ContextMenu(QWidget *parent) : QMenu(parent) {
  * @param parent Parent widget.
  */
 ContextMenu::ContextMenu(const QString &title, QWidget *parent) : QMenu(title, parent) {
-    this->setStyle(new IconContextMenu());
+    this->setStyle(new IconContextMenu(this));
 }
 
 /**
