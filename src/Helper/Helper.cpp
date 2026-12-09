@@ -106,6 +106,16 @@ Helper::Helper(QObject *parent) : QObject(parent) {
                     if (!RulesManager::addRule({parts[0], parts[1], parts[2], parts[3]}))
                         clientSocket->write(QByteArray(ERROR) + "Failed to add rule" + SEP);
                     clientSocket->write(QByteArray("UPDATE_RULES") + SEP);
+                } else if (raw.startsWith("ADDRULES:")) {
+                    QList<RuleEntry> rulesToAdd;
+                    for (const QString &block: QString::fromUtf8(raw.mid(9)).trimmed().split(';', Qt::SkipEmptyParts)) {
+                        const QStringList parts = block.split(',');
+                        if (parts.size() >= 4)
+                            rulesToAdd.append({parts[0], parts[1], parts[2], parts.mid(3).join(',')});
+                    }
+                    if (!RulesManager::addRules(rulesToAdd))
+                        clientSocket->write(QByteArray(ERROR) + "Failed to add rules" + SEP);
+                    clientSocket->write(QByteArray("UPDATE_RULES") + SEP);
                 } else if (raw.startsWith("DELRULES:")) {
                     QList<RuleEntry> rulesToRemove;
                     for (const QString &block: QString::fromUtf8(raw.mid(9)).trimmed().split(';', Qt::SkipEmptyParts)) {

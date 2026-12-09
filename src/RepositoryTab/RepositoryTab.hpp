@@ -8,7 +8,6 @@
 
 #include <QAction>
 #include <QHash>
-#include <QMultiHash>
 #include <QSplitter>
 #include <QStandardItemModel>
 #include <QStringListModel>
@@ -22,7 +21,6 @@
 #include <PackageTableModel.hpp>
 #include <Packages.hpp>
 #include <RulesManager.hpp>
-#include <SlackwareDefines.hpp>
 #include <StatusIcons.hpp>
 #include <TableView.hpp>
 #include <TreeWidget.hpp>
@@ -37,7 +35,9 @@ enum class ActionType {
     Update,
     Reinstall,
     Remove,
-    Unselect
+    Unselect,
+    Lock,
+    Prioritize
 };
 
 /**
@@ -55,6 +55,7 @@ struct PendingPkg {
     QString ascMd5sum{};
     QString dependencyOf{};
     QString previousVersion{};
+    QString rulePattern{};
 };
 
 /**
@@ -113,6 +114,10 @@ private:
     void onReinstallShortcut() { executeCommand(ActionType::Reinstall); }
 
     void onRemoveShortcut() { executeCommand(ActionType::Remove); }
+
+    void onLockShortcut() { executeCommand(ActionType::Lock); }
+
+    void onPrioritizeShortcut() { executeCommand(ActionType::Prioritize); }
 
     void onUnselectShortcut() { executeCommand(ActionType::Unselect); }
 

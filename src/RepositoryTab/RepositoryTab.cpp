@@ -84,11 +84,13 @@ RepositoryTab::RepositoryTab(QWidget *parent, const bool isvisible, Packages *pa
     lockAction->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_L));
     lockAction->setShortcutContext(Qt::WidgetWithChildrenShortcut);
     packageTable->addAction(lockAction);
+    connect(lockAction, &QAction::triggered, this, &RepositoryTab::onLockShortcut);
 
     priorityAct = new QAction(icon.getIcon(Icon::Id::MarkPriority, COLOR_PURPLE), tr("Prioritize"), this);
     priorityAct->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_P));
     priorityAct->setShortcutContext(Qt::WidgetWithChildrenShortcut);
     packageTable->addAction(priorityAct);
+    connect(priorityAct, &QAction::triggered, this, &RepositoryTab::onPrioritizeShortcut);
 
     unselectAct = new QAction(icon.getIcon(Icon::Id::Unselect, QPalette().color(QPalette::Dark)), tr("Unselect"), this);
     unselectAct->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_N));
@@ -202,15 +204,18 @@ void RepositoryTab::onVersionChanged(const QModelIndex &pIndex, const int vIndex
         const PkgInfo &metaPkg = metaPkgPtr ? *metaPkgPtr : *nPkg;
         const QString categorySource = slackwarePkgPtr ? slackwarePkgPtr->category : metaPkg.category;
         const RuleSt status = ruleStatuses.value({nPkg->name, nPkg->version, nPkg->repoName}, RuleSt::Normal);
+        const auto pendingStatus = !rowData.actionSymbol.isEmpty()
+                                       ? static_cast<PkgStatus>(rowData.actionSymbol.toInt())
+                                       : PkgStatus::Reset;
 
         PkgStatus packageState;
         if (status == RuleSt::Excluded) {
             packageState = PkgStatus::Excluded;
-        } else if (!rowData.actionSymbol.isEmpty() && nPkg->version == rowData.targetVersion) {
-            if (rowData.actionSymbol == QStringLiteral("update"))
-                packageState = PkgStatus::PendingUpdate;
-            else
-                packageState = nPkg->isInstalled ? PkgStatus::PendingReinstall : PkgStatus::PendingInstall;
+        } else if (pendingStatus == PkgStatus::PendingUpdate &&
+                   (nPkg->isInstalled || nPkg->version == rowData.targetVersion)) {
+            packageState = PkgStatus::PendingUpdate;
+        } else if (pendingStatus != PkgStatus::Reset && nPkg->version == rowData.targetVersion) {
+            packageState = pendingStatus;
         } else if (nPkg->isInstalled) {
             packageState = PkgStatus::Installed;
         } else {
@@ -560,7 +565,7 @@ QList<PackageRowData> RepositoryTab::buildTableRows(const QList<const PkgInfo *>
             categories.insert(categorySource);
     }
 
-    std::sort(rows.begin(), rows.end(), [](const PackageRowData &a, const PackageRowData &b) {
+    std::ranges::sort(rows, [](const PackageRowData &a, const PackageRowData &b) {
         return QString::compare(a.name, b.name, Qt::CaseSensitive) < 0;
     });
 
@@ -612,11 +617,10 @@ void RepositoryTab::fillTableAsync(QList<PackageRowData> rows, const QStringList
  * @brief Appends one batch of rows to the table model and schedules the next tick until finished.
  */
 void RepositoryTab::processNextBatch() {
-    constexpr int firstBatchSize = 100;
-    constexpr int nextBatchSize = 400;
-
     const int total = static_cast<int>(pendingRows.size());
     if (pendingOffset < total) {
+        constexpr int firstBatchSize = 100;
+        constexpr int nextBatchSize = 400;
         const int chunkSize = batchFirstChunk ? firstBatchSize : nextBatchSize;
         const int end = qMin(pendingOffset + chunkSize, total);
 
@@ -800,8 +804,11 @@ PendingPkg RepositoryTab::resolveBestUpdate(const QString &pkg, const QList<cons
         }
     }
 
-    if (!installedCandidate)
+    if (!installedCandidate ||
+        ruleStatuses.value({installedCandidate->name, installedCandidate->version, installedCandidate->repoName},
+                           RuleSt::Normal) == RuleSt::Excluded) {
         return PendingPkg{};
+    }
 
     const PkgInfo *bestCand = nullptr;
     int maxPriority = -1;
@@ -844,7 +851,7 @@ QList<PendingPkg> RepositoryTab::collectAvailableUpdates() const {
 
     for (int row = 0; row < count; ++row) {
         const auto &rowData = packageModel->rowAt(row);
-        if (rowData.pkgList.isEmpty())
+        if (rowData.status == PkgStatus::Excluded || rowData.pkgList.isEmpty())
             continue;
 
         if (PendingPkg update = resolveBestUpdate(rowData.name, rowData.pkgList, false); !update.name.isEmpty())
@@ -907,9 +914,9 @@ void RepositoryTab::showContextMenu(const QPoint &pos) {
     // menu.addAction(rollbackAction); // TODO NO ACTIVE
     menu.addAction(removeAction);
     menu.addSeparator();
-    // ContextMenu *adminMenu = menu.addContextMenu(tr("Administrative Actions"));
-    // adminMenu->addAction(lockAction); // TODO NO ACTIVE
-    // adminMenu->addAction(priorityAct); // TODO NO ACTIVE
+    ContextMenu *adminMenu = menu.addContextMenu(tr("Administrative Actions"));
+    adminMenu->addAction(lockAction);
+    adminMenu->addAction(priorityAct);
     menu.addSeparator();
     menu.addAction(unselectAct);
     menu.exec(packageTable->viewport()->mapToGlobal(pos));
@@ -933,7 +940,8 @@ void RepositoryTab::executeCommand(const ActionType cmd) {
     const QString currentRepoContext = this->property("repoName").toString();
 
     QList<PendingPkg> installBatch, updateBatch, reinstallBatch, removeBatch, unselectBatch;
-    QSet<QString> addedToInstall;
+    QList<PendingPkg> lockBatch, priorityBatch;
+    QSet<QString> addedToInstall, addedRuleKeys;
 
     for (const int row: selectedSourceRows) {
         if (row < 0 || row >= packageModel->rowCount())
@@ -948,6 +956,44 @@ void RepositoryTab::executeCommand(const ActionType cmd) {
         QString repo = rowData.repoName;
         if (repo.isEmpty())
             repo = currentRepoContext;
+
+        if (cmd == ActionType::Lock) {
+            if (!rowData.actionSymbol.isEmpty()) {
+                PendingPkg unselectPending;
+                unselectPending.name = pkg;
+                unselectPending.version = !rowData.targetVersion.isEmpty() ? rowData.targetVersion : ver;
+                unselectPending.repoName = !rowData.targetRepo.isEmpty() ? rowData.targetRepo : repo;
+                unselectBatch.append(std::move(unselectPending));
+            }
+
+            if (!addedRuleKeys.contains(pkg)) {
+                addedRuleKeys.insert(pkg);
+                PendingPkg lockPending;
+                lockPending.name = pkg;
+                lockPending.version = ver;
+                lockPending.repoName = ALL_REPOSITORIES;
+                lockPending.rulePattern = QStringLiteral("^%1$").arg(QRegularExpression::escape(pkg));
+                lockBatch.append(std::move(lockPending));
+            }
+            continue;
+        }
+
+        if (cmd == ActionType::Prioritize) {
+            if (repo.isEmpty() || repo == ALL_REPOSITORIES)
+                continue;
+
+            const QString key = pkg + u'|' + repo;
+            if (!addedRuleKeys.contains(key)) {
+                addedRuleKeys.insert(key);
+                PendingPkg priorityPending;
+                priorityPending.name = pkg;
+                priorityPending.version = ver;
+                priorityPending.repoName = repo;
+                priorityPending.rulePattern = QStringLiteral("^%1$").arg(QRegularExpression::escape(pkg));
+                priorityBatch.append(std::move(priorityPending));
+            }
+            continue;
+        }
 
         const bool isInstalled = rowData.isInstalled;
         const auto &pkgList = rowData.pkgList;
@@ -1042,6 +1088,10 @@ void RepositoryTab::executeCommand(const ActionType cmd) {
         emit packageActionRequested(removeBatch, ActionType::Remove);
     if (!unselectBatch.isEmpty())
         emit packageUnselectRequested(unselectBatch);
+    if (!lockBatch.isEmpty())
+        emit packageActionRequested(lockBatch, ActionType::Lock);
+    if (!priorityBatch.isEmpty())
+        emit packageActionRequested(priorityBatch, ActionType::Prioritize);
 }
 
 /**

@@ -22,6 +22,7 @@ enum class PendingAction {
     EnableRepo,
     DisableRepo,
     AddRule,
+    AddRules,
     DeleteRule,
     EditRule,
     ProcessTransaction,

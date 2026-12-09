@@ -3,8 +3,6 @@
  * @brief Implementation of RulesManager for parsing and serializing exception/priority rules.
  */
 
-#include <QRegularExpression>
-
 #include <RepoUtils.hpp>
 #include <RulesManager.hpp>
 #include <SlackwareDefines.hpp>
@@ -83,6 +81,41 @@ bool RulesManager::addRule(const RuleEntry &rule) {
 }
 
 /**
+ * @brief Appends a batch of rule lines under their respective sections (# Exceptions or # Priorities).
+ * @param rules List of RuleEntry items to persist.
+ * @return True on success.
+ */
+bool RulesManager::addRules(const QList<RuleEntry> &rules) {
+    if (rules.isEmpty())
+        return true;
+
+    QStringList lines = RepoUtils::readConf();
+    QSet<QString> existing;
+    existing.reserve(lines.size());
+    for (const QString &line: lines)
+        existing.insert(line.trimmed());
+
+    bool modified = false;
+    for (const RuleEntry &rule: rules) {
+        const QString targetLine = rule.toConfigLine();
+        if (existing.contains(targetLine))
+            continue;
+
+        const QString header = rule.type == EXCEPT ? EXCEPTION_HEADER : PRIORITY_HEADER;
+        if (const int idx = static_cast<int>(lines.indexOf(header)); idx != -1) {
+            lines.insert(idx + 1, targetLine);
+        } else {
+            lines.append(targetLine);
+        }
+
+        existing.insert(targetLine);
+        modified = true;
+    }
+
+    return modified ? RepoUtils::writeConf(lines) : true;
+}
+
+/**
  * @brief Removes rule lines completely from klass.conf.
  * @param rules List of RuleEntry items to remove.
  * @return True on success.
@@ -110,9 +143,12 @@ bool RulesManager::editRule(const RuleEntry &oldRule, const RuleEntry &newRule) 
  * @brief Resolves exception and priority rules across the cross-repository package universe.
  * @param allPkgs List of pointers to package metadata across all loaded repositories.
  * @param r List of user-defined exception and priority rules.
+ * @param attachPatches True if Slackware-Patches is merged into the official Slackware repository.
+ * @param attachTesting True if Slackware-Testing is merged into the official Slackware repository.
  * @return QHash mapping each composite package key to its resolved RuleSt status.
  */
-QHash<PkgKey, RuleSt> RulesManager::resolveStatuses(const QList<const PkgInfo *> &allPkgs, const QList<RuleEntry> &r) {
+QHash<PkgKey, RuleSt> RulesManager::resolveStatuses(const QList<const PkgInfo *> &allPkgs, const QList<RuleEntry> &r,
+                                                    const bool attachPatches, const bool attachTesting) {
     if (r.isEmpty())
         return {};
 
@@ -134,13 +170,35 @@ QHash<PkgKey, RuleSt> RulesManager::resolveStatuses(const QList<const PkgInfo *>
             priorityRules.append(cRule);
     }
 
+    QHash<QString, QString> officialCategories;
+    if (attachPatches || attachTesting) {
+        officialCategories.reserve(allPkgs.size());
+        for (const auto *pkg: allPkgs) {
+            if (pkg->repoName == SLACK_OFICIAL && !pkg->category.isEmpty())
+                officialCategories.insert(pkg->name, pkg->category);
+        }
+    }
+
+    auto matchesException = [&](const CompiledRule &cRule, const PkgInfo *pkg) -> bool {
+        if (matchesCompiledRule(cRule, pkg->name, pkg->version, pkg->category, pkg->repoName))
+            return true;
+
+        const bool isMergedPatch = attachPatches && pkg->repoName.contains(SLACK_PATCHES);
+        const bool isMergedTesting = attachTesting && pkg->repoName.contains(SLACK_TESTING);
+        if (!isMergedPatch && !isMergedTesting)
+            return false;
+
+        const QString effectiveCat = officialCategories.value(pkg->name, pkg->category);
+        return matchesCompiledRule(cRule, pkg->name, pkg->version, effectiveCat, SLACK_OFICIAL);
+    };
+
     QSet<QString> excludedGlobalNames;
     for (const CompiledRule &cRule: exceptionRules) {
         if (!cRule.isPackageScope || !cRule.isAllRepo)
             continue;
 
         for (const auto *pkg: allPkgs) {
-            if (matchesCompiledRule(cRule, pkg->name, pkg->version, pkg->category, pkg->repoName))
+            if (matchesException(cRule, pkg))
                 excludedGlobalNames.insert(pkg->name);
         }
     }
@@ -150,7 +208,7 @@ QHash<PkgKey, RuleSt> RulesManager::resolveStatuses(const QList<const PkgInfo *>
 
         if (!isExcluded) {
             for (const CompiledRule &cRule: exceptionRules) {
-                if (matchesCompiledRule(cRule, pkg->name, pkg->version, pkg->category, pkg->repoName)) {
+                if (matchesException(cRule, pkg)) {
                     isExcluded = true;
                     break;
                 }

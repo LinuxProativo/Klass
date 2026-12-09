@@ -6,10 +6,8 @@
 #ifndef RULESMANAGER_HPP
 #define RULESMANAGER_HPP
 
-#include <QHash>
 #include <QList>
 #include <QRegularExpression>
-#include <QStringList>
 
 #include <Packages.hpp>
 
@@ -93,12 +91,14 @@ public:
 
     static bool addRule(const RuleEntry &rule);
 
+    static bool addRules(const QList<RuleEntry> &rules);
+
     static bool removeRules(const QList<RuleEntry> &rules);
 
     static bool editRule(const RuleEntry &oldRule, const RuleEntry &newRule);
 
-    static QHash<PkgKey, RuleSt> resolveStatuses(const QList<const PkgInfo *> &allPkgs, const QList<RuleEntry> &r);
-
+    static QHash<PkgKey, RuleSt> resolveStatuses(const QList<const PkgInfo *> &allPkgs, const QList<RuleEntry> &r,
+                                                     bool attachPatches = false, bool attachTesting = false);
 private:
     static bool matchesCompiledRule(const CompiledRule &cRule, const QString &pkg, const QString &ver,
                                     const QString &cat, const QString &repo);

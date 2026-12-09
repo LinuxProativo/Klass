@@ -213,6 +213,18 @@ void Klass::connectTabSignals(const RepositoryTab *tab) const {
  */
 void Klass::handlePackageAction(const QList<PendingPkg> &pkgs, const ActionType type) {
     if (pkgs.isEmpty()) return;
+
+    if (type == ActionType::Lock || type == ActionType::Prioritize) {
+        const QString ruleType = (type == ActionType::Lock) ? EXCEPT : PRIORITY;
+        pendingRules.clear();
+        pendingRules.reserve(pkgs.size());
+        for (const auto &pkg: pkgs)
+            pendingRules.append({ruleType, pkg.repoName, BY_PKG, pkg.rulePattern});
+
+        helper->setupHelper(PendingAction::AddRules);
+        return;
+    }
+
     handlePackageUnselectBatch(pkgs);
 
     PkgStatus status;
@@ -339,7 +351,10 @@ void Klass::notifyAllTabsBatch(const QList<PendingPkg> &pkgs, const PkgStatus st
  */
 void Klass::reloadRules() const {
     const QList<RuleEntry> updatedRules = RulesManager::loadRules();
-    const QHash<PkgKey, RuleSt> statuses = RulesManager::resolveStatuses(allPackages, updatedRules);
+    const bool attachPatchesEnabled = settingsManager && settingsManager->attachPatches();
+    const bool attachTestingEnabled = settingsManager && settingsManager->attachTesting();
+    const QHash<PkgKey, RuleSt> statuses = RulesManager::resolveStatuses(
+        allPackages, updatedRules, attachPatchesEnabled, attachTestingEnabled);
 
     if (rulesManagerDialog)
         rulesManagerDialog->loadRules(updatedRules);
@@ -547,7 +562,9 @@ void Klass::loadRepositoryTabs(const bool reloadPackages) {
             repoTagsCache.reserve(repoMap.size());
             QHash<QString, QStringList> pkgNameToRepos;
 
-            for (auto [repoName, repoData]: repoMap.asKeyValueRange()) {
+            for (auto it = repoMap.cbegin(); it != repoMap.cend(); ++it) {
+                const QString &repoName = it.key();
+                const RepoData &repoData = it.value();
                 totalRepoPackages += static_cast<int>(repoData.packages.size());
                 mMap.insert(repoName, repoData.mirrorUrl);
 
@@ -561,8 +578,9 @@ void Klass::loadRepositoryTabs(const bool reloadPackages) {
             QList<const PkgInfo *> localAllPackages;
             localAllPackages.reserve(totalRepoPackages + allOrphans.size());
 
-            for (const auto &[repoName, repoData]: repoMap.asKeyValueRange()) {
-                for (const auto &pkg: repoData.packages)
+            for (auto it = repoMap.cbegin(); it != repoMap.cend(); ++it) {
+                const QList<PkgInfo> &pkgs = it.value().packages;
+                for (const auto &pkg: pkgs)
                     localAllPackages.append(&pkg);
             }
 
@@ -621,7 +639,7 @@ void Klass::loadRepositoryTabs(const bool reloadPackages) {
                 orphans->append(std::move(extraPkg));
             }
 
-            for (const auto &pkg: *orphans)
+            for (const auto &pkg: std::as_const(*orphans))
                 localAllPackages.append(&pkg);
 
             QHash<QString, QList<const PkgInfo *> > localGlobalByName;
@@ -629,7 +647,8 @@ void Klass::loadRepositoryTabs(const bool reloadPackages) {
             for (const auto *pkg: localAllPackages)
                 localGlobalByName[pkg->name].append(pkg);
 
-            const QHash<PkgKey, RuleSt> ruleStatuses = RulesManager::resolveStatuses(localAllPackages, currentRules);
+            const QHash<PkgKey, RuleSt> ruleStatuses = RulesManager::resolveStatuses(localAllPackages, currentRules,
+                attachPatchesEnabled, attachTestingEnabled);
 
             if (cancelFlag->load(std::memory_order_relaxed))
                 return;
@@ -1113,6 +1132,14 @@ void Klass::onHelperReady() {
         helper->socket()->write(p.toUtf8() + SEP);
         if (rulesManagerDialog)
             rulesManagerDialog->appendRuleToTable(rule);
+    } else if (pending == PendingAction::AddRules) {
+        QStringList ruleStrings;
+        ruleStrings.reserve(pendingRules.size());
+        for (const auto &r: pendingRules)
+            ruleStrings.append(QString("%1,%2,%3,%4").arg(r.type, r.repo, r.scope, r.rule));
+        const QString p = QString("ADDRULES:%1").arg(ruleStrings.join(";"));
+        helper->socket()->write(p.toUtf8() + SEP);
+        pendingRules.clear();
     } else if (pending == PendingAction::DeleteRule) {
         QStringList ruleStrings;
         ruleStrings.reserve(pendingRules.size());
