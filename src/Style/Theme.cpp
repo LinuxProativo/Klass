@@ -3,10 +3,6 @@
  * @brief Implementation of the Theme class to manage application styling.
  */
 
-#include <QColor>
-#include <QPalette>
-#include <QStyleFactory>
-
 #include <Fonts.hpp>
 #include <Theme.hpp>
 
@@ -26,4 +22,5 @@ void Theme::applyTheme() {
 
     QApplication::setPalette(palette);
     QApplication::setFont(Fonts::getSystemFont());
+    QApplication::setStyle(new TabActiveStyle(QApplication::style()));
 }
