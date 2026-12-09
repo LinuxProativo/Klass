@@ -3,7 +3,6 @@
  * @brief This file serves as the main application interface, managing the window layout and components.
  */
 
-#include <QLineEdit>
 #include <QMessageBox>
 
 #include <About.hpp>

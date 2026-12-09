@@ -145,6 +145,16 @@ RepositoryTab::RepositoryTab(QWidget *parent, const bool isvisible, Packages *pa
     batchTimer->setSingleShot(true);
     batchTimer->setInterval(2);
     connect(batchTimer, &QTimer::timeout, this, &RepositoryTab::processNextBatch);
+
+    QPalette pal = splitter->palette();
+    pal.setColor(QPalette::Button, pal.color(QPalette::Window));
+
+    for (int i = 1; i < splitter->count(); ++i) {
+        if (QSplitterHandle *h = splitter->handle(i)) {
+            h->setPalette(pal);
+            h->setAutoFillBackground(true);
+        }
+    }
 }
 
 /**
