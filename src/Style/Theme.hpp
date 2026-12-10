@@ -11,9 +11,9 @@
 #include <QPainterPath>
 #include <QPen>
 #include <QProxyStyle>
-#include <QStyleOptionTab>
 #include <QStyleOptionTabWidgetFrame>
 #include <QTabBar>
+#include <QTabWidget>
 
 /**
  * @class Theme
@@ -35,6 +35,20 @@ public:
     explicit TabActiveStyle(QStyle *baseStyle = nullptr) : QProxyStyle(baseStyle) {}
 
     /**
+     * @brief Eliminates gaps between adjacent tabs by standardizing tab overlap metric.
+     * @param metric The metric to query.
+     * @param option Style options.
+     * @param widget Associated widget.
+     * @return Pixel value for the requested metric.
+     */
+    int pixelMetric(const PixelMetric metric, const QStyleOption *option = nullptr,
+                    const QWidget *widget = nullptr) const override {
+        if (metric == PM_TabBarTabOverlap)
+            return 0;
+        return QProxyStyle::pixelMetric(metric, option, widget);
+    }
+
+    /**
      * @brief Computes an adaptive border color for both light and dark themes across Qt5 and Qt6.
      * @param palette The active palette used to evaluate background luminance.
      * @return QColor Solid white in light themes, luminous translucent white in dark themes.
@@ -47,7 +61,7 @@ public:
     }
 
     /**
-     * @brief Renders the active tab shape, lowering the left border on the first tab and normalizing on subsequent tabs.
+     * @brief Renders the active tab shape, closing lateral gaps and normalizing geometry.
      * @param element The control element to render.
      * @param option Style options containing geometry and state.
      * @param painter The QPainter instance.
@@ -71,14 +85,26 @@ public:
 
                 constexpr qreal radius = 3.5;
 
-                const qreal left = tab->rect.left() + 0.5;
-                const qreal right = tab->rect.right() - 0.5;
-                const qreal top = tab->rect.top() + 0.5;
-
                 // Identifica se a aba atual é a primeira da barra
                 const bool isFirstTab = (tab->position == QStyleOptionTab::Beginning ||
                                          tab->position == QStyleOptionTab::OnlyOneTab ||
                                          tab->rect.left() <= 4);
+
+                // Identifica se a aba atual é a última da barra
+                bool isLastTab = (tab->position == QStyleOptionTab::End ||
+                                  tab->position == QStyleOptionTab::OnlyOneTab);
+                if (!isLastTab && widget) {
+                    if (const auto *bar = qobject_cast<const QTabBar *>(widget)) {
+                        if (bar->count() > 0 && bar->tabRect(bar->count() - 1) == tab->rect) {
+                            isLastTab = true;
+                        }
+                    }
+                }
+
+                const qreal left = tab->rect.left() + 0.5;
+                // As intermediárias avançam +2.0px para fechar o vão; a última recua 2px para não vazar
+                const qreal right = isLastTab ? static_cast<qreal>(tab->rect.right()) : (tab->rect.right() + 2.0);
+                const qreal top = tab->rect.top() + 0.5;
 
                 // Na primeira aba, desce 1 pixel para fechar a quina.
                 // Nas outras abas, mantém rente à base para NÃO vazar para baixo.
@@ -117,7 +143,7 @@ public:
     }
 
     /**
-     * @brief Renders the body frame of the QTabWidget with clean standard outlines.
+     * @brief Renders the body frame of the QTabWidget with clean matching openings.
      * @param element The primitive element to render.
      * @param option Style options containing frame and selected tab geometry.
      * @param painter The QPainter instance.
@@ -149,13 +175,21 @@ public:
 
                 const QRect selTab = tabFrame->selectedTabRect;
                 if (selTab.isValid() && !selTab.isEmpty()) {
+                    bool isLastSelTab = false;
+                    if (const auto *tabWidget = qobject_cast<const QTabWidget *>(widget)) {
+                        if (tabWidget->count() > 0 && tabWidget->currentIndex() == tabWidget->count() - 1) {
+                            isLastSelTab = true;
+                        }
+                    }
+
                     const qreal selLeft = selTab.left() + 0.5;
-                    const qreal selRight = selTab.right() - 0.5;
+                    // Alinhado com a extensão da aba ativa (recuando 2px na última aba)
+                    const qreal selRight = isLastSelTab ? static_cast<qreal>(selTab.right()) : (selTab.right() + 2.0);
 
                     if (selLeft > left + 1.0)
                         painter->drawLine(QPointF(left, top), QPointF(selLeft - 0.5, top));
                     if (selRight < right - 1.0)
-                        painter->drawLine(QPointF(selRight + 0.5, top), QPointF(right, top));
+                        painter->drawLine(QPointF(selRight, top), QPointF(right, top));
                 } else {
                     painter->drawLine(QPointF(left, top), QPointF(right, top));
                 }
