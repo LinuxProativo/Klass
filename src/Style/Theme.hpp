@@ -12,7 +12,6 @@
 #include <QPen>
 #include <QProxyStyle>
 #include <QStyleOptionTab>
-#include <QStyleOptionTabWidgetFrame>
 #include <QTabBar>
 #include <QTabWidget>
 
@@ -33,7 +32,8 @@ public:
  */
 class TabActiveStyle final : public QProxyStyle {
 public:
-    explicit TabActiveStyle(QStyle *baseStyle = nullptr) : QProxyStyle(baseStyle) {}
+    explicit TabActiveStyle(QStyle *baseStyle = nullptr) : QProxyStyle(baseStyle) {
+    }
 
     /**
      * @brief Controla métricas críticas para neutralizar interferências de temas externos.
@@ -42,15 +42,15 @@ public:
                     const QWidget *widget = nullptr) const override {
         switch (metric) {
             case PM_TabBarTabOverlap:
-                return 0; // Impede que temas de sistema criem vão vazio entre abas
+                return 0;
             case PM_TabBarTabShiftHorizontal:
-                return 0; // ZERA o deslocamento de 1px para a direita que temas injetam na aba selecionada
+                return 0;
             case PM_TabBarTabShiftVertical:
-                return 0; // ZERA o salto vertical ao selecionar a aba
+                return 0;
             case PM_TabBarBaseOverlap:
-                return 1; // Mantém a barra perfeitamente nivelada à moldura
+                return 1;
             case PM_SplitterWidth:
-                return 12; // Largura do divisor (QSplitterHandle) configurada para 12px
+                return 12;
             default:
                 return QProxyStyle::pixelMetric(metric, option, widget);
         }
@@ -62,8 +62,8 @@ public:
     static QColor resolveBorderColor(const QPalette &palette) {
         const QColor win = palette.color(QPalette::Window);
         return (win.lightness() < 128)
-            ? QColor(255, 255, 255, 80) // Tema escuro (branco luminoso suave)
-            : QColor(0, 0, 0, 80);       // Tema claro (cinza escuro suave)
+                   ? QColor(255, 255, 255, 70)
+                   : QColor(0, 0, 0, 70);
     }
 
     /**
@@ -72,8 +72,8 @@ public:
     static QColor resolveInactiveBorderColor(const QPalette &palette) {
         const QColor win = palette.color(QPalette::Window);
         return (win.lightness() < 128)
-            ? QColor(255, 255, 255, 22)
-            : QColor(0, 0, 0, 40);
+                   ? QColor(255, 255, 255, 22)
+                   : QColor(0, 0, 0, 40);
     }
 
     /**
@@ -82,51 +82,33 @@ public:
     static QColor resolveInactiveBackground(const QPalette &palette) {
         const QColor win = palette.color(QPalette::Window);
         return (win.lightness() < 128)
-            ? QColor(0, 0, 0, 45)
-            : QColor(0, 0, 0, 8);
+                   ? QColor(0, 0, 0, 45)
+                   : QColor(0, 0, 0, 8);
     }
 
     /**
      * @brief Renderiza abas (ativas/inativas) e o divisor do QSplitter com precisão geométrica.
      */
-    void drawControl(const ControlElement element, const QStyleOption *option,
-                     QPainter *painter, const QWidget *widget) const override {
-        // ==================== QSPLITTER HANDLE ====================
+    void drawControl(const ControlElement element, const QStyleOption *option, QPainter *painter,
+                     const QWidget *widget) const override {
         if (element == CE_Splitter) {
             painter->save();
-            painter->setRenderHint(QPainter::Antialiasing, false);
+            painter->setRenderHint(QPainter::Antialiasing, true);
 
             const QPalette &pal = widget ? widget->palette() : option->palette;
             const QColor winColor = pal.color(QPalette::Window);
-            const QColor lineCol = resolveInactiveBorderColor(pal);
 
-            // Fundo estático idêntico à cor da aba/janela (sem brilho ao passar o mouse)
             painter->fillRect(option->rect, winColor);
-
-            // Linha divisória central fixa e discreta
-            painter->setPen(QPen(lineCol, 1.0));
-
-            if (option->rect.width() > option->rect.height()) {
-                // Splitter horizontal
-                const int y = option->rect.center().y();
-                painter->drawLine(option->rect.left(), y, option->rect.right(), y);
-            } else {
-                // Splitter vertical
-                const int x = option->rect.center().x();
-                painter->drawLine(x, option->rect.top(), x, option->rect.bottom());
-            }
-
             painter->restore();
             return;
         }
 
-        // ==================== RÓTULO DAS ABAS ====================
         if (element == CE_TabBarTabLabel) {
             if (const auto *tab = qstyleoption_cast<const QStyleOptionTab *>(option)) {
                 QStyleOptionTab opt = *tab;
                 if (!(opt.state & State_Selected)) {
                     QColor txtColor = opt.palette.color(QPalette::WindowText);
-                    txtColor.setAlpha(150); // Opacidade constante (sem variação no hover)
+                    txtColor.setAlpha(150);
                     opt.palette.setColor(QPalette::WindowText, txtColor);
                     opt.palette.setColor(QPalette::ButtonText, txtColor);
                 }
@@ -135,7 +117,6 @@ public:
             }
         }
 
-        // ==================== CORPO DAS ABAS ====================
         if (element == CE_TabBarTabShape) {
             if (const auto *tab = qstyleoption_cast<const QStyleOptionTab *>(option)) {
                 painter->save();
@@ -145,16 +126,13 @@ public:
                 const QColor winColor = pal.color(QPalette::Window);
                 const QColor borderColor = resolveBorderColor(pal);
 
-                constexpr qreal radius = 4.0;
+                constexpr qreal radius = 5.0;
 
-                // Identifica se a aba atual é a primeira da barra
-                const bool isFirstTab = (tab->position == QStyleOptionTab::Beginning ||
-                                         tab->position == QStyleOptionTab::OnlyOneTab ||
-                                         tab->rect.left() <= 4);
+                const bool isFirstTab = tab->position == QStyleOptionTab::Beginning ||
+                                        tab->position == QStyleOptionTab::OnlyOneTab || tab->rect.left() <= 4;
 
-                // Identifica se a aba atual é a última da barra
-                bool isLastTab = (tab->position == QStyleOptionTab::End ||
-                                  tab->position == QStyleOptionTab::OnlyOneTab);
+                bool isLastTab = tab->position == QStyleOptionTab::End || tab->position == QStyleOptionTab::OnlyOneTab;
+
                 if (!isLastTab && widget) {
                     if (const auto *bar = qobject_cast<const QTabBar *>(widget)) {
                         if (bar->count() > 0 && bar->tabRect(bar->count() - 1) == tab->rect) {
@@ -163,13 +141,11 @@ public:
                     }
                 }
 
-                // ==================== ABA ATIVA ====================
                 if (tab->state & State_Selected) {
                     const qreal left = tab->rect.left() + 0.5;
-                    const qreal right = isLastTab ? static_cast<qreal>(tab->rect.right()) : (tab->rect.right() + 2.5);
+                    const qreal right = isLastTab ? static_cast<qreal>(tab->rect.right()) : tab->rect.right() + 2.5;
                     const qreal top = tab->rect.top() + 0.5;
-
-                    const qreal leftStrokeBottom = isFirstTab ? (tab->rect.bottom() + 0.5) : tab->rect.bottom();
+                    const qreal leftStrokeBottom = isFirstTab ? tab->rect.bottom() + 0.5 : tab->rect.bottom();
                     const qreal rightStrokeBottom = tab->rect.bottom();
                     const qreal fillBottom = tab->rect.bottom() + 1.0;
 
@@ -181,28 +157,23 @@ public:
                     strokePath.quadTo(right, top, right, top + radius);
                     strokePath.lineTo(right, rightStrokeBottom);
 
-                    // Preenchimento contínuo unindo ao corpo do frame
                     QPainterPath fillPath = strokePath;
                     fillPath.lineTo(right, fillBottom);
                     fillPath.lineTo(left, fillBottom);
                     fillPath.closeSubpath();
                     painter->fillPath(fillPath, winColor);
 
-                    // Traço da aba ativa
                     QPen pen(borderColor, 1.0);
                     pen.setCapStyle(Qt::FlatCap);
                     pen.setJoinStyle(Qt::RoundJoin);
                     painter->setPen(pen);
                     painter->strokePath(strokePath, pen);
-
                     painter->restore();
                     return;
                 }
 
-                // =================== ABA INATIVA ===================
                 const QColor inBg = resolveInactiveBackground(pal);
                 const QColor inBorder = resolveInactiveBorderColor(pal);
-
                 const qreal inLeft = tab->rect.left() + 0.5;
                 const qreal inRight = isLastTab ? tab->rect.right() - 0.5 : (tab->rect.right() + 0.5);
                 const qreal inTop = tab->rect.top() + 1.0;
@@ -232,8 +203,8 @@ public:
     /**
      * @brief Renderiza a moldura do QTabWidget perfeitamente alinhada com as abas.
      */
-    void drawPrimitive(const PrimitiveElement element, const QStyleOption *option,
-                       QPainter *painter, const QWidget *widget) const override {
+    void drawPrimitive(const PrimitiveElement element, const QStyleOption *option, QPainter *painter,
+                       const QWidget *widget) const override {
         if (element == PE_FrameTabWidget) {
             if (const auto *tabFrame = qstyleoption_cast<const QStyleOptionTabWidgetFrame *>(option)) {
                 painter->save();
@@ -255,8 +226,7 @@ public:
                 pen.setJoinStyle(Qt::RoundJoin);
                 painter->setPen(pen);
 
-                const QRect selTab = tabFrame->selectedTabRect;
-                if (selTab.isValid() && !selTab.isEmpty()) {
+                if (const QRect selTab = tabFrame->selectedTabRect; selTab.isValid() && !selTab.isEmpty()) {
                     bool isLastSelTab = false;
                     if (const auto *tabWidget = qobject_cast<const QTabWidget *>(widget)) {
                         if (tabWidget->count() > 0 && tabWidget->currentIndex() == tabWidget->count() - 1) {
@@ -265,7 +235,7 @@ public:
                     }
 
                     const qreal selLeft = selTab.left() + 0.5;
-                    const qreal selRight = isLastSelTab ? static_cast<qreal>(selTab.right()) : (selTab.right() + 2.5);
+                    const qreal selRight = isLastSelTab ? static_cast<qreal>(selTab.right()) : selTab.right() + 2.5;
 
                     if (selLeft > left + 1.0)
                         painter->drawLine(QPointF(left, top), QPointF(selLeft + 0.5, top));
