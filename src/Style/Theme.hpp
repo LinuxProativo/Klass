@@ -11,6 +11,7 @@
 #include <QPainterPath>
 #include <QPen>
 #include <QProxyStyle>
+#include <QStyleOptionTab>
 #include <QStyleOptionTabWidgetFrame>
 #include <QTabBar>
 #include <QTabWidget>
@@ -35,47 +36,80 @@ public:
     explicit TabActiveStyle(QStyle *baseStyle = nullptr) : QProxyStyle(baseStyle) {}
 
     /**
-     * @brief Eliminates gaps between adjacent tabs by standardizing tab overlap metric.
-     * @param metric The metric to query.
-     * @param option Style options.
-     * @param widget Associated widget.
-     * @return Pixel value for the requested metric.
+     * @brief Controla métricas críticas para neutralizar interferências de temas externos.
      */
     int pixelMetric(const PixelMetric metric, const QStyleOption *option = nullptr,
                     const QWidget *widget = nullptr) const override {
-        if (metric == PM_TabBarTabOverlap)
-            return 0;
-        return QProxyStyle::pixelMetric(metric, option, widget);
+        switch (metric) {
+            case PM_TabBarTabOverlap:
+                return 0; // Impede que temas de sistema criem vão vazio entre abas
+            case PM_TabBarTabShiftHorizontal:
+                return 0; // ZERA o deslocamento de 1px para a direita que temas injetam na aba selecionada
+            case PM_TabBarTabShiftVertical:
+                return 0; // ZERA o salto vertical ao selecionar a aba
+            case PM_TabBarBaseOverlap:
+                return 1; // Mantém a barra perfeitamente nivelada à moldura
+            default:
+                return QProxyStyle::pixelMetric(metric, option, widget);
+        }
     }
 
     /**
-     * @brief Computes an adaptive border color for both light and dark themes across Qt5 and Qt6.
-     * @param palette The active palette used to evaluate background luminance.
-     * @return QColor Solid white in light themes, luminous translucent white in dark themes.
+     * @brief Cor de borda principal (aba ativa e contorno da janela).
      */
     static QColor resolveBorderColor(const QPalette &palette) {
         const QColor win = palette.color(QPalette::Window);
         return (win.lightness() < 128)
-            ? QColor(255, 255, 255, 70) // Tema escuro (branco luminoso suave)
-            : QColor(255, 255, 255);     // Tema claro (branco puro)
+            ? QColor(255, 255, 255, 80) // Tema escuro (branco luminoso suave)
+            : QColor(0, 0, 0, 80);     // Tema claro (branco puro)
     }
 
     /**
-     * @brief Renders the active tab shape, closing lateral gaps and normalizing geometry.
-     * @param element The control element to render.
-     * @param option Style options containing geometry and state.
-     * @param painter The QPainter instance.
-     * @param widget The widget being painted.
+     * @brief Cor de borda discreta para abas inativas.
+     */
+    static QColor resolveInactiveBorderColor(const QPalette &palette, bool hover) {
+        const QColor win = palette.color(QPalette::Window);
+        const bool isDark = win.lightness() < 128;
+        if (isDark) {
+            return hover ? QColor(255, 255, 255, 50) : QColor(255, 255, 255, 22);
+        }
+        return hover ? QColor(0, 0, 0, 60)       : QColor(0, 0, 0, 40);
+    }
+
+    /**
+     * @brief Fundo adaptativo para as abas inativas e estado de hover.
+     */
+    static QColor resolveInactiveBackground(const QPalette &palette, bool hover) {
+        const QColor win = palette.color(QPalette::Window);
+        const bool isDark = win.lightness() < 128;
+        if (isDark) {
+            return hover ? QColor(255, 255, 255, 20) : QColor(0, 0, 0, 45);
+        }
+        return hover ? QColor(0, 0, 0, 16)       : QColor(0, 0, 0, 8);
+    }
+
+    /**
+     * @brief Renderiza tanto abas ativas quanto inativas com precisão geométrica.
      */
     void drawControl(const ControlElement element, const QStyleOption *option,
                      QPainter *painter, const QWidget *widget) const override {
+        // Estilização do rótulo de texto (deixa abas inativas visualmente mais discretas)
+        if (element == CE_TabBarTabLabel) {
+            if (const auto *tab = qstyleoption_cast<const QStyleOptionTab *>(option)) {
+                QStyleOptionTab opt = *tab;
+                if (!(opt.state & State_Selected)) {
+                    QColor txtColor = opt.palette.color(QPalette::WindowText);
+                    txtColor.setAlpha(opt.state & State_MouseOver ? 220 : 150);
+                    opt.palette.setColor(QPalette::WindowText, txtColor);
+                    opt.palette.setColor(QPalette::ButtonText, txtColor);
+                }
+                QProxyStyle::drawControl(element, &opt, painter, widget);
+                return;
+            }
+        }
+
         if (element == CE_TabBarTabShape) {
             if (const auto *tab = qstyleoption_cast<const QStyleOptionTab *>(option)) {
-                if (!(tab->state & State_Selected)) {
-                    QProxyStyle::drawControl(element, option, painter, widget);
-                    return;
-                }
-
                 painter->save();
                 painter->setRenderHint(QPainter::Antialiasing, true);
 
@@ -83,7 +117,7 @@ public:
                 const QColor winColor = pal.color(QPalette::Window);
                 const QColor borderColor = resolveBorderColor(pal);
 
-                constexpr qreal radius = 3.5;
+                constexpr qreal radius = 4.0;
 
                 // Identifica se a aba atual é a primeira da barra
                 const bool isFirstTab = (tab->position == QStyleOptionTab::Beginning ||
@@ -101,40 +135,68 @@ public:
                     }
                 }
 
-                const qreal left = tab->rect.left() + 0.5;
-                // As intermediárias avançam +2.0px para fechar o vão; a última recua 2px para não vazar
-                const qreal right = isLastTab ? static_cast<qreal>(tab->rect.right()) : (tab->rect.right() + 2.0);
-                const qreal top = tab->rect.top() + 0.5;
+                // ==================== ABA ATIVA ====================
+                if (tab->state & State_Selected) {
+                    const qreal left = tab->rect.left() + 0.5;
+                    // Avança +2px nas intermediárias para fechar o vão; recua na última
+                    const qreal right = isLastTab ? static_cast<qreal>(tab->rect.right()) : (tab->rect.right() + 2.5);
+                    const qreal top = tab->rect.top() + 0.5;
 
-                // Na primeira aba, desce 1 pixel para fechar a quina.
-                // Nas outras abas, mantém rente à base para NÃO vazar para baixo.
-                const qreal leftStrokeBottom = isFirstTab ? (tab->rect.bottom() + 0.5) : tab->rect.bottom();
-                const qreal rightStrokeBottom = tab->rect.bottom();
-                const qreal fillBottom = tab->rect.bottom() + 1.0;
+                    const qreal leftStrokeBottom = isFirstTab ? (tab->rect.bottom() + 0.5) : tab->rect.bottom();
+                    const qreal rightStrokeBottom = tab->rect.bottom();
+                    const qreal fillBottom = tab->rect.bottom() + 1.0;
 
-                // Caminho com descida controlada exclusivamente no lado esquerdo da primeira aba
-                QPainterPath strokePath;
-                strokePath.moveTo(left, leftStrokeBottom);
-                strokePath.lineTo(left, top + radius);
-                strokePath.quadTo(left, top, left + radius, top);
-                strokePath.lineTo(right - radius, top);
-                strokePath.quadTo(right, top, right, top + radius);
-                strokePath.lineTo(right, rightStrokeBottom);
+                    QPainterPath strokePath;
+                    strokePath.moveTo(left, leftStrokeBottom);
+                    strokePath.lineTo(left, top + radius);
+                    strokePath.quadTo(left, top, left + radius, top);
+                    strokePath.lineTo(right - radius, top);
+                    strokePath.quadTo(right, top, right, top + radius);
+                    strokePath.lineTo(right, rightStrokeBottom);
 
-                // Preenchimento interno contínuo
-                QPainterPath fillPath = strokePath;
-                fillPath.lineTo(right, fillBottom);
-                fillPath.lineTo(left, fillBottom);
-                fillPath.closeSubpath();
-                painter->fillPath(fillPath, winColor);
+                    // Preenchimento contínuo unindo ao corpo do frame
+                    QPainterPath fillPath = strokePath;
+                    fillPath.lineTo(right, fillBottom);
+                    fillPath.lineTo(left, fillBottom);
+                    fillPath.closeSubpath();
+                    painter->fillPath(fillPath, winColor);
 
-                // Traço fino com cantos e pontas limpos
-                QPen pen(borderColor, 1.0);
-                pen.setCapStyle(Qt::FlatCap);
-                pen.setJoinStyle(Qt::RoundJoin);
-                painter->setPen(pen);
-                painter->strokePath(strokePath, pen);
+                    // Traço da aba ativa
+                    QPen pen(borderColor, 1.0);
+                    pen.setCapStyle(Qt::FlatCap);
+                    pen.setJoinStyle(Qt::RoundJoin);
+                    painter->setPen(pen);
+                    painter->strokePath(strokePath, pen);
 
+                    painter->restore();
+                    return;
+                }
+
+                // =================== ABA INATIVA ===================
+                const bool isHover = (tab->state & State_MouseOver);
+                const QColor inBg = resolveInactiveBackground(pal, isHover);
+                const QColor inBorder = resolveInactiveBorderColor(pal, isHover);
+
+                const qreal inLeft = tab->rect.left() + 0.5;
+                const qreal inRight = isLastTab ? tab->rect.right() - 0.5 : (tab->rect.right() + 0.5);
+                const qreal inTop = tab->rect.top() + 1.0;
+                const qreal inBottom = tab->rect.bottom() - 0.5;
+
+                // Contorno e preenchimento da aba inativa
+                QPainterPath inPath;
+                inPath.moveTo(inLeft, inBottom);
+                inPath.lineTo(inLeft, inTop + radius);
+                inPath.quadTo(inLeft, inTop, inLeft + radius, inTop);
+                inPath.lineTo(inRight - radius, inTop);
+                inPath.quadTo(inRight, inTop, inRight, inTop + radius);
+                inPath.lineTo(inRight, inBottom);
+
+                painter->fillPath(inPath, inBg);
+
+                QPen inPen(inBorder, 1.0);
+                inPen.setCapStyle(Qt::FlatCap);
+                inPen.setJoinStyle(Qt::RoundJoin);
+                painter->strokePath(inPath, inPen);
                 painter->restore();
                 return;
             }
@@ -143,11 +205,7 @@ public:
     }
 
     /**
-     * @brief Renders the body frame of the QTabWidget with clean matching openings.
-     * @param element The primitive element to render.
-     * @param option Style options containing frame and selected tab geometry.
-     * @param painter The QPainter instance.
-     * @param widget The widget being painted.
+     * @brief Renderiza a moldura do QTabWidget perfeitamente alinhada com as abas.
      */
     void drawPrimitive(const PrimitiveElement element, const QStyleOption *option,
                        QPainter *painter, const QWidget *widget) const override {
@@ -165,7 +223,6 @@ public:
                 const qreal top = tabFrame->rect.top() + 0.5;
                 const qreal bottom = tabFrame->rect.bottom() - 0.5;
 
-                // Preenche o corpo com a cor Window (do splitter)
                 painter->fillRect(tabFrame->rect.adjusted(1, 1, -1, -1), winColor);
 
                 QPen pen(borderColor, 1.0);
@@ -184,20 +241,17 @@ public:
 
                     const qreal selLeft = selTab.left() + 0.5;
                     // Alinhado com a extensão da aba ativa (recuando 2px na última aba)
-                    const qreal selRight = isLastSelTab ? static_cast<qreal>(selTab.right()) : (selTab.right() + 2.0);
+                    const qreal selRight = isLastSelTab ? static_cast<qreal>(selTab.right()) : (selTab.right() + 2.5);
 
                     if (selLeft > left + 1.0)
-                        painter->drawLine(QPointF(left, top), QPointF(selLeft - 0.5, top));
+                        painter->drawLine(QPointF(left, top), QPointF(selLeft + 0.5, top));
                     if (selRight < right - 1.0)
-                        painter->drawLine(QPointF(selRight, top), QPointF(right, top));
+                        painter->drawLine(QPointF(selRight - 1.0, top), QPointF(right, top));
                 } else {
                     painter->drawLine(QPointF(left, top), QPointF(right, top));
                 }
 
-                // Linha lateral esquerda padrão
                 painter->drawLine(QPointF(left, top), QPointF(left, bottom));
-
-                // Linhas inferior e lateral direita padrão
                 painter->drawLine(QPointF(left, bottom), QPointF(right, bottom));
                 painter->drawLine(QPointF(right, top), QPointF(right, bottom));
 
