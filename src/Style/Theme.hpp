@@ -29,7 +29,7 @@ public:
 
 /**
  * @class TabActiveStyle
- * @brief Custom proxy style to render an integrated outline and unified background for QTabWidget.
+ * @brief Custom proxy style to render an integrated outline and unified background for QTabWidget and QSplitter.
  */
 class TabActiveStyle final : public QProxyStyle {
 public:
@@ -49,6 +49,8 @@ public:
                 return 0; // ZERA o salto vertical ao selecionar a aba
             case PM_TabBarBaseOverlap:
                 return 1; // Mantém a barra perfeitamente nivelada à moldura
+            case PM_SplitterWidth:
+                return 12; // Largura do divisor (QSplitterHandle) configurada para 12px
             default:
                 return QProxyStyle::pixelMetric(metric, option, widget);
         }
@@ -61,45 +63,70 @@ public:
         const QColor win = palette.color(QPalette::Window);
         return (win.lightness() < 128)
             ? QColor(255, 255, 255, 80) // Tema escuro (branco luminoso suave)
-            : QColor(0, 0, 0, 80);     // Tema claro (branco puro)
+            : QColor(0, 0, 0, 80);       // Tema claro (cinza escuro suave)
     }
 
     /**
-     * @brief Cor de borda discreta para abas inativas.
+     * @brief Cor de borda discreta e estática para abas inativas e divisores.
      */
-    static QColor resolveInactiveBorderColor(const QPalette &palette, bool hover) {
+    static QColor resolveInactiveBorderColor(const QPalette &palette) {
         const QColor win = palette.color(QPalette::Window);
-        const bool isDark = win.lightness() < 128;
-        if (isDark) {
-            return hover ? QColor(255, 255, 255, 50) : QColor(255, 255, 255, 22);
-        }
-        return hover ? QColor(0, 0, 0, 60)       : QColor(0, 0, 0, 40);
+        return (win.lightness() < 128)
+            ? QColor(255, 255, 255, 22)
+            : QColor(0, 0, 0, 40);
     }
 
     /**
-     * @brief Fundo adaptativo para as abas inativas e estado de hover.
+     * @brief Fundo estático e neutro para as abas inativas (sem brilho).
      */
-    static QColor resolveInactiveBackground(const QPalette &palette, bool hover) {
+    static QColor resolveInactiveBackground(const QPalette &palette) {
         const QColor win = palette.color(QPalette::Window);
-        const bool isDark = win.lightness() < 128;
-        if (isDark) {
-            return hover ? QColor(255, 255, 255, 20) : QColor(0, 0, 0, 45);
-        }
-        return hover ? QColor(0, 0, 0, 16)       : QColor(0, 0, 0, 8);
+        return (win.lightness() < 128)
+            ? QColor(0, 0, 0, 45)
+            : QColor(0, 0, 0, 8);
     }
 
     /**
-     * @brief Renderiza tanto abas ativas quanto inativas com precisão geométrica.
+     * @brief Renderiza abas (ativas/inativas) e o divisor do QSplitter com precisão geométrica.
      */
     void drawControl(const ControlElement element, const QStyleOption *option,
                      QPainter *painter, const QWidget *widget) const override {
-        // Estilização do rótulo de texto (deixa abas inativas visualmente mais discretas)
+        // ==================== QSPLITTER HANDLE ====================
+        if (element == CE_Splitter) {
+            painter->save();
+            painter->setRenderHint(QPainter::Antialiasing, false);
+
+            const QPalette &pal = widget ? widget->palette() : option->palette;
+            const QColor winColor = pal.color(QPalette::Window);
+            const QColor lineCol = resolveInactiveBorderColor(pal);
+
+            // Fundo estático idêntico à cor da aba/janela (sem brilho ao passar o mouse)
+            painter->fillRect(option->rect, winColor);
+
+            // Linha divisória central fixa e discreta
+            painter->setPen(QPen(lineCol, 1.0));
+
+            if (option->rect.width() > option->rect.height()) {
+                // Splitter horizontal
+                const int y = option->rect.center().y();
+                painter->drawLine(option->rect.left(), y, option->rect.right(), y);
+            } else {
+                // Splitter vertical
+                const int x = option->rect.center().x();
+                painter->drawLine(x, option->rect.top(), x, option->rect.bottom());
+            }
+
+            painter->restore();
+            return;
+        }
+
+        // ==================== RÓTULO DAS ABAS ====================
         if (element == CE_TabBarTabLabel) {
             if (const auto *tab = qstyleoption_cast<const QStyleOptionTab *>(option)) {
                 QStyleOptionTab opt = *tab;
                 if (!(opt.state & State_Selected)) {
                     QColor txtColor = opt.palette.color(QPalette::WindowText);
-                    txtColor.setAlpha(opt.state & State_MouseOver ? 220 : 150);
+                    txtColor.setAlpha(150); // Opacidade constante (sem variação no hover)
                     opt.palette.setColor(QPalette::WindowText, txtColor);
                     opt.palette.setColor(QPalette::ButtonText, txtColor);
                 }
@@ -108,6 +135,7 @@ public:
             }
         }
 
+        // ==================== CORPO DAS ABAS ====================
         if (element == CE_TabBarTabShape) {
             if (const auto *tab = qstyleoption_cast<const QStyleOptionTab *>(option)) {
                 painter->save();
@@ -138,7 +166,6 @@ public:
                 // ==================== ABA ATIVA ====================
                 if (tab->state & State_Selected) {
                     const qreal left = tab->rect.left() + 0.5;
-                    // Avança +2px nas intermediárias para fechar o vão; recua na última
                     const qreal right = isLastTab ? static_cast<qreal>(tab->rect.right()) : (tab->rect.right() + 2.5);
                     const qreal top = tab->rect.top() + 0.5;
 
@@ -173,16 +200,14 @@ public:
                 }
 
                 // =================== ABA INATIVA ===================
-                const bool isHover = (tab->state & State_MouseOver);
-                const QColor inBg = resolveInactiveBackground(pal, isHover);
-                const QColor inBorder = resolveInactiveBorderColor(pal, isHover);
+                const QColor inBg = resolveInactiveBackground(pal);
+                const QColor inBorder = resolveInactiveBorderColor(pal);
 
                 const qreal inLeft = tab->rect.left() + 0.5;
                 const qreal inRight = isLastTab ? tab->rect.right() - 0.5 : (tab->rect.right() + 0.5);
                 const qreal inTop = tab->rect.top() + 1.0;
                 const qreal inBottom = tab->rect.bottom() - 0.5;
 
-                // Contorno e preenchimento da aba inativa
                 QPainterPath inPath;
                 inPath.moveTo(inLeft, inBottom);
                 inPath.lineTo(inLeft, inTop + radius);
@@ -240,7 +265,6 @@ public:
                     }
 
                     const qreal selLeft = selTab.left() + 0.5;
-                    // Alinhado com a extensão da aba ativa (recuando 2px na última aba)
                     const qreal selRight = isLastSelTab ? static_cast<qreal>(selTab.right()) : (selTab.right() + 2.5);
 
                     if (selLeft > left + 1.0)
@@ -263,4 +287,4 @@ public:
     }
 };
 
-#endif // THEME_HPP
+#endif
