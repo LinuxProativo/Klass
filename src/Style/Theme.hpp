@@ -7,13 +7,17 @@
 #define THEME_HPP
 
 #include <QApplication>
+#include <QAbstractScrollArea>
 #include <QPainter>
 #include <QPainterPath>
 #include <QPen>
 #include <QProxyStyle>
+#include <QScrollBar>
+#include <QStyleOptionSlider>
 #include <QStyleOptionTabWidgetFrame>
 #include <QTabBar>
 #include <QTabWidget>
+#include <limits>
 
 /**
  * @class Theme
@@ -28,11 +32,23 @@ public:
 
 /**
  * @class TabActiveStyle
- * @brief Custom proxy style to render an integrated outline and unified background for QTabWidget and QSplitter.
+ * @brief Custom proxy style to render an integrated outline and unified background for QTabWidget, QSplitter, and QScrollBar.
  */
 class TabActiveStyle final : public QProxyStyle {
 public:
     explicit TabActiveStyle(QStyle *baseStyle = nullptr) : QProxyStyle(baseStyle) {
+    }
+
+    /**
+     * @brief Enables hover tracking and opaque painting on scrollbars.
+     */
+    void polish(QWidget *widget) override {
+        QProxyStyle::polish(widget);
+        if (qobject_cast<QScrollBar *>(widget)) {
+            widget->setAttribute(Qt::WA_Hover, true);
+            widget->setAttribute(Qt::WA_OpaquePaintEvent, true);
+            widget->setAutoFillBackground(false);
+        }
     }
 
     /**
@@ -51,6 +67,10 @@ public:
                 return 1;
             case PM_SplitterWidth:
                 return 12;
+            case PM_ScrollBarExtent:
+                return 12;
+            case PM_ScrollBarSliderMin:
+                return 24;
             default:
                 return QProxyStyle::pixelMetric(metric, option, widget);
         }
@@ -86,11 +106,74 @@ public:
     }
 
     /**
+     * @brief Computes arrow-less Breeze-style scrollbar subcontrol geometry.
+     */
+    QRect subControlRect(const ComplexControl control, const QStyleOptionComplex *option,
+                         const SubControl subControl, const QWidget *widget) const override {
+        if (control == CC_ScrollBar) {
+            if (const auto *sb = qstyleoption_cast<const QStyleOptionSlider *>(option)) {
+                if (subControl == SC_ScrollBarAddLine || subControl == SC_ScrollBarSubLine) {
+                    return {};
+                }
+
+                const QRect rect = sb->rect;
+                if (subControl == SC_ScrollBarGroove) {
+                    return rect;
+                }
+
+                const bool horizontal = sb->orientation == Qt::Horizontal;
+                const int maxlen = horizontal ? rect.width() : rect.height();
+                const int slidermin = pixelMetric(PM_ScrollBarSliderMin, option, widget);
+
+                int sliderlen = maxlen;
+                if (sb->maximum > sb->minimum) {
+                    const qint64 range = static_cast<qint64>(sb->maximum) - sb->minimum;
+                    sliderlen = static_cast<int>(
+                        (static_cast<qint64>(sb->pageStep) * maxlen) / (range + sb->pageStep));
+                    if (sliderlen < slidermin || range > std::numeric_limits<int>::max() / 2) {
+                        sliderlen = slidermin;
+                    }
+                    if (sliderlen > maxlen) {
+                        sliderlen = maxlen;
+                    }
+                }
+
+                const int avail = qMax(0, maxlen - sliderlen);
+                const int sliderstart = sliderPositionFromValue(
+                    sb->minimum, sb->maximum, sb->sliderPosition, avail, sb->upsideDown);
+
+                if (subControl == SC_ScrollBarSlider) {
+                    return horizontal
+                               ? QRect(rect.x() + sliderstart, rect.y(), sliderlen, rect.height())
+                               : QRect(rect.x(), rect.y() + sliderstart, rect.width(), sliderlen);
+                }
+
+                const QRect beforeRect = horizontal
+                                             ? QRect(rect.x(), rect.y(), sliderstart, rect.height())
+                                             : QRect(rect.x(), rect.y(), rect.width(), sliderstart);
+                const QRect afterRect = horizontal
+                                            ? QRect(rect.x() + sliderstart + sliderlen, rect.y(),
+                                                    maxlen - sliderstart - sliderlen, rect.height())
+                                            : QRect(rect.x(), rect.y() + sliderstart + sliderlen,
+                                                    rect.width(), maxlen - sliderstart - sliderlen);
+
+                if (subControl == SC_ScrollBarSubPage) {
+                    return sb->upsideDown ? afterRect : beforeRect;
+                }
+                if (subControl == SC_ScrollBarAddPage) {
+                    return sb->upsideDown ? beforeRect : afterRect;
+                }
+            }
+        }
+        return QProxyStyle::subControlRect(control, option, subControl, widget);
+    }
+
+    /**
      * @brief Cor de borda principal (aba ativa e contorno da janela).
      */
     static QColor resolveBorderColor(const QPalette &palette) {
         const QColor win = palette.color(QPalette::Window);
-        return (win.lightness() < 128)
+        return win.lightness() < 128
                    ? QColor(255, 255, 255, 70)
                    : QColor(0, 0, 0, 70);
     }
@@ -100,7 +183,7 @@ public:
      */
     static QColor resolveInactiveBorderColor(const QPalette &palette) {
         const QColor win = palette.color(QPalette::Window);
-        return (win.lightness() < 128)
+        return win.lightness() < 128
                    ? QColor(255, 255, 255, 22)
                    : QColor(0, 0, 0, 40);
     }
@@ -113,6 +196,24 @@ public:
         return (win.lightness() < 128)
                    ? QColor(0, 0, 0, 45)
                    : QColor(0, 0, 0, 8);
+    }
+
+    /**
+     * @brief Resolves the exact opaque background behind a scrollbar or scroll-area corner.
+     */
+    static QColor resolveScrollBarBackground(const QPalette &fallbackPal, const QWidget *widget) {
+        for (const QWidget *p = widget; p; p = p->parentWidget()) {
+            if (const auto *area = qobject_cast<const QAbstractScrollArea *>(p)) {
+                if (const QWidget *vp = area->viewport()) {
+                    const QColor vpColor = vp->palette().color(vp->backgroundRole());
+                    if (vpColor.isValid() && vpColor.alpha() == 255) {
+                        return vpColor;
+                    }
+                }
+                return area->palette().color(QPalette::Window);
+            }
+        }
+        return fallbackPal.color(QPalette::Window);
     }
 
     /**
@@ -224,10 +325,123 @@ public:
     }
 
     /**
+     * @brief Renders Breeze-style pill scrollbars globally.
+     */
+    void drawComplexControl(const ComplexControl control, const QStyleOptionComplex *option,
+                            QPainter *painter, const QWidget *widget) const override {
+        if (control == CC_ScrollBar) {
+            if (const auto *sb = qstyleoption_cast<const QStyleOptionSlider *>(option)) {
+                painter->save();
+                painter->setRenderHint(QPainter::Antialiasing, true);
+                painter->setPen(Qt::NoPen);
+
+                const QPalette &pal = widget ? widget->palette() : option->palette;
+                const QColor winColor = pal.color(QPalette::Window);
+                const QColor bgColor = resolveScrollBarBackground(pal, widget);
+                const QColor borderColor = resolveBorderColor(pal);
+                const bool horizontal = sb->orientation == Qt::Horizontal;
+
+                if (!horizontal) {
+                    painter->fillRect(sb->rect, winColor);
+
+                    const QRectF r = QRectF(sb->rect).adjusted(0.0, 1.0, -1.0, -1.0);
+                    if (r.width() > 0.0 && r.height() > 0.0) {
+                        const qreal left = r.left();
+                        const qreal right = r.right();
+                        const qreal top = r.top();
+                        const qreal bottom = r.bottom();
+                        const qreal radius = qMin<qreal>(5.0, qMin(r.width(), r.height()) * 0.5);
+
+                        QPainterPath fillPath;
+                        fillPath.moveTo(left, top);
+                        fillPath.lineTo(right - radius, top);
+                        fillPath.quadTo(right, top, right, top + radius);
+                        fillPath.lineTo(right, bottom - radius);
+                        fillPath.quadTo(right, bottom, right - radius, bottom);
+                        fillPath.lineTo(left, bottom);
+                        fillPath.closeSubpath();
+
+                        painter->fillPath(fillPath, bgColor);
+
+                        QPen borderPen(borderColor, 1.0);
+                        borderPen.setCapStyle(Qt::FlatCap);
+                        painter->setPen(borderPen);
+                        painter->drawLine(QLineF(left + 0.5, top, left + 0.5, bottom));
+                        painter->setPen(Qt::NoPen);
+                    }
+                } else {
+                    painter->fillRect(sb->rect, bgColor);
+                }
+
+                const bool isDark = bgColor.lightness() < 128;
+                const bool enabled = sb->state & State_Enabled;
+                const bool barHovered = enabled && (sb->state & State_MouseOver);
+                const bool sliderHovered = barHovered && (sb->activeSubControls & SC_ScrollBarSlider);
+                const bool sliderSunken = enabled && (sb->state & State_Sunken) &&
+                                          (sb->activeSubControls & SC_ScrollBarSlider);
+
+                if (enabled && sb->maximum > sb->minimum) {
+                    const QRectF groove = subControlRect(CC_ScrollBar, sb, SC_ScrollBarGroove, widget);
+                    const QRectF trackRect = horizontal
+                                                 ? groove.adjusted(2.0, 3.0, -2.0, -3.0)
+                                                 : groove.adjusted(3.0, 3.0, -4.0, -3.0);
+                    if (trackRect.width() > 0.0 && trackRect.height() > 0.0) {
+                        const qreal trackRadius = qMin(trackRect.width(), trackRect.height()) * 0.5;
+                        const int trackAlpha = (barHovered || sliderSunken)
+                                                   ? (isDark ? 24 : 22)
+                                                   : (isDark ? 12 : 10);
+                        const QColor trackColor = isDark
+                                                      ? QColor(255, 255, 255, trackAlpha)
+                                                      : QColor(0, 0, 0, trackAlpha);
+                        painter->setBrush(trackColor);
+                        painter->drawRoundedRect(trackRect, trackRadius, trackRadius);
+                    }
+
+                    const QRectF slider = subControlRect(CC_ScrollBar, sb, SC_ScrollBarSlider, widget);
+                    const qreal sideInset = (sliderHovered || sliderSunken) ? 2.5 : 3.5;
+                    const QRectF handleRect = horizontal
+                                                  ? slider.adjusted(2.0, sideInset, -2.0, -sideInset)
+                                                  : slider.adjusted(sideInset, 3.0, -(sideInset + 1.0), -3.0);
+
+                    if (handleRect.width() > 0.0 && handleRect.height() > 0.0) {
+                        QColor handleColor;
+                        if (sliderSunken) {
+                            handleColor = pal.color(QPalette::Highlight);
+                        } else if (sliderHovered) {
+                            handleColor = pal.color(QPalette::Highlight);
+                            handleColor.setAlpha(210);
+                        } else {
+                            handleColor = isDark
+                                              ? QColor(255, 255, 255, 80)
+                                              : QColor(0, 0, 0, 75);
+                        }
+
+                        const qreal handleRadius = qMin(handleRect.width(), handleRect.height()) * 0.5;
+                        painter->setBrush(handleColor);
+                        painter->drawRoundedRect(handleRect, handleRadius, handleRadius);
+                    }
+                }
+
+                painter->restore();
+                return;
+            }
+        }
+        QProxyStyle::drawComplexControl(control, option, painter, widget);
+    }
+
+    /**
      * @brief Renderiza a moldura do QTabWidget perfeitamente alinhada com as abas.
      */
     void drawPrimitive(const PrimitiveElement element, const QStyleOption *option, QPainter *painter,
                        const QWidget *widget) const override {
+        if (element == PE_PanelScrollAreaCorner) {
+            painter->save();
+            const QPalette &pal = widget ? widget->palette() : option->palette;
+            painter->fillRect(option->rect, resolveScrollBarBackground(pal, widget));
+            painter->restore();
+            return;
+        }
+
         if (element == PE_FrameTabWidget) {
             if (const auto *tabFrame = qstyleoption_cast<const QStyleOptionTabWidgetFrame *>(option)) {
                 painter->save();

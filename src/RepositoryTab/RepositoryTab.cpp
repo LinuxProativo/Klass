@@ -11,6 +11,8 @@
 #include <Icon.hpp>
 #include <RepositoryTab.hpp>
 #include <RepositoryTabUtils.hpp>
+#include <RoundedTableStyler.hpp>
+#include <RoundedTreeStyler.hpp>
 
 #include <algorithm>
 
@@ -32,6 +34,7 @@ RepositoryTab::RepositoryTab(QWidget *parent, const bool isvisible, Packages *pa
     catList->setVisible(isvisible);
     catList->setEditTriggers(QAbstractItemView::NoEditTriggers);
     connect(catList, &TreeWidget::clicked, this, &RepositoryTab::onCategoryClicked);
+    RoundedTreeStyler::applyWithBorder(catList);
 
     packageModel = new PackageTableModel(this);
     proxyModel = new CategoryFilterProxyModel(this);
@@ -49,6 +52,7 @@ RepositoryTab::RepositoryTab(QWidget *parent, const bool isvisible, Packages *pa
     versionDelegate = new VersionComboBoxDelegate(packageTable);
     connect(versionDelegate, &VersionComboBoxDelegate::versionChanged, this, &RepositoryTab::onVersionChanged);
     packageTable->setItemDelegateForColumn(2, versionDelegate);
+    RoundedTableStyler::apply(packageTable);
 
     const Icon::IconManager icon;
     installAction = new QAction(icon.getIcon(Icon::Id::MarkInstall, COLOR_GREEN), tr("Install"), this);
@@ -111,6 +115,7 @@ RepositoryTab::RepositoryTab(QWidget *parent, const bool isvisible, Packages *pa
     fileList->header()->setStretchLastSection(false);
     fileList->header()->setSectionResizeMode(QHeaderView::ResizeToContents);
     fileList->setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
+    RoundedTreeStyler::applyInsideTab(fileList);
 
     detailsTab = new QTabWidget();
     detailsTab->addTab(infoText, tr("Info"));

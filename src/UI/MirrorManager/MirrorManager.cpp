@@ -10,6 +10,7 @@
 #include <MirrorPickerDialog.hpp>
 #include <RepoPlusPickerDialog.hpp>
 #include <RepoVerificationDialog.hpp>
+#include <RoundedTableStyler.hpp>
 
 /**
  * @brief Constructs the mirror manager dialog.
@@ -99,6 +100,8 @@ MirrorManager::MirrorManager(QWidget *parent) : Dialog(parent) {
     mainLayout->addSpacing(10);
     mainLayout->addWidget(new QLabel(tr("Third-party Repositories")));
     mainLayout->addLayout(repositoryLayout);
+
+    RoundedTableStyler::apply(repositoryList);
     populate();
 }
 
