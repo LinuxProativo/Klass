@@ -13,9 +13,6 @@
  * @param parent Optional parent widget.
  */
 TableView::TableView(QWidget *parent) : QTableView(parent) {
-    this->setAttribute(Qt::WA_StaticContents);
-    this->setAttribute(Qt::WA_OpaquePaintEvent);
-    this->setAttribute(Qt::WA_NoSystemBackground);
     this->viewport()->setAttribute(Qt::WA_Hover, false);
 
     this->horizontalHeader()->setStretchLastSection(true);
@@ -89,7 +86,6 @@ void TableView::block() {
     savedGridState = showHorizontalGrid;
     showHorizontalGrid = false;
 
-    this->setAttribute(Qt::WA_Hover, false);
     this->setUpdatesEnabled(false);
     this->blockSignals(true);
 
@@ -103,7 +99,6 @@ void TableView::block() {
 void TableView::ublock() {
     showHorizontalGrid = savedGridState;
 
-    this->setAttribute(Qt::WA_Hover, true);
     this->setUpdatesEnabled(true);
     this->blockSignals(false);
 

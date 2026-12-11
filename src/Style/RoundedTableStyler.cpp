@@ -7,6 +7,7 @@
 
 #include <QChildEvent>
 #include <QEvent>
+#include <QMetaObject>
 #include <QPaintEvent>
 #include <QPainter>
 #include <QPainterPath>
@@ -76,12 +77,22 @@ RoundedTableStyler::RoundedTableStyler(QTableView *table)
     : QObject(table), m_table(table) {
     setObjectName(QStringLiteral("__roundedTableStyler"));
 
+    m_table->setAttribute(Qt::WA_StaticContents, false);
+    m_table->setAttribute(Qt::WA_OpaquePaintEvent, false);
+    m_table->setAttribute(Qt::WA_NoSystemBackground, false);
+
     m_table->setFrameShape(QFrame::NoFrame);
     m_table->setLineWidth(0);
     m_table->setMidLineWidth(0);
     m_table->setContentsMargins(1, 1, 1, 1);
 
     m_table->installEventFilter(this);
+    for (QObject *child : m_table->children()) {
+        if (child && child->isWidgetType()) {
+            child->installEventFilter(this);
+        }
+    }
+
     updateOverlay();
 }
 
@@ -92,17 +103,43 @@ bool RoundedTableStyler::eventFilter(QObject *watched, QEvent *event) {
             case QEvent::Show:
             case QEvent::LayoutRequest:
             case QEvent::ParentChange:
-                updateOverlay();
-                break;
             case QEvent::PaletteChange:
+            case QEvent::ZOrderChange:
                 updateOverlay();
                 if (m_overlay) {
                     m_overlay->update();
                 }
                 break;
             case QEvent::ChildAdded:
-                if (m_overlay && static_cast<QChildEvent *>(event)->child() != m_overlay) {
+                if (QObject *child = static_cast<QChildEvent *>(event)->child();
+                    child && child != m_overlay) {
+                    if (child->isWidgetType()) {
+                        child->installEventFilter(this);
+                    }
+                    if (m_overlay) {
+                        m_overlay->raise();
+                        m_overlay->update();
+                    }
+                }
+                break;
+            default:
+                break;
+        }
+    } else if (watched && watched != m_overlay && watched->parent() == m_table) {
+        switch (event->type()) {
+            case QEvent::Show:
+            case QEvent::Hide:
+            case QEvent::Resize:
+            case QEvent::ZOrderChange:
+                if (m_overlay) {
                     m_overlay->raise();
+                    m_overlay->update();
+                    QMetaObject::invokeMethod(this, [this] {
+                        updateOverlay();
+                        if (m_overlay) {
+                            m_overlay->update();
+                        }
+                    }, Qt::QueuedConnection);
                 }
                 break;
             default:

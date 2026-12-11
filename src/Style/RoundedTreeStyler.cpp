@@ -6,7 +6,9 @@
 #include "RoundedTreeStyler.hpp"
 
 #include <QBitmap>
+#include <QChildEvent>
 #include <QEvent>
+#include <QMetaObject>
 #include <QPaintEvent>
 #include <QPainter>
 #include <QPainterPath>
@@ -169,7 +171,18 @@ RoundedTreeStyler *RoundedTreeStyler::applyWithBorder(QTreeView *tree, const qre
 RoundedTreeStyler::RoundedTreeStyler(QTreeView *tree, const Options &options)
     : QObject(tree), m_tree(tree), m_options(options) {
     setObjectName(QStringLiteral("__roundedTreeStyler"));
+
+    m_tree->setAttribute(Qt::WA_StaticContents, false);
+    m_tree->setAttribute(Qt::WA_OpaquePaintEvent, false);
+    m_tree->setAttribute(Qt::WA_NoSystemBackground, false);
+
     m_tree->installEventFilter(this);
+    for (QObject *child : m_tree->children()) {
+        if (child && child->isWidgetType()) {
+            child->installEventFilter(this);
+        }
+    }
+
     applyLayoutSetup();
     updateGeometryAndMask();
 }
@@ -188,7 +201,43 @@ bool RoundedTreeStyler::eventFilter(QObject *watched, QEvent *event) {
             case QEvent::LayoutRequest:
             case QEvent::ParentChange:
             case QEvent::PaletteChange:
+            case QEvent::ZOrderChange:
                 updateGeometryAndMask();
+                if (m_overlay && m_overlay->isVisible()) {
+                    m_overlay->update();
+                }
+                break;
+            case QEvent::ChildAdded:
+                if (QObject *child = static_cast<QChildEvent *>(event)->child();
+                    child && child != m_overlay && !dynamic_cast<RoundedTreeOverlay *>(child)) {
+                    if (child->isWidgetType()) {
+                        child->installEventFilter(this);
+                    }
+                    if (m_overlay && m_overlay->isVisible()) {
+                        m_overlay->raise();
+                        m_overlay->update();
+                    }
+                }
+                break;
+            default:
+                break;
+        }
+    } else if (watched && watched != m_overlay && watched->parent() == m_tree) {
+        switch (event->type()) {
+            case QEvent::Show:
+            case QEvent::Hide:
+            case QEvent::Resize:
+            case QEvent::ZOrderChange:
+                if (m_overlay && m_overlay->isVisible()) {
+                    m_overlay->raise();
+                    m_overlay->update();
+                    QMetaObject::invokeMethod(this, [this] {
+                        updateGeometryAndMask();
+                        if (m_overlay && m_overlay->isVisible()) {
+                            m_overlay->update();
+                        }
+                    }, Qt::QueuedConnection);
+                }
                 break;
             default:
                 break;
@@ -204,6 +253,7 @@ void RoundedTreeStyler::applyLayoutSetup() {
     m_tree->setFrameShape(QFrame::NoFrame);
     m_tree->setLineWidth(0);
     m_tree->setMidLineWidth(0);
+    m_tree->setProperty("__hasRoundedBorderOverlay", m_options.border);
 
     if (m_options.border) {
         m_tree->setContentsMargins(1, 1, 1, 1);

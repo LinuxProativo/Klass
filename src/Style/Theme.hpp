@@ -40,13 +40,13 @@ public:
     }
 
     /**
-     * @brief Enables hover tracking and opaque painting on scrollbars.
+     * @brief Enables hover tracking on scrollbars without forcing WA_OpaquePaintEvent.
      */
     void polish(QWidget *widget) override {
         QProxyStyle::polish(widget);
         if (qobject_cast<QScrollBar *>(widget)) {
             widget->setAttribute(Qt::WA_Hover, true);
-            widget->setAttribute(Qt::WA_OpaquePaintEvent, true);
+            widget->setAttribute(Qt::WA_OpaquePaintEvent, false);
             widget->setAutoFillBackground(false);
         }
     }
@@ -217,6 +217,19 @@ public:
     }
 
     /**
+     * @brief Checks whether the scrollbar belongs to a container already framed by RoundedTableStyler.
+     */
+    static bool hasRoundedOverlayContainer(const QWidget *widget) {
+        for (const QWidget *p = widget; p; p = p->parentWidget()) {
+            if (const auto *area = qobject_cast<const QAbstractScrollArea *>(p)) {
+                return area->findChild<QObject *>(QStringLiteral("__roundedTableStyler"),
+                                                  Qt::FindDirectChildrenOnly) != nullptr;
+            }
+        }
+        return false;
+    }
+
+    /**
      * @brief Renderiza abas (ativas/inativas) e o divisor do QSplitter com precisão geométrica.
      */
     void drawControl(const ControlElement element, const QStyleOption *option, QPainter *painter,
@@ -342,32 +355,43 @@ public:
                 const bool horizontal = sb->orientation == Qt::Horizontal;
 
                 if (!horizontal) {
-                    painter->fillRect(sb->rect, winColor);
+                    if (hasRoundedOverlayContainer(widget)) {
+                        painter->fillRect(sb->rect, bgColor);
 
-                    const QRectF r = QRectF(sb->rect).adjusted(0.0, 1.0, -1.0, -1.0);
-                    if (r.width() > 0.0 && r.height() > 0.0) {
-                        const qreal left = r.left();
-                        const qreal right = r.right();
-                        const qreal top = r.top();
-                        const qreal bottom = r.bottom();
-                        const qreal radius = qMin<qreal>(5.0, qMin(r.width(), r.height()) * 0.5);
-
-                        QPainterPath fillPath;
-                        fillPath.moveTo(left, top);
-                        fillPath.lineTo(right - radius, top);
-                        fillPath.quadTo(right, top, right, top + radius);
-                        fillPath.lineTo(right, bottom - radius);
-                        fillPath.quadTo(right, bottom, right - radius, bottom);
-                        fillPath.lineTo(left, bottom);
-                        fillPath.closeSubpath();
-
-                        painter->fillPath(fillPath, bgColor);
-
+                        const QRectF r(sb->rect);
                         QPen borderPen(borderColor, 1.0);
                         borderPen.setCapStyle(Qt::FlatCap);
                         painter->setPen(borderPen);
-                        painter->drawLine(QLineF(left + 0.5, top, left + 0.5, bottom));
+                        painter->drawLine(QLineF(r.left() + 0.5, r.top(), r.left() + 0.5, r.bottom()));
                         painter->setPen(Qt::NoPen);
+                    } else {
+                        painter->fillRect(sb->rect, winColor);
+
+                        const QRectF r = QRectF(sb->rect).adjusted(0.0, 1.0, -1.0, -1.0);
+                        if (r.width() > 0.0 && r.height() > 0.0) {
+                            const qreal left = r.left();
+                            const qreal right = r.right();
+                            const qreal top = r.top();
+                            const qreal bottom = r.bottom();
+                            const qreal radius = qMin<qreal>(5.0, qMin(r.width(), r.height()) * 0.5);
+
+                            QPainterPath fillPath;
+                            fillPath.moveTo(left, top);
+                            fillPath.lineTo(right - radius, top);
+                            fillPath.quadTo(right, top, right, top + radius);
+                            fillPath.lineTo(right, bottom - radius);
+                            fillPath.quadTo(right, bottom, right - radius, bottom);
+                            fillPath.lineTo(left, bottom);
+                            fillPath.closeSubpath();
+
+                            painter->fillPath(fillPath, bgColor);
+
+                            QPen borderPen(borderColor, 1.0);
+                            borderPen.setCapStyle(Qt::FlatCap);
+                            painter->setPen(borderPen);
+                            painter->drawLine(QLineF(left + 0.5, top, left + 0.5, bottom));
+                            painter->setPen(Qt::NoPen);
+                        }
                     }
                 } else {
                     painter->fillRect(sb->rect, bgColor);

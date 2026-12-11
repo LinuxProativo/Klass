@@ -18,9 +18,6 @@
  * @param parent The parent widget, or nullptr if none.
  */
 TreeWidget::TreeWidget(QWidget *parent) : QTreeView(parent) {
-    this->setAttribute(Qt::WA_StaticContents);
-    this->setAttribute(Qt::WA_OpaquePaintEvent);
-    this->setAttribute(Qt::WA_NoSystemBackground);
     this->setFocusPolicy(Qt::NoFocus);
     this->setRootIsDecorated(true);
     this->setUniformRowHeights(true);
