@@ -11,7 +11,7 @@
 #include <QPainterPath>
 #include <QPen>
 #include <QProxyStyle>
-#include <QStyleOptionTab>
+#include <QStyleOptionTabWidgetFrame>
 #include <QTabBar>
 #include <QTabWidget>
 
@@ -54,6 +54,35 @@ public:
             default:
                 return QProxyStyle::pixelMetric(metric, option, widget);
         }
+    }
+
+    /**
+     * @brief Garante alinhamento exato do QTabBar com a moldura e recuo de 1px para o QWidget interno.
+     */
+    QRect subElementRect(const SubElement element, const QStyleOption *option,
+                         const QWidget *widget) const override {
+        if (element == SE_TabWidgetTabContents) {
+            const QRect pane = QProxyStyle::subElementRect(SE_TabWidgetTabPane, option, widget);
+            return pane.adjusted(1, 1, -1, -1);
+        }
+
+        if (element == SE_TabWidgetTabBar) {
+            QRect barRect = QProxyStyle::subElementRect(element, option, widget);
+            if (const auto *twf = qstyleoption_cast<const QStyleOptionTabWidgetFrame *>(option)) {
+                if ((twf->shape == QTabBar::RoundedNorth || twf->shape == QTabBar::TriangularNorth) &&
+                    twf->direction == Qt::LeftToRight &&
+                    twf->leftCornerWidgetSize.width() <= 0 &&
+                    styleHint(SH_TabBar_Alignment, option, widget) == Qt::AlignLeft) {
+                    barRect.moveLeft(twf->rect.left());
+                    if (barRect.right() > twf->rect.right()) {
+                        barRect.setRight(twf->rect.right());
+                    }
+                }
+            }
+            return barRect;
+        }
+
+        return QProxyStyle::subElementRect(element, option, widget);
     }
 
     /**
@@ -125,12 +154,7 @@ public:
                 const QPalette &pal = widget ? widget->palette() : option->palette;
                 const QColor winColor = pal.color(QPalette::Window);
                 const QColor borderColor = resolveBorderColor(pal);
-
                 constexpr qreal radius = 5.0;
-
-                const bool isFirstTab = tab->position == QStyleOptionTab::Beginning ||
-                                        tab->position == QStyleOptionTab::OnlyOneTab || tab->rect.left() <= 4;
-
                 bool isLastTab = tab->position == QStyleOptionTab::End || tab->position == QStyleOptionTab::OnlyOneTab;
 
                 if (!isLastTab && widget) {
@@ -143,19 +167,18 @@ public:
 
                 if (tab->state & State_Selected) {
                     const qreal left = tab->rect.left() + 0.5;
-                    const qreal right = isLastTab ? static_cast<qreal>(tab->rect.right()) : tab->rect.right() + 2.5;
+                    const qreal right = isLastTab ? tab->rect.right() + 0.5 : tab->rect.right() + 2.5;
                     const qreal top = tab->rect.top() + 0.5;
-                    const qreal leftStrokeBottom = isFirstTab ? tab->rect.bottom() + 0.5 : tab->rect.bottom();
-                    const qreal rightStrokeBottom = tab->rect.bottom();
-                    const qreal fillBottom = tab->rect.bottom() + 1.0;
+                    const qreal StrokeBottom = tab->rect.bottom();
+                    const qreal fillBottom = tab->rect.bottom() + 0.5;
 
                     QPainterPath strokePath;
-                    strokePath.moveTo(left, leftStrokeBottom);
+                    strokePath.moveTo(left, StrokeBottom);
                     strokePath.lineTo(left, top + radius);
                     strokePath.quadTo(left, top, left + radius, top);
                     strokePath.lineTo(right - radius, top);
                     strokePath.quadTo(right, top, right, top + radius);
-                    strokePath.lineTo(right, rightStrokeBottom);
+                    strokePath.lineTo(right, StrokeBottom);
 
                     QPainterPath fillPath = strokePath;
                     fillPath.lineTo(right, fillBottom);
@@ -175,9 +198,9 @@ public:
                 const QColor inBg = resolveInactiveBackground(pal);
                 const QColor inBorder = resolveInactiveBorderColor(pal);
                 const qreal inLeft = tab->rect.left() + 0.5;
-                const qreal inRight = isLastTab ? tab->rect.right() - 0.5 : (tab->rect.right() + 0.5);
-                const qreal inTop = tab->rect.top() + 1.0;
-                const qreal inBottom = tab->rect.bottom() - 0.5;
+                const qreal inRight = isLastTab ? tab->rect.right() - 0.5 : tab->rect.right() + 0.5;
+                const qreal inTop = tab->rect.top() + 2.5;
+                const qreal inBottom = tab->rect.bottom() - 1.5;
 
                 QPainterPath inPath;
                 inPath.moveTo(inLeft, inBottom);
@@ -214,41 +237,112 @@ public:
                 const QColor winColor = pal.color(QPalette::Window);
                 const QColor borderColor = resolveBorderColor(pal);
 
-                const qreal left = tabFrame->rect.left() + 0.5;
-                const qreal right = tabFrame->rect.right() - 0.5;
-                const qreal top = tabFrame->rect.top() + 0.5;
-                const qreal bottom = tabFrame->rect.bottom() - 0.5;
+                const QRectF frameRect(tabFrame->rect);
+                const qreal left = frameRect.left() + 0.5;
+                const qreal right = frameRect.right() - 0.5;
+                const qreal top = frameRect.top() - 0.5;
+                const qreal bottom = frameRect.bottom() - 0.5;
+                const qreal radius = qMin<qreal>(5.0, qMin(frameRect.width(), frameRect.height()) * 0.5);
 
-                painter->fillRect(tabFrame->rect.adjusted(1, 1, -1, -1), winColor);
+                bool roundTopLeft = true;
+                bool roundTopRight = true;
+                bool isLastSelTab = false;
+
+                if (const auto *tabWidget = qobject_cast<const QTabWidget *>(widget)) {
+                    if (tabWidget->count() > 0 && tabWidget->currentIndex() == tabWidget->count() - 1) {
+                        isLastSelTab = true;
+                    }
+                    if (const QTabBar *bar = tabWidget->tabBar(); bar && bar->count() > 0) {
+                        const QPoint barPos = bar->pos();
+                        const QRect firstTab = bar->tabRect(0).translated(barPos);
+                        const QRect lastTab = bar->tabRect(bar->count() - 1).translated(barPos);
+                        if (firstTab.left() < tabFrame->rect.left() + radius) {
+                            roundTopLeft = false;
+                        }
+                        if (lastTab.right() > tabFrame->rect.right() - radius) {
+                            roundTopRight = false;
+                        }
+                    }
+                }
+
+                const QRect selTab = tabFrame->selectedTabRect;
+                const bool hasSelTab = selTab.isValid() && !selTab.isEmpty();
+                const qreal selLeft = hasSelTab ? selTab.left() + 0.5 : 0.0;
+                const qreal selRight = hasSelTab
+                                           ? (isLastSelTab ? static_cast<qreal>(selTab.right()) : selTab.right() + 2.5)
+                                           : 0.0;
+
+                if (hasSelTab) {
+                    if (selLeft < left + radius)
+                        roundTopLeft = false;
+                    if (selRight > right - radius)
+                        roundTopRight = false;
+                }
+
+                QPainterPath fillPath;
+                if (roundTopLeft) {
+                    fillPath.moveTo(left, top + radius);
+                    fillPath.quadTo(left, top, left + radius, top);
+                } else {
+                    fillPath.moveTo(left, top);
+                }
+
+                if (roundTopRight) {
+                    fillPath.lineTo(right - radius, top);
+                    fillPath.quadTo(right, top, right, top + radius);
+                } else {
+                    fillPath.lineTo(right, top);
+                }
+
+                fillPath.lineTo(right, bottom - radius);
+                fillPath.quadTo(right, bottom, right - radius, bottom);
+                fillPath.lineTo(left + radius, bottom);
+                fillPath.quadTo(left, bottom, left, bottom - radius);
+                fillPath.closeSubpath();
+
+                painter->fillPath(fillPath, winColor);
 
                 QPen pen(borderColor, 1.0);
                 pen.setCapStyle(Qt::FlatCap);
-                pen.setJoinStyle(Qt::RoundJoin);
+                pen.setJoinStyle(Qt::MiterJoin);
                 painter->setPen(pen);
 
-                if (const QRect selTab = tabFrame->selectedTabRect; selTab.isValid() && !selTab.isEmpty()) {
-                    bool isLastSelTab = false;
-                    if (const auto *tabWidget = qobject_cast<const QTabWidget *>(widget)) {
-                        if (tabWidget->count() > 0 && tabWidget->currentIndex() == tabWidget->count() - 1) {
-                            isLastSelTab = true;
+                QPainterPath strokePath;
+                if (hasSelTab) {
+                    if (selRight < right) {
+                        strokePath.moveTo(selRight, top);
+                        if (roundTopRight) {
+                            strokePath.lineTo(right - radius, top);
+                            strokePath.quadTo(right, top, right, top + radius);
+                        } else {
+                            strokePath.lineTo(right, top);
                         }
+                    } else {
+                        strokePath.moveTo(right, top);
                     }
 
-                    const qreal selLeft = selTab.left() + 0.5;
-                    const qreal selRight = isLastSelTab ? static_cast<qreal>(selTab.right()) : selTab.right() + 2.5;
+                    strokePath.lineTo(right, bottom - radius);
+                    strokePath.quadTo(right, bottom, right - radius, bottom);
+                    strokePath.lineTo(left + radius, bottom);
+                    strokePath.quadTo(left, bottom, left, bottom - radius);
 
-                    if (selLeft > left + 1.0)
-                        painter->drawLine(QPointF(left, top), QPointF(selLeft + 0.5, top));
-                    if (selRight < right - 1.0)
-                        painter->drawLine(QPointF(selRight - 1.0, top), QPointF(right, top));
+                    if (roundTopLeft) {
+                        strokePath.lineTo(left, top + radius);
+                        strokePath.quadTo(left, top, left + radius, top);
+                        if (selLeft > left + radius) {
+                            strokePath.lineTo(selLeft, top);
+                        }
+                    } else {
+                        strokePath.lineTo(left, top);
+                        if (selLeft > left) {
+                            strokePath.lineTo(selLeft, top);
+                        }
+                    }
                 } else {
-                    painter->drawLine(QPointF(left, top), QPointF(right, top));
+                    strokePath = fillPath;
                 }
 
-                painter->drawLine(QPointF(left, top), QPointF(left, bottom));
-                painter->drawLine(QPointF(left, bottom), QPointF(right, bottom));
-                painter->drawLine(QPointF(right, top), QPointF(right, bottom));
-
+                painter->strokePath(strokePath, pen);
                 painter->restore();
                 return;
             }
