@@ -4,11 +4,9 @@
  */
 
 #include <QHeaderView>
-#include <QTextBlockFormat>
-#include <QTextCharFormat>
-#include <QTextCursor>
 
 #include <NewConfigDialog.hpp>
+#include <RoundedTextEditStyler.hpp>
 #include <SlackwareDefines.hpp>
 
 /**
@@ -103,6 +101,7 @@ NewConfigDialog::NewConfigDialog(const QList<NewConfigFileItem> &items, HelperCo
     diffView->setReadOnly(true);
     diffView->setLineWrapMode(QTextEdit::NoWrap);
     diffView->setFontFamily(QStringLiteral("monospace"));
+    RoundedTextEditStyler::applyWithBorder(diffView);
 
     btnApply = new QPushButton(tr("Apply Operations"), this);
     btnClose = new QPushButton(tr("Close"), this);

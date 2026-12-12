@@ -6,6 +6,7 @@
 #include <QPainter>
 #include <QScrollBar>
 
+#include <RoundedTextEditStyler.hpp>
 #include <TerminalView.hpp>
 
 /**
@@ -13,6 +14,7 @@
  * @param parent Parent widget.
  */
 TerminalView::TerminalView(QWidget *parent) : QTextEdit(parent) {
+    RoundedTextEditStyler::applyWithBorder(this);
     blinkTimer = new QTimer(this);
     blinkTimer->setInterval(530);
 
