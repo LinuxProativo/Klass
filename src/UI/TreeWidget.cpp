@@ -1,6 +1,6 @@
 /**
  * @file TreeWidget.cpp
- * @brief Implementation of TreeWidget adapted to QTreeView with custom rendering and clipboard support.
+ * @brief Implementation of TreeWidget adapted to QTreeView with clipboard support.
  */
 
 #include <QApplication>
@@ -8,8 +8,6 @@
 #include <QHeaderView>
 #include <QKeyEvent>
 #include <QMenu>
-#include <QPainter>
-#include <QPen>
 
 #include <RoundedTreeStyler.hpp>
 #include <TreeWidget.hpp>
@@ -30,7 +28,7 @@ TreeWidget::TreeWidget(QWidget *parent) : QTreeView(parent) {
     this->setContextMenuPolicy(Qt::CustomContextMenu);
     this->header()->setStretchLastSection(true);
 
-    RoundedTreeStyler::applyWithBorder(this);
+    RoundedTreeStyler::apply(this);
     connect(this, &QTreeView::customContextMenuRequested, this, &TreeWidget::showContextMenu);
 }
 
@@ -80,79 +78,6 @@ void TreeWidget::copySelectedItemsText() const {
         textList.append(index.data(Qt::DisplayRole).toString());
 
     QApplication::clipboard()->setText(textList.join(u'\n'));
-}
-
-/**
- * @brief Draws custom branch lines for hierarchical tree items.
- * @param painter The painter used for rendering the branches.
- * @param rect The bounding rectangle for drawing the branches.
- * @param index The model index of the item being drawn.
- */
-void TreeWidget::drawBranches(QPainter *painter, const QRect &rect, const QModelIndex &index) const {
-    const bool isRoot = !index.parent().isValid();
-    const bool hasChildren = this->model() && this->model()->hasChildren(index);
-
-    if (isRoot && hasChildren) {
-        QTreeView::drawBranches(painter, rect, index);
-        return;
-    }
-
-    painter->save();
-    painter->setRenderHint(QPainter::Antialiasing, true);
-
-    const int indent = this->indentation();
-    const int centerX = rect.left() + rect.width() - indent + 8;
-    const int centerY = rect.top() + rect.height() / 2;
-    const bool hasNextSibling = index.sibling(index.row() + 1, 0).isValid();
-
-    QColor lineColor = this->palette().color(QPalette::Text);
-    lineColor.setAlpha(50);
-    painter->setPen(QPen(lineColor, 1, Qt::SolidLine));
-
-    painter->drawLine(centerX, centerY, rect.right(), centerY);
-    if (hasNextSibling) {
-        painter->drawLine(centerX, rect.top(), centerX, rect.bottom());
-    } else {
-        painter->drawLine(centerX, rect.top(), centerX, centerY);
-    }
-
-    QModelIndex ancestor = index.parent();
-    int depth = 1;
-
-    while (ancestor.isValid() && ancestor.parent().isValid()) {
-        const int ancestorX = centerX - depth * indent;
-        if (ancestor.sibling(ancestor.row() + 1, 0).isValid())
-            painter->drawLine(ancestorX, rect.top(), ancestorX, rect.bottom());
-        ancestor = ancestor.parent();
-        depth++;
-    }
-
-    if (!isRoot && hasChildren) {
-        QColor arrowColor = this->palette().color(QPalette::Text);
-        arrowColor.setAlpha(180);
-        painter->setPen(Qt::NoPen);
-        painter->setBrush(arrowColor);
-
-        constexpr int arrowSize = 4;
-        QPolygonF arrow;
-
-        if (this->isExpanded(index)) {
-            arrow << QPointF(centerX - arrowSize, centerY - arrowSize / 2.0)
-                    << QPointF(centerX + arrowSize, centerY - arrowSize / 2.0)
-                    << QPointF(centerX, centerY + arrowSize);
-        } else {
-            arrow << QPointF(centerX - arrowSize / 2.0, centerY - arrowSize)
-                    << QPointF(centerX + arrowSize, centerY)
-                    << QPointF(centerX - arrowSize / 2.0, centerY + arrowSize);
-        }
-
-        painter->setBrush(this->palette().color(QPalette::Base));
-        painter->drawEllipse(QPointF(centerX, centerY), arrowSize + 2, arrowSize + 2);
-        painter->setBrush(arrowColor);
-        painter->drawPolygon(arrow);
-    }
-
-    painter->restore();
 }
 
 /**
