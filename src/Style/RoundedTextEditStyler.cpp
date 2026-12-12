@@ -286,7 +286,7 @@ void RoundedTextEditStyler::updateGeometryAndMask() {
     bool useMask = false;
     if (m_options.clipMode == ClipMode::Mask) {
         useMask = true;
-    } else if (m_options.clipMode == ClipMode::Auto) {
+    } else if (m_options.clipMode == ClipMode::Auto) {radius
         useMask = !m_options.border && isInsideTabWidget(m_edit);
     }
 

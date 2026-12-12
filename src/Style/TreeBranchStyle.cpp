@@ -3,8 +3,6 @@
  * @brief Implementation of TreeBranchStyle.
  */
 
-#include "TreeBranchStyle.hpp"
-
 #include <QHeaderView>
 #include <QPainter>
 #include <QPainterPath>
@@ -12,13 +10,14 @@
 #include <QStyleOption>
 #include <QTreeView>
 
+#include "TreeBranchStyle.hpp"
+
 /**
  * @brief Constructs the branch proxy style wrapping the existing tree style.
  * @param baseStyle Underlying QStyle to delegate non-branch drawing to.
  * @param parent Optional QObject parent for lifetime management.
  */
-TreeBranchStyle::TreeBranchStyle(QStyle *baseStyle, QObject *parent)
-    : QProxyStyle(baseStyle) {
+TreeBranchStyle::TreeBranchStyle(QStyle *baseStyle, QObject *parent) : QProxyStyle(baseStyle) {
     setParent(parent);
 }
 
@@ -90,7 +89,7 @@ void TreeBranchStyle::drawPrimitive(const PrimitiveElement element, const QStyle
 
             QColor arrowColor = pal.color(QPalette::Text);
             arrowColor.setAlpha(190);
-            QPen arrowPen(arrowColor, 1.5, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin);
+            const QPen arrowPen(arrowColor, 1.5, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin);
             painter->setBrush(Qt::NoBrush);
             painter->setPen(arrowPen);
             painter->drawPath(chevron);

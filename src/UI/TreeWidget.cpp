@@ -9,7 +9,7 @@
 #include <QKeyEvent>
 #include <QMenu>
 
-#include <RoundedTreeStyler.hpp>
+#include <TreeStyler.hpp>
 #include <TreeWidget.hpp>
 
 /**
@@ -28,7 +28,7 @@ TreeWidget::TreeWidget(QWidget *parent) : QTreeView(parent) {
     this->setContextMenuPolicy(Qt::CustomContextMenu);
     this->header()->setStretchLastSection(true);
 
-    RoundedTreeStyler::apply(this);
+    TreeStyler::apply(this);
     connect(this, &QTreeView::customContextMenuRequested, this, &TreeWidget::showContextMenu);
 }
 
