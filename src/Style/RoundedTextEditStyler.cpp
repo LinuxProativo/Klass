@@ -259,7 +259,7 @@ bool RoundedTextEditStyler::eventFilter(QObject *watched, QEvent *event) {
     return QObject::eventFilter(watched, event);
 }
 
-void RoundedTextEditStyler::applyLayoutSetup() {
+void RoundedTextEditStyler::applyLayoutSetup() const {
     if (!m_edit) {
         return;
     }
@@ -286,7 +286,7 @@ void RoundedTextEditStyler::updateGeometryAndMask() {
     bool useMask = false;
     if (m_options.clipMode == ClipMode::Mask) {
         useMask = true;
-    } else if (m_options.clipMode == ClipMode::Auto) {radius
+    } else if (m_options.clipMode == ClipMode::Auto) {
         useMask = !m_options.border && isInsideTabWidget(m_edit);
     }
 

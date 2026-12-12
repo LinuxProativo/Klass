@@ -21,20 +21,21 @@ class RoundedTextEditStyler final : public QObject {
 
 public:
     enum Corner : unsigned {
-        None            = 0x0,
-        TopLeft         = 0x1,
-        TopRight        = 0x2,
-        BottomRight     = 0x4,
-        BottomLeft      = 0x8,
+        None = 0x0,
+        TopLeft = 0x1,
+        TopRight = 0x2,
+        BottomRight = 0x4,
+        BottomLeft = 0x8,
         ThreeCornersTab = TopRight | BottomRight | BottomLeft,
-        AllCorners      = TopLeft | TopRight | BottomRight | BottomLeft
+        AllCorners = TopLeft | TopRight | BottomRight | BottomLeft
     };
+
     Q_DECLARE_FLAGS(Corners, Corner)
 
     enum class ClipMode {
-        Auto,    // Uses Mask inside QTabWidget (borderless) and Overlay elsewhere
+        Auto, // Uses Mask inside QTabWidget (borderless) and Overlay elsewhere
         Overlay, // Smooth antialiased overlay (supports border and clean curves)
-        Mask     // QRegion/QBitmap mask (never overwrites a parent QTabWidget border)
+        Mask // QRegion/QBitmap mask (never overwrites a parent QTabWidget border)
     };
 
     struct Options {
@@ -47,21 +48,25 @@ public:
     };
 
     static RoundedTextEditStyler *apply(QTextEdit *edit, const Options &options);
+
     static RoundedTextEditStyler *applyInsideTab(QTextEdit *edit, qreal radius = 5.0,
                                                  Corners corners = ThreeCornersTab);
+
     static RoundedTextEditStyler *applyWithBorder(QTextEdit *edit, qreal radius = 5.0,
                                                   Corners corners = AllCorners,
                                                   const QColor &borderColor = QColor());
 
     void setOptions(const Options &options);
+
     [[nodiscard]] Options options() const { return m_options; }
 
-protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
 
 private:
     explicit RoundedTextEditStyler(QTextEdit *edit, const Options &options);
-    void applyLayoutSetup();
+
+    void applyLayoutSetup() const;
+
     void updateGeometryAndMask();
 
     QPointer<QTextEdit> m_edit;
