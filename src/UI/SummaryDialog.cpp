@@ -3,8 +3,6 @@
  * @brief Implementation of SummaryDialog using TreeWidget with QStandardItemModel.
  */
 
-#include <RoundedTreeStyler.hpp>
-
 #include <SummaryDialog.hpp>
 
 namespace {
@@ -63,7 +61,6 @@ SummaryDialog::SummaryDialog(QWidget *parent) : Dialog(parent, Qt::ApplicationMo
     summaryTree->setHeaderHidden(true);
     summaryTree->setAnimated(true);
     summaryTree->setEditTriggers(QAbstractItemView::NoEditTriggers);
-    RoundedTreeStyler::applyWithBorder(summaryTree);
 
     mainLayout = new QVBoxLayout(this);
     mainLayout->addWidget(headerLabel);

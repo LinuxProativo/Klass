@@ -6,6 +6,7 @@
 #include <QHeaderView>
 #include <QPainter>
 
+#include <RoundedTableStyler.hpp>
 #include <TableView.hpp>
 
 /**
@@ -29,6 +30,8 @@ TableView::TableView(QWidget *parent) : QTableView(parent) {
     this->setSortingEnabled(true);
     this->setCornerButtonEnabled(false);
     this->setShowGrid(false);
+
+    RoundedTableStyler::apply(this);
 }
 
 /**

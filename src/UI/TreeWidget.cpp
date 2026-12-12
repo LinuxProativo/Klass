@@ -11,6 +11,7 @@
 #include <QPainter>
 #include <QPen>
 
+#include <RoundedTreeStyler.hpp>
 #include <TreeWidget.hpp>
 
 /**
@@ -18,6 +19,10 @@
  * @param parent The parent widget, or nullptr if none.
  */
 TreeWidget::TreeWidget(QWidget *parent) : QTreeView(parent) {
+    this->setBackgroundRole(QPalette::Base);
+    this->setAutoFillBackground(true);
+    this->viewport()->setBackgroundRole(QPalette::Base);
+    this->viewport()->setAutoFillBackground(true);
     this->setFocusPolicy(Qt::NoFocus);
     this->setRootIsDecorated(true);
     this->setUniformRowHeights(true);
@@ -25,6 +30,7 @@ TreeWidget::TreeWidget(QWidget *parent) : QTreeView(parent) {
     this->setContextMenuPolicy(Qt::CustomContextMenu);
     this->header()->setStretchLastSection(true);
 
+    RoundedTreeStyler::applyWithBorder(this);
     connect(this, &QTreeView::customContextMenuRequested, this, &TreeWidget::showContextMenu);
 }
 

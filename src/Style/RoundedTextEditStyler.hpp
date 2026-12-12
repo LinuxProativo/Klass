@@ -40,6 +40,7 @@ public:
     struct Options {
         bool border = false;
         qreal radius = 5.0;
+        int padding = 2;
         Corners corners = AllCorners;
         ClipMode clipMode = ClipMode::Auto;
         QColor borderColor = QColor(); // Invalid = automatically resolved from light/dark palette

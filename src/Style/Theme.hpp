@@ -210,20 +210,21 @@ public:
                         return vpColor;
                     }
                 }
-                return area->palette().color(QPalette::Window);
+                return area->palette().color(QPalette::Base);
             }
         }
         return fallbackPal.color(QPalette::Window);
     }
 
     /**
-     * @brief Checks whether the scrollbar belongs to a container already framed by RoundedTableStyler.
+     * @brief Checks whether the scrollbar belongs to a container already framed by RoundedTableStyler or bordered RoundedTreeStyler.
      */
     static bool hasRoundedOverlayContainer(const QWidget *widget) {
         for (const QWidget *p = widget; p; p = p->parentWidget()) {
             if (const auto *area = qobject_cast<const QAbstractScrollArea *>(p)) {
                 return area->findChild<QObject *>(QStringLiteral("__roundedTableStyler"),
-                                                  Qt::FindDirectChildrenOnly) != nullptr;
+                                                  Qt::FindDirectChildrenOnly) != nullptr ||
+                       area->property("__hasRoundedBorderOverlay").toBool();
             }
         }
         return false;
@@ -338,7 +339,7 @@ public:
     }
 
     /**
-     * @brief Renders Breeze-style pill scrollbars globally.
+     * @brief Renders Breeze-style pill scrollbars globally (vertical and horizontal).
      */
     void drawComplexControl(const ComplexControl control, const QStyleOptionComplex *option,
                             QPainter *painter, const QWidget *widget) const override {
@@ -353,9 +354,10 @@ public:
                 const QColor bgColor = resolveScrollBarBackground(pal, widget);
                 const QColor borderColor = resolveBorderColor(pal);
                 const bool horizontal = sb->orientation == Qt::Horizontal;
+                const bool inRoundedContainer = hasRoundedOverlayContainer(widget);
 
                 if (!horizontal) {
-                    if (hasRoundedOverlayContainer(widget)) {
+                    if (inRoundedContainer) {
                         painter->fillRect(sb->rect, bgColor);
 
                         const QRectF r(sb->rect);
@@ -394,7 +396,44 @@ public:
                         }
                     }
                 } else {
-                    painter->fillRect(sb->rect, bgColor);
+                    if (inRoundedContainer) {
+                        painter->fillRect(sb->rect, bgColor);
+
+                        const QRectF r(sb->rect);
+                        QPen borderPen(borderColor, 1.0);
+                        borderPen.setCapStyle(Qt::FlatCap);
+                        painter->setPen(borderPen);
+                        painter->drawLine(QLineF(r.left(), r.top() + 0.5, r.right(), r.top() + 0.5));
+                        painter->setPen(Qt::NoPen);
+                    } else {
+                        painter->fillRect(sb->rect, winColor);
+
+                        const QRectF r = QRectF(sb->rect).adjusted(1.0, 0.0, -1.0, -1.0);
+                        if (r.width() > 0.0 && r.height() > 0.0) {
+                            const qreal left = r.left();
+                            const qreal right = r.right();
+                            const qreal top = r.top();
+                            const qreal bottom = r.bottom();
+                            const qreal radius = qMin<qreal>(5.0, qMin(r.width(), r.height()) * 0.5);
+
+                            QPainterPath fillPath;
+                            fillPath.moveTo(left, top);
+                            fillPath.lineTo(right, top);
+                            fillPath.lineTo(right, bottom - radius);
+                            fillPath.quadTo(right, bottom, right - radius, bottom);
+                            fillPath.lineTo(left + radius, bottom);
+                            fillPath.quadTo(left, bottom, left, bottom - radius);
+                            fillPath.closeSubpath();
+
+                            painter->fillPath(fillPath, bgColor);
+
+                            QPen borderPen(borderColor, 1.0);
+                            borderPen.setCapStyle(Qt::FlatCap);
+                            painter->setPen(borderPen);
+                            painter->drawLine(QLineF(left, top + 0.5, right, top + 0.5));
+                            painter->setPen(Qt::NoPen);
+                        }
+                    }
                 }
 
                 const bool isDark = bgColor.lightness() < 128;
@@ -407,7 +446,7 @@ public:
                 if (enabled && sb->maximum > sb->minimum) {
                     const QRectF groove = subControlRect(CC_ScrollBar, sb, SC_ScrollBarGroove, widget);
                     const QRectF trackRect = horizontal
-                                                 ? groove.adjusted(2.0, 3.0, -2.0, -3.0)
+                                                 ? groove.adjusted(3.0, 4.0, -3.0, -3.0)
                                                  : groove.adjusted(3.0, 3.0, -4.0, -3.0);
                     if (trackRect.width() > 0.0 && trackRect.height() > 0.0) {
                         const qreal trackRadius = qMin(trackRect.width(), trackRect.height()) * 0.5;
@@ -424,7 +463,7 @@ public:
                     const QRectF slider = subControlRect(CC_ScrollBar, sb, SC_ScrollBarSlider, widget);
                     const qreal sideInset = (sliderHovered || sliderSunken) ? 2.5 : 3.5;
                     const QRectF handleRect = horizontal
-                                                  ? slider.adjusted(2.0, sideInset, -2.0, -sideInset)
+                                                  ? slider.adjusted(3.0, sideInset + 0.5, -3.0, -(sideInset - 0.5))
                                                   : slider.adjusted(sideInset, 3.0, -(sideInset + 1.0), -3.0);
 
                     if (handleRect.width() > 0.0 && handleRect.height() > 0.0) {
@@ -461,7 +500,17 @@ public:
         if (element == PE_PanelScrollAreaCorner) {
             painter->save();
             const QPalette &pal = widget ? widget->palette() : option->palette;
-            painter->fillRect(option->rect, resolveScrollBarBackground(pal, widget));
+            const QColor bgColor = resolveScrollBarBackground(pal, widget);
+            const QColor borderColor = resolveBorderColor(pal);
+            painter->fillRect(option->rect, bgColor);
+
+            const QRectF r(option->rect);
+            QPen borderPen(borderColor, 1.0);
+            borderPen.setCapStyle(Qt::FlatCap);
+            painter->setPen(borderPen);
+            painter->drawLine(QLineF(r.left() + 0.5, r.top(), r.left() + 0.5, r.bottom()));
+            painter->drawLine(QLineF(r.left(), r.top() + 0.5, r.right(), r.top() + 0.5));
+
             painter->restore();
             return;
         }

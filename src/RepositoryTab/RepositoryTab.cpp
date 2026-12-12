@@ -11,8 +11,7 @@
 #include <Icon.hpp>
 #include <RepositoryTab.hpp>
 #include <RepositoryTabUtils.hpp>
-#include <RoundedTableStyler.hpp>
-#include <RoundedTreeStyler.hpp>
+#include <RoundedTextEditStyler.hpp>
 
 #include <algorithm>
 
@@ -34,7 +33,6 @@ RepositoryTab::RepositoryTab(QWidget *parent, const bool isvisible, Packages *pa
     catList->setVisible(isvisible);
     catList->setEditTriggers(QAbstractItemView::NoEditTriggers);
     connect(catList, &TreeWidget::clicked, this, &RepositoryTab::onCategoryClicked);
-    RoundedTreeStyler::applyWithBorder(catList);
 
     packageModel = new PackageTableModel(this);
     proxyModel = new CategoryFilterProxyModel(this);
@@ -52,7 +50,6 @@ RepositoryTab::RepositoryTab(QWidget *parent, const bool isvisible, Packages *pa
     versionDelegate = new VersionComboBoxDelegate(packageTable);
     connect(versionDelegate, &VersionComboBoxDelegate::versionChanged, this, &RepositoryTab::onVersionChanged);
     packageTable->setItemDelegateForColumn(2, versionDelegate);
-    RoundedTableStyler::apply(packageTable);
 
     const Icon::IconManager icon;
     installAction = new QAction(icon.getIcon(Icon::Id::MarkInstall, COLOR_GREEN), tr("Install"), this);
@@ -105,6 +102,12 @@ RepositoryTab::RepositoryTab(QWidget *parent, const bool isvisible, Packages *pa
     infoText = new QTextEdit();
     infoText->setReadOnly(true);
     infoText->setLineWrapMode(QTextEdit::NoWrap);
+    RoundedTextEditStyler::applyWithBorder(infoText);
+
+    auto *infoTextW = new QWidget();
+    auto *infoTextL = new QHBoxLayout(infoTextW);
+    infoTextL->setContentsMargins(5,4,5,5);
+    infoTextL->addWidget(infoText);
 
     fileModel = new QStringListModel(this);
     fileList = new TreeWidget(this);
@@ -115,11 +118,15 @@ RepositoryTab::RepositoryTab(QWidget *parent, const bool isvisible, Packages *pa
     fileList->header()->setStretchLastSection(false);
     fileList->header()->setSectionResizeMode(QHeaderView::ResizeToContents);
     fileList->setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
-    RoundedTreeStyler::applyInsideTab(fileList);
+
+    auto *filelistW = new QWidget();
+    auto *filelistL = new QHBoxLayout(filelistW);
+    filelistL->setContentsMargins(5,4,5,5);
+    filelistL->addWidget(fileList);
 
     detailsTab = new QTabWidget();
-    detailsTab->addTab(infoText, tr("Info"));
-    detailsTab->addTab(fileList, tr("Files"));
+    detailsTab->addTab(infoTextW, tr("Info"));
+    detailsTab->addTab(filelistW, tr("Files"));
     detailsTab->setMinimumWidth(250);
 
     connect(detailsTab, &QTabWidget::currentChanged, this, [this](const int index) {

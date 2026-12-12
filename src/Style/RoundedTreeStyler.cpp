@@ -175,6 +175,12 @@ RoundedTreeStyler::RoundedTreeStyler(QTreeView *tree, const Options &options)
     m_tree->setAttribute(Qt::WA_StaticContents, false);
     m_tree->setAttribute(Qt::WA_OpaquePaintEvent, false);
     m_tree->setAttribute(Qt::WA_NoSystemBackground, false);
+    m_tree->setBackgroundRole(QPalette::Base);
+    m_tree->setAutoFillBackground(true);
+    if (m_tree->viewport()) {
+        m_tree->viewport()->setBackgroundRole(QPalette::Base);
+        m_tree->viewport()->setAutoFillBackground(true);
+    }
 
     m_tree->installEventFilter(this);
     for (QObject *child : m_tree->children()) {
