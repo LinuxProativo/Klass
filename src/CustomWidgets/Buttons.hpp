@@ -7,7 +7,6 @@
 #define BUTTONS_HPP
 
 #include <QEnterEvent>
-#include <QIcon>
 #include <QPushButton>
 
 #include <Icon.hpp>
