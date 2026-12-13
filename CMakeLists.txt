@@ -54,7 +54,10 @@ pkg_check_modules(GPGME REQUIRED gpgme)
 
 include_directories(
         src
+        src/CustomWidgets
+        src/Delegates
         src/Helper
+        src/Icons
         src/InstallPackage
         src/Models
         src/PackageUtils
@@ -64,7 +67,6 @@ include_directories(
         src/UI/MirrorManager
         src/UI/NewConfigDialog
         src/UI/RulesDialog
-        src/UI/TableView
         src/UI/Terminal
 )
 
