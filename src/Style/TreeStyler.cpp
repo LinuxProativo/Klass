@@ -42,8 +42,8 @@ TreeStyler *TreeStyler::apply(QTreeView *tree, const qreal radius, const QColor 
  * @param radius Corner radius in pixels.
  * @param borderColor Optional explicit border color.
  */
-TreeStyler::TreeStyler(QTreeView *tree, const qreal radius, const QColor &borderColor) : QObject(tree), borderColor(borderColor),
-    tree(tree), radius(radius) {
+TreeStyler::TreeStyler(QTreeView *tree, const qreal radius, const QColor &borderColor) : QObject(tree),
+    borderColor(borderColor), tree(tree), radius(radius) {
     setObjectName(QStringLiteral("__roundedTreeStyler"));
 
     tree->setAttribute(Qt::WA_StaticContents, false);
@@ -92,11 +92,10 @@ bool TreeStyler::eventFilter(QObject *watched, QEvent *event) {
                     overlay->update();
                 break;
             case QEvent::ChildAdded:
-                if (QObject *child = static_cast<QChildEvent *>(event)->child();
+                if (QObject *child = dynamic_cast<QChildEvent *>(event)->child();
                     child && child != overlay) {
-                    if (child->isWidgetType()) {
+                    if (child->isWidgetType())
                         child->installEventFilter(this);
-                    }
                     if (overlay) {
                         overlay->raise();
                         overlay->update();
@@ -106,7 +105,7 @@ bool TreeStyler::eventFilter(QObject *watched, QEvent *event) {
             default:
                 break;
         }
-    } else if (watched && watched != overlay && watched->parent() == tree) {
+    } else if (watched && watched != overlay && watched->parent() == tree && tree->isVisible()) {
         switch (event->type()) {
             case QEvent::Show:
             case QEvent::Hide:

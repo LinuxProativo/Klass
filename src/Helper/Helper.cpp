@@ -230,6 +230,7 @@ Helper::Helper(QObject *parent) : QObject(parent) {
             QCoreApplication::quit();
         });
     });
+    QTextStream(stdout) << "Helper Running";
 }
 
 /**
