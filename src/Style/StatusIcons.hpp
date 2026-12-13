@@ -7,7 +7,6 @@
 #define STATUSICONS_HPP
 
 #include <QIcon>
-#include <QtGlobal>
 
 #include <array>
 
