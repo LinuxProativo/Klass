@@ -3,7 +3,10 @@
  * @brief Implementation of the Theme class to manage application styling.
  */
 
+#include <QApplication>
+
 #include <Fonts.hpp>
+#include <TabActiveStyle.hpp>
 #include <Theme.hpp>
 
 /**
