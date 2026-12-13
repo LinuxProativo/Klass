@@ -13,7 +13,6 @@
 #include <QPen>
 #include <QProxyStyle>
 #include <QScrollBar>
-#include <QStyleOptionSlider>
 #include <QStyleOptionTabWidgetFrame>
 #include <QTabBar>
 #include <QTabWidget>
@@ -68,7 +67,7 @@ public:
             case PM_SplitterWidth:
                 return 12;
             case PM_ScrollBarExtent:
-                return 12;
+                return 16;
             case PM_ScrollBarSliderMin:
                 return 24;
             default:
@@ -446,8 +445,8 @@ public:
                 if (enabled && sb->maximum > sb->minimum) {
                     const QRectF groove = subControlRect(CC_ScrollBar, sb, SC_ScrollBarGroove, widget);
                     const QRectF trackRect = horizontal
-                                                 ? groove.adjusted(3.0, 4.0, -3.0, -3.0)
-                                                 : groove.adjusted(3.0, 3.0, -4.0, -3.0);
+                                                 ? groove.adjusted(3.0, 4.0, -3.0, -4.0)
+                                                 : groove.adjusted(4.0, 3.0, -4.0, -3.0);
                     if (trackRect.width() > 0.0 && trackRect.height() > 0.0) {
                         const qreal trackRadius = qMin(trackRect.width(), trackRect.height()) * 0.5;
                         const int trackAlpha = (barHovered || sliderSunken)
@@ -461,10 +460,10 @@ public:
                     }
 
                     const QRectF slider = subControlRect(CC_ScrollBar, sb, SC_ScrollBarSlider, widget);
-                    const qreal sideInset = (sliderHovered || sliderSunken) ? 2.5 : 3.5;
+                    const qreal sideInset = (sliderHovered || sliderSunken) ? 3.0 : 4.0;
                     const QRectF handleRect = horizontal
-                                                  ? slider.adjusted(3.0, sideInset + 0.5, -3.0, -(sideInset - 0.5))
-                                                  : slider.adjusted(sideInset, 3.0, -(sideInset + 1.0), -3.0);
+                                                  ? slider.adjusted(3.0, sideInset, -3.0, -sideInset)
+                                                  : slider.adjusted(sideInset, 3.0, -sideInset, -3.0);
 
                     if (handleRect.width() > 0.0 && handleRect.height() > 0.0) {
                         QColor handleColor;
