@@ -3,6 +3,7 @@
  * @brief Implementation of TreeBranchStyle.
  */
 
+#include <QApplication>
 #include <QHeaderView>
 #include <QPainter>
 #include <QPainterPath>
@@ -13,12 +14,101 @@
 #include "TreeBranchStyle.hpp"
 
 /**
- * @brief Constructs the branch proxy style wrapping the existing tree style.
- * @param baseStyle Underlying QStyle to delegate non-branch drawing to.
+ * @brief Constructs a non-owning branch style wrapper around an existing QStyle.
+ * @param baseStyle Underlying QStyle to forward all non-branch operations to.
  * @param parent Optional QObject parent for lifetime management.
  */
-TreeBranchStyle::TreeBranchStyle(QStyle *baseStyle, QObject *parent) : QProxyStyle(baseStyle) {
+TreeBranchStyle::TreeBranchStyle(QStyle *baseStyle, QObject *parent) : QStyle(), base(baseStyle) {
     setParent(parent);
+}
+
+/**
+ * @brief Returns the underlying style used for forwarding, falling back to QApplication::style().
+ * @return Valid QStyle pointer or nullptr during application teardown.
+ */
+QStyle *TreeBranchStyle::baseStyle() const {
+    if (base && base != this)
+        return base;
+
+    QStyle *appStyle = QApplication::style();
+    return appStyle != this ? appStyle : nullptr;
+}
+
+/**
+ * @brief Forwards widget polishing to the underlying style.
+ */
+void TreeBranchStyle::polish(QWidget *widget) {
+    if (QStyle *s = baseStyle()) s->polish(widget);
+}
+
+/**
+ * @brief Forwards widget unpolishing to the underlying style.
+ */
+void TreeBranchStyle::unpolish(QWidget *widget) {
+    if (QStyle *s = baseStyle()) s->unpolish(widget);
+}
+
+/**
+ * @brief Forwards application polishing to the underlying style.
+ */
+void TreeBranchStyle::polish(QApplication *application) {
+    if (QStyle *s = baseStyle()) s->polish(application);
+}
+
+/**
+ * @brief Forwards application unpolishing to the underlying style.
+ */
+void TreeBranchStyle::unpolish(QApplication *application) {
+    if (QStyle *s = baseStyle()) s->unpolish(application);
+}
+
+/**
+ * @brief Forwards palette polishing to the underlying style.
+ */
+void TreeBranchStyle::polish(QPalette &palette) {
+    if (QStyle *s = baseStyle()) s->polish(palette);
+}
+
+/**
+ * @brief Forwards item text rectangle computation to the underlying style.
+ */
+QRect TreeBranchStyle::itemTextRect(const QFontMetrics &fm, const QRect &r, const int flags,
+                                    const bool enabled, const QString &text) const {
+    if (const QStyle *s = baseStyle()) return s->itemTextRect(fm, r, flags, enabled, text);
+    return {};
+}
+
+/**
+ * @brief Forwards item pixmap rectangle computation to the underlying style.
+ */
+QRect TreeBranchStyle::itemPixmapRect(const QRect &r, const int flags, const QPixmap &pixmap) const {
+    if (const QStyle *s = baseStyle()) return s->itemPixmapRect(r, flags, pixmap);
+    return {};
+}
+
+/**
+ * @brief Forwards item text drawing to the underlying style.
+ */
+void TreeBranchStyle::drawItemText(QPainter *painter, const QRect &rect, const int flags, const QPalette &pal,
+                                   const bool enabled, const QString &text,
+                                   const QPalette::ColorRole textRole) const {
+    if (const QStyle *s = baseStyle()) s->drawItemText(painter, rect, flags, pal, enabled, text, textRole);
+}
+
+/**
+ * @brief Forwards item pixmap drawing to the underlying style.
+ */
+void TreeBranchStyle::drawItemPixmap(QPainter *painter, const QRect &rect, const int alignment,
+                                     const QPixmap &pixmap) const {
+    if (const QStyle *s = baseStyle()) s->drawItemPixmap(painter, rect, alignment, pixmap);
+}
+
+/**
+ * @brief Forwards standard palette retrieval to the underlying style.
+ */
+QPalette TreeBranchStyle::standardPalette() const {
+    if (const QStyle *s = baseStyle()) return s->standardPalette();
+    return QStyle::standardPalette();
 }
 
 /**
@@ -99,5 +189,113 @@ void TreeBranchStyle::drawPrimitive(const PrimitiveElement element, const QStyle
         return;
     }
 
-    QProxyStyle::drawPrimitive(element, option, painter, widget);
+    if (const QStyle *s = baseStyle()) s->drawPrimitive(element, option, painter, widget);
+}
+
+/**
+ * @brief Forwards control rendering to the underlying style.
+ */
+void TreeBranchStyle::drawControl(const ControlElement element, const QStyleOption *option, QPainter *painter,
+                                  const QWidget *widget) const {
+    if (const QStyle *s = baseStyle()) s->drawControl(element, option, painter, widget);
+}
+
+/**
+ * @brief Forwards sub-element rectangle computation to the underlying style.
+ */
+QRect TreeBranchStyle::subElementRect(const SubElement subElement, const QStyleOption *option,
+                                      const QWidget *widget) const {
+    if (const QStyle *s = baseStyle()) return s->subElementRect(subElement, option, widget);
+    return {};
+}
+
+/**
+ * @brief Forwards complex control rendering to the underlying style.
+ */
+void TreeBranchStyle::drawComplexControl(const ComplexControl cc, const QStyleOptionComplex *opt, QPainter *p,
+                                         const QWidget *widget) const {
+    if (const QStyle *s = baseStyle()) s->drawComplexControl(cc, opt, p, widget);
+}
+
+/**
+ * @brief Forwards complex control hit-testing to the underlying style.
+ */
+QStyle::SubControl TreeBranchStyle::hitTestComplexControl(const ComplexControl cc, const QStyleOptionComplex *opt,
+                                                          const QPoint &pt, const QWidget *widget) const {
+    if (const QStyle *s = baseStyle()) return s->hitTestComplexControl(cc, opt, pt, widget);
+    return SC_None;
+}
+
+/**
+ * @brief Forwards complex control sub-rectangle computation to the underlying style.
+ */
+QRect TreeBranchStyle::subControlRect(const ComplexControl cc, const QStyleOptionComplex *opt,
+                                      const SubControl sc, const QWidget *widget) const {
+    if (const QStyle *s = baseStyle()) return s->subControlRect(cc, opt, sc, widget);
+    return {};
+}
+
+/**
+ * @brief Forwards pixel metric queries to the underlying style.
+ */
+int TreeBranchStyle::pixelMetric(const PixelMetric metric, const QStyleOption *option,
+                                 const QWidget *widget) const {
+    if (const QStyle *s = baseStyle()) return s->pixelMetric(metric, option, widget);
+    return 0;
+}
+
+/**
+ * @brief Forwards contents size computation to the underlying style.
+ */
+QSize TreeBranchStyle::sizeFromContents(const ContentsType ct, const QStyleOption *opt,
+                                        const QSize &contentsSize, const QWidget *w) const {
+    if (const QStyle *s = baseStyle()) return s->sizeFromContents(ct, opt, contentsSize, w);
+    return contentsSize;
+}
+
+/**
+ * @brief Forwards style hint queries to the underlying style.
+ */
+int TreeBranchStyle::styleHint(const StyleHint stylehint, const QStyleOption *opt, const QWidget *widget,
+                               QStyleHintReturn *returnData) const {
+    if (const QStyle *s = baseStyle()) return s->styleHint(stylehint, opt, widget, returnData);
+    return 0;
+}
+
+/**
+ * @brief Forwards standard pixmap retrieval to the underlying style.
+ */
+QPixmap TreeBranchStyle::standardPixmap(const StandardPixmap standardPixmap, const QStyleOption *opt,
+                                        const QWidget *widget) const {
+    if (const QStyle *s = baseStyle()) return s->standardPixmap(standardPixmap, opt, widget);
+    return {};
+}
+
+/**
+ * @brief Forwards standard icon retrieval to the underlying style.
+ */
+QIcon TreeBranchStyle::standardIcon(const StandardPixmap standardIcon, const QStyleOption *option,
+                                    const QWidget *widget) const {
+    if (const QStyle *s = baseStyle()) return s->standardIcon(standardIcon, option, widget);
+    return {};
+}
+
+/**
+ * @brief Forwards generated icon pixmap creation to the underlying style.
+ */
+QPixmap TreeBranchStyle::generatedIconPixmap(const QIcon::Mode iconMode, const QPixmap &pixmap,
+                                             const QStyleOption *opt) const {
+    if (const QStyle *s = baseStyle()) return s->generatedIconPixmap(iconMode, pixmap, opt);
+    return pixmap;
+}
+
+/**
+ * @brief Forwards layout spacing calculation to the underlying style.
+ */
+int TreeBranchStyle::layoutSpacing(const QSizePolicy::ControlType control1,
+                                   const QSizePolicy::ControlType control2, const Qt::Orientation orientation,
+                                   const QStyleOption *option, const QWidget *widget) const {
+    if (const QStyle *s = baseStyle())
+        return s->layoutSpacing(control1, control2, orientation, option, widget);
+    return 0;
 }
