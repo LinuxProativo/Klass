@@ -7,7 +7,6 @@
 #define CHANGELOG_HPP
 
 #include <QTabWidget>
-#include <QTextEdit>
 #include <QVBoxLayout>
 
 #include <Dialog.hpp>

@@ -6,7 +6,6 @@
 #include <QHeaderView>
 
 #include <NewConfigDialog.hpp>
-#include <RoundedTextEditStyler.hpp>
 #include <SlackwareDefines.hpp>
 
 /**
@@ -97,11 +96,10 @@ NewConfigDialog::NewConfigDialog(const QList<NewConfigFileItem> &items, HelperCo
     headerLayout->addWidget(lblDiffTitle, 0, Qt::AlignTop);
     headerLayout->addLayout(pathsLayout, 1);
 
-    diffView = new QTextEdit(this);
+    diffView = new TextEdit(this);
     diffView->setReadOnly(true);
     diffView->setLineWrapMode(QTextEdit::NoWrap);
     diffView->setFontFamily(QStringLiteral("monospace"));
-    RoundedTextEditStyler::applyWithBorder(diffView);
 
     btnApply = new QPushButton(tr("Apply Operations"), this);
     btnClose = new QPushButton(tr("Close"), this);

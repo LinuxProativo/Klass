@@ -11,7 +11,6 @@
 #include <Icon.hpp>
 #include <RepositoryTab.hpp>
 #include <RepositoryTabUtils.hpp>
-#include <RoundedTextEditStyler.hpp>
 
 #include <algorithm>
 
@@ -99,10 +98,7 @@ RepositoryTab::RepositoryTab(QWidget *parent, const bool isvisible, Packages *pa
     packageTable->addAction(unselectAct);
     connect(unselectAct, &QAction::triggered, this, &RepositoryTab::onUnselectShortcut);
 
-    infoText = new QTextEdit();
-    infoText->setReadOnly(true);
-    infoText->setLineWrapMode(QTextEdit::NoWrap);
-    RoundedTextEditStyler::applyWithBorder(infoText);
+    infoText = new TextEdit(this);
 
     auto *infoTextW = new QWidget();
     auto *infoTextL = new QHBoxLayout(infoTextW);

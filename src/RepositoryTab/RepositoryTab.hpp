@@ -12,7 +12,6 @@
 #include <QStandardItemModel>
 #include <QStringListModel>
 #include <QTabWidget>
-#include <QTextEdit>
 #include <QTimer>
 #include <QVBoxLayout>
 #include <QWidget>
@@ -21,8 +20,8 @@
 #include <PackageTableModel.hpp>
 #include <Packages.hpp>
 #include <RulesManager.hpp>
-#include <StatusIcons.hpp>
 #include <TableView.hpp>
+#include <TextEdit.hpp>
 #include <TreeWidget.hpp>
 #include <VersionComboBoxDelegate.hpp>
 
@@ -155,7 +154,6 @@ private:
     QAction *removeAction{}, *lockAction{}, *priorityAct{}, *unselectAct{};
     QSplitter *splitter{};
     QTabWidget *detailsTab{};
-    QTextEdit *infoText{};
     QStandardItemModel *catModel{};
     QStringListModel *fileModel{};
     QVBoxLayout *layout{};
@@ -165,6 +163,7 @@ private:
     Packages *packagesManager{};
     PackageTableModel *packageModel{};
     TableView *packageTable{};
+    TextEdit *infoText{};
     TreeWidget *catList{}, *fileList{};
     VersionComboBoxDelegate *versionDelegate{};
 

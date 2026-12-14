@@ -7,14 +7,10 @@
 #define NEWCONFIGDIALOG_HPP
 
 #include <QHash>
-#include <QHBoxLayout>
 #include <QLabel>
-#include <QPushButton>
 #include <QSplitter>
 #include <QStandardItemModel>
-#include <QTextEdit>
 #include <QThread>
-#include <QVBoxLayout>
 
 #include <Dialog.hpp>
 #include <DiffEngine.hpp>
@@ -22,6 +18,7 @@
 #include <NewConfigManager.hpp>
 #include <NewConfigWorker.hpp>
 #include <TableView.hpp>
+#include <TextEdit.hpp>
 
 /**
  * @class NewConfigDialog
@@ -76,13 +73,13 @@ private:
     QPushButton *btnKeepSelected{}, *btnOverwriteSel{}, *btnRemoveSelected{}, *btnApply{}, *btnClose{};
     QSplitter *splitter{};
     QStandardItemModel *tableModel{};
-    QTextEdit *diffView{};
     QVBoxLayout *mainLayout{}, *leftLayout{}, *pathsLayout{}, *rightLayout{};
     QWidget *leftContainer{}, *rightContainer{};
 
     HelperController *helper{};
     NewConfigWorker *diffWorker{};
     TableView *fileTable{};
+    TextEdit *diffView{};
 
     QHash<QString, QList<DiffEngine::DiffLine> > rootDiffCache{};
     QList<NewConfigFileItem> fileItems{};

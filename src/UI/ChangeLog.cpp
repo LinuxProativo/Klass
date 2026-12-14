@@ -10,7 +10,7 @@
 
 #include <ChangeLog.hpp>
 #include <RepoUtils.hpp>
-#include <RoundedTextEditStyler.hpp>
+#include <TextEdit.hpp>
 
 /**
  * @brief Constructs the ChangeLog view, initializes the layout and populates tabs with repository log files.
@@ -37,10 +37,8 @@ ChangeLog::ChangeLog(QWidget *parent) : Dialog(parent, Qt::WindowModal) {
             if (!repoName.isEmpty())
                 repoName[0] = repoName[0].toUpper();
 
-            auto *txtEdit = new QTextEdit(tabs); // NOLINT
-            txtEdit->setReadOnly(true);
+            auto *txtEdit = new TextEdit(tabs);
             txtEdit->setPlainText(content);
-            RoundedTextEditStyler::applyWithBorder(txtEdit);
 
             auto *txtEditW = new QWidget();
             auto *txtEditL = new QHBoxLayout(txtEditW);
