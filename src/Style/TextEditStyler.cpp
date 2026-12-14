@@ -1,13 +1,12 @@
 /**
- * @file RoundedTextEditStyler.cpp
- * @brief Implementation of RoundedTextEditStyler.
+ * @file TextEditStyler.cpp
+ * @brief Implementation of TextEditStyler.
  */
 
 #include <QEvent>
 #include <QMetaObject>
 
-
-#include "RoundedTextEditStyler.hpp"
+#include "TextEditStyler.hpp"
 
 namespace {
     /**
@@ -20,7 +19,7 @@ namespace {
             (area->*fn)(l, t, r, b);
         }
     };
-} // namespace
+}
 
 /**
  * @brief Applies or updates the rounded border, corner overlay, and internal padding on a QTextEdit.
@@ -28,15 +27,15 @@ namespace {
  * @param radius Corner radius in pixels.
  * @param padding Internal viewport padding in pixels.
  * @param borderColor Optional explicit border color; invalid resolves automatically from palette.
- * @return Pointer to the active RoundedTextEditStyler instance, or nullptr if @p edit is null.
+ * @return Pointer to the active TextEditStyler instance, or nullptr if @p edit is null.
  */
 TextEditStyler *TextEditStyler::apply(QTextEdit *edit, const qreal radius, const int padding,
-                                                    const QColor &borderColor) {
+                                      const QColor &borderColor) {
     if (!edit)
         return nullptr;
 
     if (auto *existing = edit->findChild<TextEditStyler *>(QStringLiteral("__roundedTextEditStyler"),
-                                                                  Qt::FindDirectChildrenOnly)) {
+                                                           Qt::FindDirectChildrenOnly)) {
         existing->m_radius = radius;
         existing->m_padding = qMax(0, padding);
         existing->m_borderColor = borderColor;
@@ -61,7 +60,7 @@ TextEditStyler *TextEditStyler::apply(QTextEdit *edit, const qreal radius, const
  * @param borderColor Optional explicit border color.
  */
 TextEditStyler::TextEditStyler(QTextEdit *edit, const qreal radius, const int padding,
-                                             const QColor &borderColor)
+                               const QColor &borderColor)
     : QObject(edit), m_edit(edit), m_radius(radius), m_padding(qMax(0, padding)), m_borderColor(borderColor) {
     setObjectName(QStringLiteral("__roundedTextEditStyler"));
 
@@ -156,7 +155,7 @@ void TextEditStyler::updateOverlay() {
 
     if (!m_overlay) {
         m_creatingOverlay = true;
-        m_overlay = new RoundedTextEditOverlay(m_edit, m_radius, m_borderColor);
+        m_overlay = new TextEditOverlay(m_edit, m_radius, m_borderColor);
         m_creatingOverlay = false;
     }
 
