@@ -14,6 +14,8 @@
 TextEdit::TextEdit(QWidget *parent) : QTextEdit(parent) {
     this->setReadOnly(true);
     this->setLineWrapMode(NoWrap);
+    this->setAcceptRichText(false);
+    this->setUndoRedoEnabled(false);
 
     TextEditStyler::apply(this);
 }
