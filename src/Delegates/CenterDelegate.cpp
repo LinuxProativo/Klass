@@ -50,13 +50,14 @@ void CenterDelegate::paint(QPainter *painter, const QStyleOptionViewItem &option
         targetColor = QColor(COLOR_PURPLE);
         applyColor = true;
     } else if (isExcluded && !isInstalled) {
-        QColor unselect = QPalette().color(QPalette::Text);
+        QColor unselect = opt.palette.color(QPalette::Text);
         unselect.setAlpha(100);
         targetColor = unselect;
         applyColor = true;
     }
 
-    QApplication::style()->drawPrimitive(QStyle::PE_PanelItemViewItem, &opt, painter, opt.widget);
+    QStyle *style = opt.widget ? opt.widget->style() : QApplication::style();
+    style->drawPrimitive(QStyle::PE_PanelItemViewItem, &opt, painter, opt.widget);
 
     if (applyColor) {
         QPixmap pixmap = icon.pixmap(size, QIcon::Normal, QIcon::On);

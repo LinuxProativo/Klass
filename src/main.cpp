@@ -16,30 +16,24 @@
  * graphical experience.
  */
 
-#include <QApplication>
 #include <QCommandLineParser>
 #include <QDir>
 #include <QLibraryInfo>
-#include <QLocalServer>
-#include <QLocalSocket>
 #include <QLockFile>
-#include <QPointer>
-#include <QProcess>
-#include <QStandardPaths>
-#include <QThread>
 #include <QTranslator>
 
 #include <cstring>
 #include <unistd.h>
 
 #include <DefaultPath.hpp>
+#include <Fonts.hpp>
 #include <Helper.hpp>
 #include <InstallPackage.hpp>
 #include <Klass.hpp>
 #include <SettingsManager.hpp>
 #include <StatusIcons.hpp>
 #include <SysTray.hpp>
-#include <Theme.hpp>
+#include <TabActiveStyle.hpp>
 #include <UpdateWorker.hpp>
 #include <Utils.hpp>
 #include <Version.hpp>
@@ -156,7 +150,8 @@ int main(int argc, char *argv[]) {
 
         loadQtTranslation(qtTranslator);
 
-        Theme::applyTheme();
+        QApplication::setFont(Fonts::getSystemFont());
+        QApplication::setStyle(new TabActiveStyle(QApplication::style()));
         auto *installer = new InstallPackage();
         installer->setPackage(pkgPath);
         installer->show();
@@ -196,7 +191,8 @@ int main(int argc, char *argv[]) {
 
         loadQtTranslation(qtTranslator);
 
-        Theme::applyTheme();
+        QApplication::setFont(Fonts::getSystemFont());
+        QApplication::setStyle(new TabActiveStyle(QApplication::style()));
         StatusIcons::init();
         Klass klass;
 
