@@ -75,8 +75,11 @@ void VersionComboBoxDelegate::paint(QPainter *painter, const QStyleOptionViewIte
         QRect textRect = opt.rect.adjusted(textLeftOffset, 0, 0, 0);
         textRect.setRight(buttonRect.left() - margin);
 
-        const QPalette::ColorRole textRole =
-                opt.state & QStyle::State_Selected ? QPalette::HighlightedText : QPalette::Text;
+        QPalette::ColorRole textRole = QPalette::Text;
+        if ((opt.state & QStyle::State_Selected) &&
+            opt.palette.color(QPalette::Active, QPalette::Highlight).alpha() >= 128) {
+            textRole = QPalette::HighlightedText;
+        }
 
         style->drawItemText(painter, textRect, Qt::AlignVCenter | Qt::AlignLeft, opt.palette,
                             opt.state.testFlag(QStyle::State_Enabled), opt.text, textRole);

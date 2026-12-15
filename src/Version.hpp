@@ -2,6 +2,6 @@
 #define VERSION_HPP
 
 #define DEBUG
-#define VERSION "2026.12.13"
+#define VERSION "2026.12.15"
 
 #endif
