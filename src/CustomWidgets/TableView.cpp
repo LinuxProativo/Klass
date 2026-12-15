@@ -4,18 +4,15 @@
  */
 
 #include <QHeaderView>
-#include <QPainter>
 
-#include <RoundedTableStyler.hpp>
+#include <TableStyler.hpp>
 #include <TableView.hpp>
 
 /**
- * @brief Constructs and initializes default table behaviors.
+ * @brief Constructs and initializes default table behaviors and styling.
  * @param parent Optional parent widget.
  */
 TableView::TableView(QWidget *parent) : QTableView(parent) {
-    this->viewport()->setAttribute(Qt::WA_Hover, false);
-
     this->horizontalHeader()->setStretchLastSection(true);
     this->verticalHeader()->setSectionResizeMode(QHeaderView::Fixed);
     this->verticalHeader()->setVerticalScrollMode(ScrollPerItem);
@@ -28,67 +25,22 @@ TableView::TableView(QWidget *parent) : QTableView(parent) {
     this->setFocusPolicy(Qt::NoFocus);
 
     this->setSortingEnabled(true);
-    this->setCornerButtonEnabled(false);
-    this->setShowGrid(false);
 
-    RoundedTableStyler::apply(this);
+    TableStyler::apply(this);
 }
 
 /**
- * @brief Sets whether horizontal grid lines should be drawn and triggers a viewport update.
+ * @brief Sets whether horizontal grid lines should be drawn via TableStyler.
  * @param show True to render horizontal lines, false to hide them.
  */
 void TableView::setShowHorizontalGrid(const bool show) {
-    if (showHorizontalGrid != show) {
-        showHorizontalGrid = show;
-        this->viewport()->update();
-    }
-}
-
-/**
- * @brief Renders custom horizontal grid lines if the feature is active.
- * @param event The paint event.
- */
-void TableView::paintEvent(QPaintEvent *event) {
-    QTableView::paintEvent(event);
-
-    if (!showHorizontalGrid || !model() || model()->rowCount() == 0)
-        return;
-
-    QPainter painter(viewport());
-    QColor gridColor = palette().color(QPalette::Text);
-    gridColor.setAlpha(20);
-    painter.setPen(gridColor);
-
-    const int tableWidth = viewport()->width();
-    const int viewportHeight = viewport()->height();
-    const int totalRows = model()->rowCount();
-
-    int visualRow = verticalHeader()->visualIndexAt(0);
-    if (visualRow < 0)
-        visualRow = 0;
-
-    while (visualRow < totalRows) {
-        const int logicalRow = verticalHeader()->logicalIndex(visualRow);
-        const int y = rowViewportPosition(logicalRow) + rowHeight(logicalRow) - 1;
-
-        if (y >= 0)
-            painter.drawLine(0, y, tableWidth, y);
-
-        if (y >= viewportHeight)
-            break;
-
-        ++visualRow;
-    }
+    TableStyler::setHorizontalGrid(this, show);
 }
 
 /**
  * @brief Temporarily freezes updates and signals to optimize bulk data operations.
  */
 void TableView::block() {
-    savedGridState = showHorizontalGrid;
-    showHorizontalGrid = false;
-
     this->setUpdatesEnabled(false);
     this->blockSignals(true);
 
@@ -100,8 +52,6 @@ void TableView::block() {
  * @brief Restores normal table operations and triggers a complete visual refresh.
  */
 void TableView::ublock() {
-    showHorizontalGrid = savedGridState;
-
     this->setUpdatesEnabled(true);
     this->blockSignals(false);
 

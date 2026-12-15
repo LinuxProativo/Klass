@@ -10,7 +10,7 @@
 
 /**
  * @class TableView
- * @brief Custom QTableView wrapper providing standardized configuration and styling.
+ * @brief Custom QTableView wrapper providing standardized behavior and styling.
  */
 class TableView : public QTableView {
     Q_OBJECT
@@ -23,12 +23,6 @@ public:
     void block();
 
     void ublock();
-
-protected:
-    void paintEvent(QPaintEvent *event) override;
-
-private:
-    bool showHorizontalGrid{false}, savedGridState{false};
 };
 
 #endif

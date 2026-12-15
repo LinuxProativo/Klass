@@ -122,8 +122,7 @@ QRect TabActiveStyle::subControlRect(const ComplexControl control, const QStyleO
             int sliderlen = maxlen;
             if (sb->maximum > sb->minimum) {
                 const qint64 range = static_cast<qint64>(sb->maximum) - sb->minimum;
-                sliderlen = static_cast<int>(
-                    (static_cast<qint64>(sb->pageStep) * maxlen) / (range + sb->pageStep));
+                sliderlen = static_cast<int>(static_cast<qint64>(sb->pageStep) * maxlen / (range + sb->pageStep));
                 if (sliderlen < slidermin || range > std::numeric_limits<int>::max() / 2)
                     sliderlen = slidermin;
                 if (sliderlen > maxlen)
@@ -215,11 +214,8 @@ QColor TabActiveStyle::resolveScrollBarBackground(const QPalette &fallbackPal, c
  */
 bool TabActiveStyle::hasRoundedOverlayContainer(const QWidget *widget) {
     for (const QWidget *p = widget; p; p = p->parentWidget()) {
-        if (const auto *area = qobject_cast<const QAbstractScrollArea *>(p)) {
-            return area->findChild<QObject *>(QStringLiteral("__roundedTableStyler"),
-                                              Qt::FindDirectChildrenOnly) != nullptr ||
-                   area->property("__hasRoundedBorderOverlay").toBool();
-        }
+        if (const auto *area = qobject_cast<const QAbstractScrollArea *>(p))
+            return area->property("__hasRoundedBorderOverlay").toBool();
     }
     return false;
 }
@@ -534,19 +530,16 @@ void TabActiveStyle::drawPrimitive(const PrimitiveElement element, const QStyleO
             bool roundTopLeft = true, roundTopRight = true, isLastSelTab = false;
 
             if (const auto *tabWidget = qobject_cast<const QTabWidget *>(widget)) {
-                if (tabWidget->count() > 0 && tabWidget->currentIndex() == tabWidget->count() - 1) {
+                if (tabWidget->count() > 0 && tabWidget->currentIndex() == tabWidget->count() - 1)
                     isLastSelTab = true;
-                }
                 if (const QTabBar *bar = tabWidget->tabBar(); bar && bar->count() > 0) {
                     const QPoint barPos = bar->pos();
                     const QRect firstTab = bar->tabRect(0).translated(barPos);
                     const QRect lastTab = bar->tabRect(bar->count() - 1).translated(barPos);
-                    if (firstTab.left() < tabFrame->rect.left() + radius) {
+                    if (firstTab.left() < tabFrame->rect.left() + radius)
                         roundTopLeft = false;
-                    }
-                    if (lastTab.right() > tabFrame->rect.right() - radius) {
+                    if (lastTab.right() > tabFrame->rect.right() - radius)
                         roundTopRight = false;
-                    }
                 }
             }
 
