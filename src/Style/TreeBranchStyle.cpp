@@ -122,11 +122,11 @@ QPalette TreeBranchStyle::standardPalette() const {
 }
 
 /**
- * @brief Draws crisp 1px branch lines and open-backed chevron indicators for QTreeView items.
+ * @brief Draws crisp 1px branch lines, open-backed chevron indicators, and header sort arrows for QTreeView.
  * @param element Style primitive element identifier.
- * @param option Style option containing branch state flags and geometry.
+ * @param option Style option containing branch or header state flags and geometry.
  * @param painter Painter used for rendering.
- * @param widget Target QTreeView widget.
+ * @param widget Target widget.
  */
 void TreeBranchStyle::drawPrimitive(const PrimitiveElement element, const QStyleOption *option, QPainter *painter,
                                     const QWidget *widget) const {
@@ -142,7 +142,7 @@ void TreeBranchStyle::drawPrimitive(const PrimitiveElement element, const QStyle
         painter->save();
 
         const QPalette &pal = widget ? widget->palette() : option->palette;
-        const int centerX = option->rect.left() + 8;
+        const int centerX = option->rect.left() + (isRootColumn ? 11 : 8);
         const int centerY = option->rect.top() + option->rect.height() / 2;
 
         QColor lineColor = pal.color(QPalette::Text);
@@ -199,15 +199,135 @@ void TreeBranchStyle::drawPrimitive(const PrimitiveElement element, const QStyle
         return;
     }
 
+    if (element == PE_IndicatorHeaderArrow && option) {
+        const auto *hdr = qstyleoption_cast<const QStyleOptionHeader *>(option);
+        const bool sortUp = hdr
+                                ? hdr->sortIndicator == QStyleOptionHeader::SortUp
+                                : (option->state & State_UpArrow);
+
+        painter->save();
+        painter->setRenderHint(QPainter::Antialiasing, true);
+
+        const QPalette &pal = widget ? widget->palette() : option->palette;
+        const QRectF r(option->rect);
+        const qreal cx = r.center().x();
+        const qreal cy = r.center().y();
+
+        QPainterPath chevron;
+        if (sortUp) {
+            chevron.moveTo(cx - 3.5, cy + 1.75);
+            chevron.lineTo(cx, cy - 2.0);
+            chevron.lineTo(cx + 3.5, cy + 1.75);
+        } else {
+            chevron.moveTo(cx - 3.5, cy - 1.75);
+            chevron.lineTo(cx, cy + 2.0);
+            chevron.lineTo(cx + 3.5, cy - 1.75);
+        }
+
+        QColor arrowColor = pal.color(QPalette::Text);
+        arrowColor.setAlpha(190);
+        const QPen arrowPen(arrowColor, 1.5, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin);
+        painter->setBrush(Qt::NoBrush);
+        painter->setPen(arrowPen);
+        painter->drawPath(chevron);
+        painter->restore();
+        return;
+    }
+
     if (const QStyle *s = baseStyle())
         s->drawPrimitive(element, option, painter, widget);
 }
 
 /**
- * @brief Forwards control rendering to the underlying style.
+ * @brief Renders unified QHeaderView sections, labels, empty header area, and sort indicators for QTreeView.
  */
 void TreeBranchStyle::drawControl(const ControlElement element, const QStyleOption *option, QPainter *painter,
                                   const QWidget *widget) const {
+    if (element == CE_Header) {
+        if (const auto *hdr = qstyleoption_cast<const QStyleOptionHeader *>(option);
+            hdr && hdr->orientation == Qt::Horizontal) {
+            drawControl(CE_HeaderSection, hdr, painter, widget);
+
+            QStyleOptionHeader labelOpt = *hdr;
+            labelOpt.rect = subElementRect(SE_HeaderLabel, hdr, widget);
+            drawControl(CE_HeaderLabel, &labelOpt, painter, widget);
+
+            if (hdr->sortIndicator != QStyleOptionHeader::None) {
+                QStyleOptionHeader arrowOpt = *hdr;
+                arrowOpt.rect = subElementRect(SE_HeaderArrow, hdr, widget);
+                drawPrimitive(PE_IndicatorHeaderArrow, &arrowOpt, painter, widget);
+            }
+            return;
+        }
+    }
+
+    if (element == CE_HeaderSection || element == CE_HeaderEmptyArea) {
+        const auto *hdr = qstyleoption_cast<const QStyleOptionHeader *>(option);
+        if (!hdr || hdr->orientation == Qt::Horizontal) {
+            painter->save();
+            painter->setRenderHint(QPainter::Antialiasing, false);
+
+            const QPalette &pal = widget ? widget->palette() : option->palette;
+            const QColor baseColor = pal.color(QPalette::Base);
+            const bool isDark = baseColor.lightness() < 128;
+
+            painter->fillRect(option->rect, baseColor);
+
+            QColor tintColor;
+            if (element == CE_HeaderSection && (option->state & State_Enabled) && (option->state & State_Sunken)) {
+                tintColor = isDark ? QColor(255, 255, 255, 28) : QColor(0, 0, 0, 22);
+            } else if (element == CE_HeaderSection && (option->state & State_Enabled) && (
+                           option->state & State_MouseOver)) {
+                tintColor = isDark ? QColor(255, 255, 255, 20) : QColor(0, 0, 0, 14);
+            } else {
+                tintColor = isDark ? QColor(255, 255, 255, 12) : QColor(0, 0, 0, 8);
+            }
+            painter->fillRect(option->rect, tintColor);
+
+            const QColor bottomBorder = isDark ? QColor(255, 255, 255, 50) : QColor(0, 0, 0, 45);
+            painter->setPen(QPen(bottomBorder, 1));
+            painter->drawLine(option->rect.left(), option->rect.bottom(),
+                              option->rect.right(), option->rect.bottom());
+
+            if (element == CE_HeaderSection && hdr) {
+                bool atOuterEdge = false;
+                if (const auto *headerView = qobject_cast<const QHeaderView *>(widget)) {
+                    atOuterEdge = hdr->direction == Qt::RightToLeft
+                                      ? hdr->rect.left() <= headerView->rect().left() + 1
+                                      : hdr->rect.right() >= headerView->rect().right() - 1;
+                } else {
+                    atOuterEdge = hdr->position == QStyleOptionHeader::End ||
+                                  hdr->position == QStyleOptionHeader::OnlyOneSection;
+                }
+
+                if (!atOuterEdge) {
+                    const QColor sepColor = isDark ? QColor(255, 255, 255, 35) : QColor(0, 0, 0, 30);
+                    painter->setPen(QPen(sepColor, 1));
+                    const int x = hdr->direction == Qt::RightToLeft ? hdr->rect.left() : hdr->rect.right();
+                    painter->drawLine(x, hdr->rect.top(), x, hdr->rect.bottom() - 1);
+                }
+            }
+
+            painter->restore();
+            return;
+        }
+    }
+
+    if (element == CE_HeaderLabel) {
+        if (const auto *hdr = qstyleoption_cast<const QStyleOptionHeader *>(option);
+            hdr && hdr->orientation == Qt::Horizontal) {
+            if (const QStyle *s = baseStyle()) {
+                QStyleOptionHeader labelOpt = *hdr;
+                const QPalette &pal = widget ? widget->palette() : hdr->palette;
+                const QColor txtColor = pal.color(QPalette::Text);
+                labelOpt.palette.setColor(QPalette::ButtonText, txtColor);
+                labelOpt.palette.setColor(QPalette::WindowText, txtColor);
+                s->drawControl(CE_HeaderLabel, &labelOpt, painter, widget);
+                return;
+            }
+        }
+    }
+
     if (const QStyle *s = baseStyle())
         s->drawControl(element, option, painter, widget);
 }
@@ -262,13 +382,22 @@ int TreeBranchStyle::pixelMetric(const PixelMetric metric, const QStyleOption *o
 }
 
 /**
- * @brief Forwards contents size computation to the underlying style.
+ * @brief Ensures horizontal header sections have the same comfortable height as TableView headers.
  */
 QSize TreeBranchStyle::sizeFromContents(const ContentsType ct, const QStyleOption *opt,
                                         const QSize &contentsSize, const QWidget *w) const {
-    if (const QStyle *s = baseStyle())
-        return s->sizeFromContents(ct, opt, contentsSize, w);
-    return contentsSize;
+    QSize s = contentsSize;
+    if (const QStyle *sBase = baseStyle())
+        s = sBase->sizeFromContents(ct, opt, contentsSize, w);
+
+    if (ct == CT_HeaderSection) {
+        if (const auto *hdr = qstyleoption_cast<const QStyleOptionHeader *>(opt);
+            hdr && hdr->orientation == Qt::Horizontal) {
+            s.setHeight(qMax(s.height(), hdr->fontMetrics.height() + 10));
+        }
+    }
+
+    return s;
 }
 
 /**
