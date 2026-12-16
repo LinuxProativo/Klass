@@ -3,6 +3,7 @@
  * @brief Implementation of TreeStyler.
  */
 
+#include <QApplication>
 #include <QChildEvent>
 #include <QHeaderView>
 #include <QMetaObject>
@@ -28,6 +29,7 @@ TreeStyler *TreeStyler::apply(QTreeView *tree, const qreal radius, const int pad
         existing->radius = radius;
         existing->padding = qMax(0, padding);
         existing->borderColor = borderColor;
+        existing->applySelectionPalette();
         if (existing->delegate) {
             existing->delegate->setPadding(existing->padding);
             tree->doItemsLayout();
@@ -64,6 +66,8 @@ TreeStyler::TreeStyler(QTreeView *tree, const qreal radius, const int padding, c
         tree->viewport()->setAutoFillBackground(true);
     }
 
+    applySelectionPalette();
+
     auto *treeStyle = new TreeBranchStyle(tree->style(), this);
     tree->setStyle(treeStyle);
     if (tree->header())
@@ -90,6 +94,39 @@ TreeStyler::TreeStyler(QTreeView *tree, const qreal radius, const int padding, c
 }
 
 /**
+ * @brief Applies 50% transparency to QPalette::Highlight and aligns QPalette::HighlightedText with QPalette::Text.
+ */
+void TreeStyler::applySelectionPalette() {
+    if (!tree || updatingPalette)
+        return;
+
+    const QPalette appPal = QApplication::palette(tree);
+    QPalette pal = tree->palette();
+    bool changed = false;
+
+    for (const QPalette::ColorGroup group: {QPalette::Active, QPalette::Inactive, QPalette::Disabled}) {
+        QColor highlight = appPal.color(group, QPalette::Highlight);
+        highlight.setAlpha(group == QPalette::Active ? 100 : qMin(highlight.alpha(), 100));
+        if (pal.color(group, QPalette::Highlight) != highlight) {
+            pal.setColor(group, QPalette::Highlight, highlight);
+            changed = true;
+        }
+
+        if (const QColor text = pal.color(group, QPalette::Text);
+            pal.color(group, QPalette::HighlightedText) != text) {
+            pal.setColor(group, QPalette::HighlightedText, text);
+            changed = true;
+        }
+    }
+
+    if (changed) {
+        updatingPalette = true;
+        tree->setPalette(pal);
+        updatingPalette = false;
+    }
+}
+
+/**
  * @brief Synchronizes overlay geometry, visibility, and Z-order across tree and child widget events.
  * @param watched Object that received the event.
  * @param event Event instance being processed.
@@ -98,11 +135,17 @@ TreeStyler::TreeStyler(QTreeView *tree, const qreal radius, const int padding, c
 bool TreeStyler::eventFilter(QObject *watched, QEvent *event) {
     if (watched == tree) {
         switch (event->type()) {
+            case QEvent::PaletteChange:
+            case QEvent::ApplicationPaletteChange:
+                applySelectionPalette();
+                updateOverlay();
+                if (overlay)
+                    overlay->update();
+                break;
             case QEvent::Resize:
             case QEvent::Show:
             case QEvent::LayoutRequest:
             case QEvent::ParentChange:
-            case QEvent::PaletteChange:
             case QEvent::ZOrderChange:
                 updateOverlay();
                 if (overlay)

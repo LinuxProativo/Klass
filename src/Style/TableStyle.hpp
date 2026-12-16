@@ -86,6 +86,8 @@ public:
 private:
     [[nodiscard]] QStyle *baseStyle() const;
 
+    void drawItemBackground(const QStyleOption *option, QPainter *painter, const QWidget *widget) const;
+
     QPointer<QStyle> base{};
 };
 

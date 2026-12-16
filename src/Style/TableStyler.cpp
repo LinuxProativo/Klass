@@ -3,6 +3,7 @@
  * @brief Implementation of TableStyler.
  */
 
+#include <QApplication>
 #include <QEvent>
 #include <QHeaderView>
 #include <QMetaObject>
@@ -26,6 +27,7 @@ TableStyler *TableStyler::apply(QTableView *table, const qreal radius, const QCo
                                                          Qt::FindDirectChildrenOnly)) {
         existing->radius = radius;
         existing->borderColor = borderColor;
+        existing->applySelectionPalette();
         if (existing->overlay) {
             existing->overlay->setRadius(radius);
             existing->overlay->setBorderColor(borderColor);
@@ -76,6 +78,8 @@ TableStyler::TableStyler(QTableView *table, const qreal radius, const QColor &bo
         table->viewport()->setAutoFillBackground(true);
     }
 
+    applySelectionPalette();
+
     auto *tableStyle = new TableStyle(table->style(), this);
     table->setStyle(tableStyle);
     if (table->horizontalHeader())
@@ -101,6 +105,39 @@ TableStyler::TableStyler(QTableView *table, const qreal radius, const QColor &bo
 }
 
 /**
+ * @brief Applies 50% transparency to QPalette::Highlight and aligns QPalette::HighlightedText with QPalette::Text.
+ */
+void TableStyler::applySelectionPalette() {
+    if (!table || updatingPalette)
+        return;
+
+    const QPalette appPal = QApplication::palette(table);
+    QPalette pal = table->palette();
+    bool changed = false;
+
+    for (const QPalette::ColorGroup group: {QPalette::Active, QPalette::Inactive, QPalette::Disabled}) {
+        QColor highlight = appPal.color(group, QPalette::Highlight);
+        highlight.setAlpha(group == QPalette::Active ? 60 : qMin(highlight.alpha(), 60));
+        if (pal.color(group, QPalette::Highlight) != highlight) {
+            pal.setColor(group, QPalette::Highlight, highlight);
+            changed = true;
+        }
+
+        if (const QColor text = pal.color(group, QPalette::Text);
+            pal.color(group, QPalette::HighlightedText) != text) {
+            pal.setColor(group, QPalette::HighlightedText, text);
+            changed = true;
+        }
+    }
+
+    if (changed) {
+        updatingPalette = true;
+        table->setPalette(pal);
+        updatingPalette = false;
+    }
+}
+
+/**
  * @brief Synchronizes overlay geometry, visibility, and Z-order across table and child widget events.
  * @param watched Object that received the event.
  * @param event Event instance being processed.
@@ -109,11 +146,17 @@ TableStyler::TableStyler(QTableView *table, const qreal radius, const QColor &bo
 bool TableStyler::eventFilter(QObject *watched, QEvent *event) {
     if (watched == table) {
         switch (event->type()) {
+            case QEvent::PaletteChange:
+            case QEvent::ApplicationPaletteChange:
+                applySelectionPalette();
+                updateOverlay();
+                if (overlay)
+                    overlay->update();
+                break;
             case QEvent::Resize:
             case QEvent::Show:
             case QEvent::LayoutRequest:
             case QEvent::ParentChange:
-            case QEvent::PaletteChange:
             case QEvent::ZOrderChange:
                 updateOverlay();
                 if (overlay)

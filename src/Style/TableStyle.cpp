@@ -34,6 +34,40 @@ QStyle *TableStyle::baseStyle() const {
 }
 
 /**
+ * @brief Draws the item background with 50% transparent selection highlight.
+ * @param option Style option containing state flags, palette, and geometry.
+ * @param painter Painter used for rendering.
+ * @param widget Target widget.
+ */
+void TableStyle::drawItemBackground(const QStyleOption *option, QPainter *painter, const QWidget *widget) const {
+    painter->save();
+
+    const auto *vopt = qstyleoption_cast<const QStyleOptionViewItem *>(option);
+    if (vopt && vopt->backgroundBrush.style() != Qt::NoBrush)
+        painter->fillRect(option->rect, vopt->backgroundBrush);
+
+    if (option->state & State_MouseOver) {
+        if (const QStyle *s = baseStyle()) {
+            QStyleOptionViewItem hoverOpt = vopt ? *vopt : QStyleOptionViewItem();
+            if (!vopt)
+                static_cast<QStyleOption &>(hoverOpt) = *option;
+            hoverOpt.state &= ~State_Selected;
+            hoverOpt.backgroundBrush = Qt::NoBrush;
+            s->drawPrimitive(PE_PanelItemViewItem, &hoverOpt, painter, widget);
+        }
+    }
+
+    const QPalette::ColorGroup cg = !(option->state & State_Enabled) ? QPalette::Disabled
+                                    : (option->state & State_Active) ? QPalette::Active
+                                                                     : QPalette::Inactive;
+    QColor selColor = option->palette.color(cg, QPalette::Highlight);
+    selColor.setAlpha(cg == QPalette::Active ? 100 : qMin(selColor.alpha(), 100));
+    painter->fillRect(option->rect, selColor);
+
+    painter->restore();
+}
+
+/**
  * @brief Forwards widget polishing to the underlying style.
  */
 void TableStyle::polish(QWidget *widget) {
@@ -120,7 +154,7 @@ QPalette TableStyle::standardPalette() const {
 }
 
 /**
- * @brief Draws header sort chevrons and optional horizontal row grid lines.
+ * @brief Draws header sort chevrons, translucent item selection, and optional horizontal row grid lines.
  * @param element Style primitive element identifier.
  * @param option Style option containing state flags and geometry.
  * @param painter Painter used for rendering.
@@ -162,8 +196,11 @@ void TableStyle::drawPrimitive(const PrimitiveElement element, const QStyleOptio
     }
 
     if (element == PE_PanelItemViewItem && option) {
-        if (const QStyle *s = baseStyle())
+        if (option->state & State_Selected) {
+            drawItemBackground(option, painter, widget);
+        } else if (const QStyle *s = baseStyle()) {
             s->drawPrimitive(element, option, painter, widget);
+        }
 
         if (widget && widget->property("__tableHorizontalGrid").toBool()) {
             const QPalette &pal = widget->palette();
@@ -194,8 +231,18 @@ void TableStyle::drawPrimitive(const PrimitiveElement element, const QStyleOptio
 void TableStyle::drawControl(const ControlElement element, const QStyleOption *option, QPainter *painter,
                              const QWidget *widget) const {
     if (element == CE_ItemViewItem && option) {
-        if (const QStyle *s = baseStyle())
+        if (const auto *vopt = qstyleoption_cast<const QStyleOptionViewItem *>(option);
+            vopt && vopt->state & State_Selected) {
+            drawItemBackground(vopt, painter, widget);
+
+            QStyleOptionViewItem contentOpt(*vopt);
+            contentOpt.state &= ~(State_Selected | State_MouseOver);
+            contentOpt.backgroundBrush = Qt::NoBrush;
+            if (const QStyle *s = baseStyle())
+                s->drawControl(element, &contentOpt, painter, widget);
+        } else if (const QStyle *s = baseStyle()) {
             s->drawControl(element, option, painter, widget);
+        }
 
         if (widget && widget->property("__tableHorizontalGrid").toBool()) {
             const QPalette &pal = widget->palette();

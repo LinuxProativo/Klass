@@ -35,6 +35,42 @@ QStyle *TreeBranchStyle::baseStyle() const {
 }
 
 /**
+ * @brief Draws the item background with 50% transparent selection highlight.
+ * @param option Style option containing state flags, palette, and geometry.
+ * @param painter Painter used for rendering.
+ * @param widget Target widget.
+ */
+void TreeBranchStyle::drawItemBackground(const QStyleOption *option, QPainter *painter, const QWidget *widget) const {
+    painter->save();
+
+    const auto *vopt = qstyleoption_cast<const QStyleOptionViewItem *>(option);
+    if (vopt && vopt->backgroundBrush.style() != Qt::NoBrush)
+        painter->fillRect(option->rect, vopt->backgroundBrush);
+
+    if (option->state & State_MouseOver) {
+        if (const QStyle *s = baseStyle()) {
+            QStyleOptionViewItem hoverOpt = vopt ? *vopt : QStyleOptionViewItem();
+            if (!vopt)
+                static_cast<QStyleOption &>(hoverOpt) = *option;
+            hoverOpt.state &= ~State_Selected;
+            hoverOpt.backgroundBrush = Qt::NoBrush;
+            s->drawPrimitive(PE_PanelItemViewItem, &hoverOpt, painter, widget);
+        }
+    }
+
+    const QPalette::ColorGroup cg = !(option->state & State_Enabled)
+                                        ? QPalette::Disabled
+                                        : option->state & State_Active
+                                              ? QPalette::Active
+                                              : QPalette::Inactive;
+    QColor selColor = option->palette.color(cg, QPalette::Highlight);
+    selColor.setAlpha(cg == QPalette::Active ? 100 : qMin(selColor.alpha(), 100));
+    painter->fillRect(option->rect, selColor);
+
+    painter->restore();
+}
+
+/**
  * @brief Forwards widget polishing to the underlying style.
  */
 void TreeBranchStyle::polish(QWidget *widget) {
@@ -122,7 +158,7 @@ QPalette TreeBranchStyle::standardPalette() const {
 }
 
 /**
- * @brief Draws crisp 1px branch lines, open-backed chevron indicators, and header sort arrows for QTreeView.
+ * @brief Draws crisp 1px branch lines, open-backed chevron indicators, translucent selection, and header sort arrows.
  * @param element Style primitive element identifier.
  * @param option Style option containing branch or header state flags and geometry.
  * @param painter Painter used for rendering.
@@ -130,6 +166,15 @@ QPalette TreeBranchStyle::standardPalette() const {
  */
 void TreeBranchStyle::drawPrimitive(const PrimitiveElement element, const QStyleOption *option, QPainter *painter,
                                     const QWidget *widget) const {
+    if (element == PE_PanelItemViewItem && option) {
+        if (option->state & State_Selected) {
+            drawItemBackground(option, painter, widget);
+        } else if (const QStyle *s = baseStyle()) {
+            s->drawPrimitive(element, option, painter, widget);
+        }
+        return;
+    }
+
     if (element == PE_IndicatorBranch && option) {
         const bool isItem = option->state & State_Item;
         const bool hasChildren = option->state & State_Children;
@@ -239,10 +284,26 @@ void TreeBranchStyle::drawPrimitive(const PrimitiveElement element, const QStyle
 }
 
 /**
- * @brief Renders unified QHeaderView sections, labels, empty header area, and sort indicators for QTreeView.
+ * @brief Renders unified QHeaderView sections, labels, empty header area, sort indicators, and selected item panels.
  */
 void TreeBranchStyle::drawControl(const ControlElement element, const QStyleOption *option, QPainter *painter,
                                   const QWidget *widget) const {
+    if (element == CE_ItemViewItem && option) {
+        if (const auto *vopt = qstyleoption_cast<const QStyleOptionViewItem *>(option);
+            vopt && (vopt->state & State_Selected)) {
+            drawItemBackground(vopt, painter, widget);
+
+            QStyleOptionViewItem contentOpt(*vopt);
+            contentOpt.state &= ~(State_Selected | State_MouseOver);
+            contentOpt.backgroundBrush = Qt::NoBrush;
+            if (const QStyle *s = baseStyle())
+                s->drawControl(element, &contentOpt, painter, widget);
+        } else if (const QStyle *s = baseStyle()) {
+            s->drawControl(element, option, painter, widget);
+        }
+        return;
+    }
+
     if (element == CE_Header) {
         if (const auto *hdr = qstyleoption_cast<const QStyleOptionHeader *>(option);
             hdr && hdr->orientation == Qt::Horizontal) {
@@ -274,9 +335,10 @@ void TreeBranchStyle::drawControl(const ControlElement element, const QStyleOpti
             painter->fillRect(option->rect, baseColor);
 
             QColor tintColor;
-            if (element == CE_HeaderSection && (option->state & State_Enabled) && (option->state & State_Sunken)) {
+            if (element == CE_HeaderSection && option->state & State_Enabled && option->state & State_Sunken) {
                 tintColor = isDark ? QColor(255, 255, 255, 28) : QColor(0, 0, 0, 22);
-            } else if (element == CE_HeaderSection && (option->state & State_Enabled) && (option->state & State_MouseOver)) {
+            } else if (element == CE_HeaderSection && option->state & State_Enabled && option->state &
+                       State_MouseOver) {
                 tintColor = isDark ? QColor(255, 255, 255, 20) : QColor(0, 0, 0, 14);
             } else {
                 tintColor = isDark ? QColor(255, 255, 255, 12) : QColor(0, 0, 0, 8);

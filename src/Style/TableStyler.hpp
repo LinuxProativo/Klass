@@ -29,13 +29,15 @@ public:
 private:
     explicit TableStyler(QTableView *table, qreal radius, const QColor &borderColor);
 
+    void applySelectionPalette();
+
     void updateOverlay();
 
     QColor borderColor{};
     QPointer<QTableView> table{};
     QPointer<TableOverlay> overlay{};
     qreal radius = 5.0;
-    bool creatingOverlay = false;
+    bool creatingOverlay = false, updatingPalette = false;
 };
 
 #endif

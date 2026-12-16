@@ -3,6 +3,7 @@
  * @brief Implementation of TextEditStyler.
  */
 
+#include <QApplication>
 #include <QEvent>
 #include <QMetaObject>
 
@@ -39,6 +40,7 @@ TextEditStyler *TextEditStyler::apply(QTextEdit *edit, const qreal radius, const
         existing->m_radius = radius;
         existing->m_padding = qMax(0, padding);
         existing->m_borderColor = borderColor;
+        existing->applySelectionPalette();
         ScrollAreaMarginAccessor::setMargins(edit, existing->m_padding, existing->m_padding,
                                              existing->m_padding, existing->m_padding);
         if (existing->m_overlay) {
@@ -74,6 +76,8 @@ TextEditStyler::TextEditStyler(QTextEdit *edit, const qreal radius, const int pa
         m_edit->viewport()->setAutoFillBackground(true);
     }
 
+    applySelectionPalette();
+
     m_edit->setFrameShape(QFrame::NoFrame);
     m_edit->setLineWidth(0);
     m_edit->setMidLineWidth(0);
@@ -91,6 +95,39 @@ TextEditStyler::TextEditStyler(QTextEdit *edit, const qreal radius, const int pa
 }
 
 /**
+ * @brief Applies 50% transparency to QPalette::Highlight and aligns QPalette::HighlightedText with QPalette::Text.
+ */
+void TextEditStyler::applySelectionPalette() {
+    if (!m_edit || m_updatingPalette)
+        return;
+
+    const QPalette appPal = QApplication::palette(m_edit);
+    QPalette pal = m_edit->palette();
+    bool changed = false;
+
+    for (const QPalette::ColorGroup group: {QPalette::Active, QPalette::Inactive, QPalette::Disabled}) {
+        QColor highlight = appPal.color(group, QPalette::Highlight);
+        highlight.setAlpha(group == QPalette::Active ? 100 : qMin(highlight.alpha(), 100));
+        if (pal.color(group, QPalette::Highlight) != highlight) {
+            pal.setColor(group, QPalette::Highlight, highlight);
+            changed = true;
+        }
+
+        if (const QColor text = pal.color(group, QPalette::Text);
+            pal.color(group, QPalette::HighlightedText) != text) {
+            pal.setColor(group, QPalette::HighlightedText, text);
+            changed = true;
+        }
+    }
+
+    if (changed) {
+        m_updatingPalette = true;
+        m_edit->setPalette(pal);
+        m_updatingPalette = false;
+    }
+}
+
+/**
  * @brief Synchronizes overlay geometry, visibility, and Z-order across edit and child widget events.
  * @param watched Object that received the event.
  * @param event Event instance being processed.
@@ -99,11 +136,18 @@ TextEditStyler::TextEditStyler(QTextEdit *edit, const qreal radius, const int pa
 bool TextEditStyler::eventFilter(QObject *watched, QEvent *event) {
     if (watched == m_edit) {
         switch (event->type()) {
+            case QEvent::PaletteChange:
+            case QEvent::ApplicationPaletteChange:
+            case QEvent::StyleChange:
+                applySelectionPalette();
+                updateOverlay();
+                if (m_overlay)
+                    m_overlay->update();
+                break;
             case QEvent::Resize:
             case QEvent::Show:
             case QEvent::LayoutRequest:
             case QEvent::ParentChange:
-            case QEvent::PaletteChange:
             case QEvent::ZOrderChange:
                 updateOverlay();
                 if (m_overlay)

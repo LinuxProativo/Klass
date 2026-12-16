@@ -27,6 +27,8 @@ public:
 private:
     explicit TextEditStyler(QTextEdit *edit, qreal radius, int padding, const QColor &borderColor);
 
+    void applySelectionPalette();
+
     void updateOverlay();
 
     QPointer<QTextEdit> m_edit{};
@@ -35,6 +37,7 @@ private:
     int m_padding = 2;
     QColor m_borderColor;
     bool m_creatingOverlay = false;
+    bool m_updatingPalette = false;
 };
 
 #endif
