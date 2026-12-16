@@ -3,7 +3,8 @@
  * @brief Implementation of TreeStyler.
  */
 
-#include <QEvent>
+#include <QChildEvent>
+#include <QHeaderView>
 #include <QMetaObject>
 
 #include <TreeBranchStyle.hpp>
@@ -11,7 +12,7 @@
 #include "TreeStyler.hpp"
 
 /**
- * @brief Applies or updates the rounded border, corner overlay, and branch style on a QTreeView.
+ * @brief Applies or updates the rounded border, corner overlay, item padding, header style, and branch style on a QTreeView.
  * @param tree Target QTreeView instance.
  * @param radius Corner radius in pixels.
  * @param padding Inner horizontal item margin in pixels.
@@ -27,8 +28,8 @@ TreeStyler *TreeStyler::apply(QTreeView *tree, const qreal radius, const int pad
         existing->radius = radius;
         existing->padding = qMax(0, padding);
         existing->borderColor = borderColor;
-        if (auto *itemDel = dynamic_cast<TreeItemDelegate *>(existing->delegate.data())) {
-            itemDel->setPadding(existing->padding);
+        if (existing->delegate) {
+            existing->delegate->setPadding(existing->padding);
             tree->doItemsLayout();
         }
         if (existing->overlay) {
@@ -69,9 +70,8 @@ TreeStyler::TreeStyler(QTreeView *tree, const qreal radius, const int padding, c
         tree->header()->setStyle(treeStyle);
 
     if (!tree->itemDelegate() || tree->itemDelegate()->metaObject() == &QStyledItemDelegate::staticMetaObject) {
-        auto *itemDel = new TreeItemDelegate(tree, this->padding, this); //NOLINT
-        delegate = itemDel;
-        tree->setItemDelegate(itemDel);
+        delegate = new TreeItemDelegate(tree, this->padding, this);
+        tree->setItemDelegate(delegate);
     }
 
     tree->setFrameShape(QFrame::NoFrame);
@@ -109,13 +109,14 @@ bool TreeStyler::eventFilter(QObject *watched, QEvent *event) {
                     overlay->update();
                 break;
             case QEvent::ChildAdded:
-                if (QObject *child = dynamic_cast<QChildEvent *>(event)->child();
-                    child && child != overlay) {
-                    if (child->isWidgetType())
-                        child->installEventFilter(this);
-                    if (overlay) {
-                        overlay->raise();
-                        overlay->update();
+                if (const auto *childEvent = dynamic_cast<QChildEvent *>(event)) {
+                    if (QObject *child = childEvent->child(); child && child != overlay) {
+                        if (child->isWidgetType())
+                            child->installEventFilter(this);
+                        if (overlay) {
+                            overlay->raise();
+                            overlay->update();
+                        }
                     }
                 }
                 break;
