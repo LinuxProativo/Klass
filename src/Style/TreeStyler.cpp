@@ -14,17 +14,23 @@
  * @brief Applies or updates the rounded border, corner overlay, and branch style on a QTreeView.
  * @param tree Target QTreeView instance.
  * @param radius Corner radius in pixels.
+ * @param padding Inner horizontal item margin in pixels.
  * @param borderColor Optional explicit border color; invalid resolves automatically from palette.
  * @return Pointer to the active TreeStyler instance, or nullptr if @p tree is null.
  */
-TreeStyler *TreeStyler::apply(QTreeView *tree, const qreal radius, const QColor &borderColor) {
+TreeStyler *TreeStyler::apply(QTreeView *tree, const qreal radius, const int padding, const QColor &borderColor) {
     if (!tree)
         return nullptr;
 
     if (auto *existing = tree->findChild<TreeStyler *>(QStringLiteral("__roundedTreeStyler"),
                                                        Qt::FindDirectChildrenOnly)) {
         existing->radius = radius;
+        existing->padding = qMax(0, padding);
         existing->borderColor = borderColor;
+        if (auto *itemDel = dynamic_cast<TreeItemDelegate *>(existing->delegate.data())) {
+            itemDel->setPadding(existing->padding);
+            tree->doItemsLayout();
+        }
         if (existing->overlay) {
             existing->overlay->setRadius(radius);
             existing->overlay->setBorderColor(borderColor);
@@ -33,17 +39,18 @@ TreeStyler *TreeStyler::apply(QTreeView *tree, const qreal radius, const QColor 
         return existing;
     }
 
-    return new TreeStyler(tree, radius, borderColor);
+    return new TreeStyler(tree, radius, padding, borderColor);
 }
 
 /**
- * @brief Constructs the styler, configures Base background and branch style, and attaches the overlay.
+ * @brief Constructs the styler, configures Base background, padding delegate, branch/header style, and attaches the overlay.
  * @param tree Target QTreeView instance.
  * @param radius Corner radius in pixels.
+ * @param padding Inner horizontal item margin in pixels.
  * @param borderColor Optional explicit border color.
  */
-TreeStyler::TreeStyler(QTreeView *tree, const qreal radius, const QColor &borderColor) : QObject(tree),
-    borderColor(borderColor), tree(tree), radius(radius) {
+TreeStyler::TreeStyler(QTreeView *tree, const qreal radius, const int padding, const QColor &borderColor)
+    : QObject(tree), borderColor(borderColor), tree(tree), radius(radius), padding(qMax(0, padding)) {
     setObjectName(QStringLiteral("__roundedTreeStyler"));
 
     tree->setAttribute(Qt::WA_StaticContents, false);
@@ -56,7 +63,17 @@ TreeStyler::TreeStyler(QTreeView *tree, const qreal radius, const QColor &border
         tree->viewport()->setAutoFillBackground(true);
     }
 
-    tree->setStyle(new TreeBranchStyle(tree->style(), this));
+    auto *treeStyle = new TreeBranchStyle(tree->style(), this);
+    tree->setStyle(treeStyle);
+    if (tree->header())
+        tree->header()->setStyle(treeStyle);
+
+    if (!tree->itemDelegate() || tree->itemDelegate()->metaObject() == &QStyledItemDelegate::staticMetaObject) {
+        auto *itemDel = new TreeItemDelegate(tree, this->padding, this); //NOLINT
+        delegate = itemDel;
+        tree->setItemDelegate(itemDel);
+    }
+
     tree->setFrameShape(QFrame::NoFrame);
     tree->setLineWidth(0);
     tree->setMidLineWidth(0);
