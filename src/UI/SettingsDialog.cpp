@@ -100,22 +100,9 @@ SettingsDialog::SettingsDialog(QWidget *parent) : Dialog(parent, Qt::Application
     // downloadMethodCombo->addItem(QStringLiteral("wget")); // TODO Add support
     // downloadMethodCombo->addItem(QStringLiteral("aria2c")); // TODO Add support
 
-    if (const int methodIdx = downloadMethodCombo->findText(adminConfigManager->downloadCommand()); methodIdx != -1)
-        downloadMethodCombo->setCurrentIndex(methodIdx);
-
     extraParamsLabel = new QLabel(tr("Extra Parameters:"), downloadCommandsGroup);
     extraParamsEdit = new QLineEdit(downloadCommandsGroup);
     extraParamsEdit->setPlaceholderText(tr("e.g. -c --timeout=30"));
-    extraParamsEdit->setText(adminConfigManager->downloadExtraParams());
-
-    const bool isExternal = (downloadMethodCombo->currentIndex() != 0);
-    extraParamsLabel->setEnabled(isExternal);
-    extraParamsEdit->setEnabled(isExternal);
-
-    connect(downloadMethodCombo, QOverload<int>::of(&QComboBox::currentIndexChanged), this,
-            &SettingsDialog::onDownloadMethodChanged);
-    connect(extraParamsEdit, &QLineEdit::editingFinished, this,
-            [this] { onExtraParamsChanged(extraParamsEdit->text()); });
 
     downloadCommandsLayout = new QVBoxLayout(downloadCommandsGroup);
     downloadCommandsLayout->addWidget(downloadMethodLabel);
@@ -132,22 +119,11 @@ SettingsDialog::SettingsDialog(QWidget *parent) : Dialog(parent, Qt::Application
     verificationGroup = new QGroupBox(tr("Verifications"), adminTab);
 
     verifySignatureCB = new QCheckBox(tr("Enable signature verification"), verificationGroup);
-    verifySignatureCB->setChecked(adminConfigManager->verifySignature());
-    connect(verifySignatureCB, &QCheckBox::toggled, this, &SettingsDialog::onVerifySignatureToggled);
-
     verifyChecksumCB = new QCheckBox(tr("Enable checksum verification"), verificationGroup);
-    verifyChecksumCB->setChecked(adminConfigManager->verifyChecksum());
-    connect(verifyChecksumCB, &QCheckBox::toggled, this, &SettingsDialog::onVerifyChecksumToggled);
 
     preferredChecksumLabel = new QLabel(tr("Preferred Algorithm:"), verificationGroup);
     checksumComboBox = new QComboBox(verificationGroup);
     checksumComboBox->addItem(QStringLiteral("MD5"));
-    checksumComboBox->setCurrentText(adminConfigManager->preferredChecksum());
-
-    preferredChecksumLabel->setEnabled(verifyChecksumCB->isChecked());
-    checksumComboBox->setEnabled(verifyChecksumCB->isChecked());
-
-    connect(checksumComboBox, &QComboBox::currentTextChanged, this, &SettingsDialog::onPreferredChecksumChanged);
 
     checksumSelectLayout = new QHBoxLayout();
     checksumSelectLayout->addWidget(preferredChecksumLabel);
@@ -161,8 +137,6 @@ SettingsDialog::SettingsDialog(QWidget *parent) : Dialog(parent, Qt::Application
 
     cacheGroup = new QGroupBox(tr("Package Cache Options"), adminTab);
     keepCacheCB = new QCheckBox(tr("Keep downloaded package files (.txz) in cache"), cacheGroup);
-    keepCacheCB->setChecked(adminConfigManager->keepCache());
-    connect(keepCacheCB, &QCheckBox::toggled, this, &SettingsDialog::onKeepCacheToggled);
 
     cacheLayout = new QVBoxLayout(cacheGroup);
     cacheLayout->addWidget(keepCacheCB);
@@ -181,6 +155,16 @@ SettingsDialog::SettingsDialog(QWidget *parent) : Dialog(parent, Qt::Application
     addPostInstallTask(tr("Generate initrd for generic kernel"), PostInstallTask::GenerateInitrd);
     addPostInstallTask(tr("Reinstall VirtualBox kernel modules"), PostInstallTask::ReinstallVBoxModules);
 
+    syncAdminWidgets();
+
+    connect(downloadMethodCombo, QOverload<int>::of(&QComboBox::currentIndexChanged), this,
+            &SettingsDialog::onDownloadMethodChanged);
+    connect(extraParamsEdit, &QLineEdit::editingFinished, this,
+            [this] { onExtraParamsChanged(extraParamsEdit->text()); });
+    connect(verifySignatureCB, &QCheckBox::toggled, this, &SettingsDialog::onVerifySignatureToggled);
+    connect(verifyChecksumCB, &QCheckBox::toggled, this, &SettingsDialog::onVerifyChecksumToggled);
+    connect(checksumComboBox, &QComboBox::currentTextChanged, this, &SettingsDialog::onPreferredChecksumChanged);
+    connect(keepCacheCB, &QCheckBox::toggled, this, &SettingsDialog::onKeepCacheToggled);
     connect(postInstallList, &QListWidget::itemChanged, this, &SettingsDialog::onPostInstallItemChanged);
 
     postInstallLayout = new QVBoxLayout(postInstallGroup);
@@ -207,6 +191,57 @@ SettingsDialog::SettingsDialog(QWidget *parent) : Dialog(parent, Qt::Application
 SettingsDialog::~SettingsDialog() {
     delete adminConfigManager;
     delete settingsManager;
+}
+
+/**
+ * @brief Reloads /etc/klass/klass.conf after helper confirmation and updates all administrative widgets.
+ */
+void SettingsDialog::syncAdminConfig() const {
+    adminConfigManager->load();
+    syncAdminWidgets();
+}
+
+/**
+ * @brief Synchronizes administrative UI controls with the persisted adminConfigManager state without emitting signals.
+ */
+void SettingsDialog::syncAdminWidgets() const {
+    {
+        const QSignalBlocker b1(downloadMethodCombo);
+        const QSignalBlocker b2(extraParamsEdit);
+        if (const int methodIdx = downloadMethodCombo->findText(adminConfigManager->downloadCommand()); methodIdx != -1)
+            downloadMethodCombo->setCurrentIndex(methodIdx);
+        else
+            downloadMethodCombo->setCurrentIndex(0);
+
+        extraParamsEdit->setText(adminConfigManager->downloadExtraParams());
+        const bool isExternal = downloadMethodCombo->currentIndex() != 0;
+        extraParamsLabel->setEnabled(isExternal);
+        extraParamsEdit->setEnabled(isExternal);
+    }
+
+    {
+        const QSignalBlocker b1(verifySignatureCB);
+        const QSignalBlocker b2(verifyChecksumCB);
+        const QSignalBlocker b3(checksumComboBox);
+        const QSignalBlocker b4(keepCacheCB);
+
+        verifySignatureCB->setChecked(adminConfigManager->verifySignature());
+        verifyChecksumCB->setChecked(adminConfigManager->verifyChecksum());
+        preferredChecksumLabel->setEnabled(verifyChecksumCB->isChecked());
+        checksumComboBox->setEnabled(verifyChecksumCB->isChecked());
+        checksumComboBox->setCurrentText(adminConfigManager->preferredChecksum());
+        keepCacheCB->setChecked(adminConfigManager->keepCache());
+    }
+
+    {
+        const QSignalBlocker bList(postInstallList);
+        for (int i = 0; i < postInstallList->count(); ++i) {
+            if (QListWidgetItem *item = postInstallList->item(i)) {
+                const auto task = static_cast<PostInstallTask>(item->data(Qt::UserRole).toInt());
+                item->setCheckState(adminConfigManager->postInstallTask(task) ? Qt::Checked : Qt::Unchecked);
+            }
+        }
+    }
 }
 
 /**
@@ -305,14 +340,14 @@ void SettingsDialog::onAttachTestingToggled(const bool checked) {
  * @param index Index of the selected command.
  */
 void SettingsDialog::onDownloadMethodChanged(const int index) {
-    const bool isExternal = index != 0;
-    extraParamsLabel->setEnabled(isExternal);
-    extraParamsEdit->setEnabled(isExternal);
-    if (!isExternal)
-        adminConfigManager->setDownloadCommand(QStringLiteral("Native"));
-    else
-        adminConfigManager->setDownloadCommand(downloadMethodCombo->currentText());
-    emit adminConfigSaveRequested(adminConfigManager->serializePayload());
+    const QString cmd = index == 0 ? QStringLiteral("Native") : downloadMethodCombo->itemText(index);
+    if (cmd == adminConfigManager->downloadCommand())
+        return;
+
+    AdminConfigManager candidate = *adminConfigManager;
+    candidate.setDownloadCommand(cmd);
+    syncAdminWidgets();
+    emit adminConfigSaveRequested(candidate.serializePayload());
 }
 
 /**
@@ -320,8 +355,14 @@ void SettingsDialog::onDownloadMethodChanged(const int index) {
  * @param params The raw arguments string.
  */
 void SettingsDialog::onExtraParamsChanged(const QString &params) {
-    adminConfigManager->setDownloadExtraParams(params.trimmed());
-    emit adminConfigSaveRequested(adminConfigManager->serializePayload());
+    const QString trimmed = params.trimmed();
+    if (trimmed == adminConfigManager->downloadExtraParams())
+        return;
+
+    AdminConfigManager candidate = *adminConfigManager;
+    candidate.setDownloadExtraParams(trimmed);
+    syncAdminWidgets();
+    emit adminConfigSaveRequested(candidate.serializePayload());
 }
 
 /**
@@ -329,8 +370,13 @@ void SettingsDialog::onExtraParamsChanged(const QString &params) {
  * @param checked True if enabled, false otherwise.
  */
 void SettingsDialog::onVerifySignatureToggled(const bool checked) {
-    adminConfigManager->setVerifySignature(checked);
-    emit adminConfigSaveRequested(adminConfigManager->serializePayload());
+    if (checked == adminConfigManager->verifySignature())
+        return;
+
+    AdminConfigManager candidate = *adminConfigManager;
+    candidate.setVerifySignature(checked);
+    syncAdminWidgets();
+    emit adminConfigSaveRequested(candidate.serializePayload());
 }
 
 /**
@@ -338,10 +384,13 @@ void SettingsDialog::onVerifySignatureToggled(const bool checked) {
  * @param checked True if enabled, false otherwise.
  */
 void SettingsDialog::onVerifyChecksumToggled(const bool checked) {
-    preferredChecksumLabel->setEnabled(checked);
-    checksumComboBox->setEnabled(checked);
-    adminConfigManager->setVerifyChecksum(checked);
-    emit adminConfigSaveRequested(adminConfigManager->serializePayload());
+    if (checked == adminConfigManager->verifyChecksum())
+        return;
+
+    AdminConfigManager candidate = *adminConfigManager;
+    candidate.setVerifyChecksum(checked);
+    syncAdminWidgets();
+    emit adminConfigSaveRequested(candidate.serializePayload());
 }
 
 /**
@@ -349,8 +398,13 @@ void SettingsDialog::onVerifyChecksumToggled(const bool checked) {
  * @param checksum The selected checksum algorithm name.
  */
 void SettingsDialog::onPreferredChecksumChanged(const QString &checksum) {
-    adminConfigManager->setPreferredChecksum(checksum);
-    emit adminConfigSaveRequested(adminConfigManager->serializePayload());
+    if (checksum == adminConfigManager->preferredChecksum())
+        return;
+
+    AdminConfigManager candidate = *adminConfigManager;
+    candidate.setPreferredChecksum(checksum);
+    syncAdminWidgets();
+    emit adminConfigSaveRequested(candidate.serializePayload());
 }
 
 /**
@@ -358,8 +412,13 @@ void SettingsDialog::onPreferredChecksumChanged(const QString &checksum) {
  * @param checked True if cache should be preserved, false if cache should be cleaned after installation.
  */
 void SettingsDialog::onKeepCacheToggled(const bool checked) {
-    adminConfigManager->setKeepCache(checked);
-    emit adminConfigSaveRequested(adminConfigManager->serializePayload());
+    if (checked == adminConfigManager->keepCache())
+        return;
+
+    AdminConfigManager candidate = *adminConfigManager;
+    candidate.setKeepCache(checked);
+    syncAdminWidgets();
+    emit adminConfigSaveRequested(candidate.serializePayload());
 }
 
 /**
@@ -371,7 +430,11 @@ void SettingsDialog::onPostInstallItemChanged(const QListWidgetItem *item) {
 
     const auto task = static_cast<PostInstallTask>(item->data(Qt::UserRole).toInt());
     const bool isChecked = (item->checkState() == Qt::Checked);
+    if (isChecked == adminConfigManager->postInstallTask(task))
+        return;
 
-    adminConfigManager->setPostInstallTask(task, isChecked);
-    emit adminConfigSaveRequested(adminConfigManager->serializePayload());
+    AdminConfigManager candidate = *adminConfigManager;
+    candidate.setPostInstallTask(task, isChecked);
+    syncAdminWidgets();
+    emit adminConfigSaveRequested(candidate.serializePayload());
 }

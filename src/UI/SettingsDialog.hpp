@@ -34,12 +34,16 @@ public:
 
     ~SettingsDialog() override;
 
+    void syncAdminConfig() const;
+
 signals:
     void settingsChanged();
 
     void adminConfigSaveRequested(const QString &payload);
 
 private:
+    void syncAdminWidgets() const;
+
     void onAutostartToggled(bool checked) const;
 
     void onStartMaximizedToggled(bool checked) const;
