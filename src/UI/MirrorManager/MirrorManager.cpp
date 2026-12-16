@@ -39,17 +39,28 @@ MirrorManager::MirrorManager(QWidget *parent) : Dialog(parent) {
     checkTesting = new QCheckBox(tr("Enable Testing"), this);
     checkExtra = new QCheckBox(tr("Enable Extra"), this);
 
-    connect(checkPasture, &QCheckBox::toggled, this, [this] {
-        emit officialBranchesChanged({checkPasture->isChecked(), checkTesting->isChecked(), checkExtra->isChecked()});
-        pending_update = true;
+    auto handleBranchToggle = [this](QCheckBox *cb, const bool isPasture, const bool isTesting, const bool isExtra) {
+        const bool desired = cb->isChecked();
+        const Mirrors::OfficialBranches target{
+            isPasture ? desired : checkPasture->isChecked(),
+            isTesting ? desired : checkTesting->isChecked(),
+            isExtra ? desired : checkExtra->isChecked()
+        };
+        {
+            const QSignalBlocker blocker(cb);
+            cb->setChecked(!desired);
+        }
+        emit officialBranchesChanged(target);
+    };
+
+    connect(checkPasture, &QCheckBox::toggled, this, [handleBranchToggle, this] {
+        handleBranchToggle(checkPasture, true, false, false);
     });
-    connect(checkTesting, &QCheckBox::toggled, this, [this] {
-        emit officialBranchesChanged({checkPasture->isChecked(), checkTesting->isChecked(), checkExtra->isChecked()});
-        pending_update = true;
+    connect(checkTesting, &QCheckBox::toggled, this, [handleBranchToggle, this] {
+        handleBranchToggle(checkTesting, false, true, false);
     });
-    connect(checkExtra, &QCheckBox::toggled, this, [this] {
-        emit officialBranchesChanged({checkPasture->isChecked(), checkTesting->isChecked(), checkExtra->isChecked()});
-        pending_update = true;
+    connect(checkExtra, &QCheckBox::toggled, this, [handleBranchToggle, this] {
+        handleBranchToggle(checkExtra, false, false, true);
     });
 
     officialBranchesLayout = new QHBoxLayout();
