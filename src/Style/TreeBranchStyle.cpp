@@ -276,8 +276,7 @@ void TreeBranchStyle::drawControl(const ControlElement element, const QStyleOpti
             QColor tintColor;
             if (element == CE_HeaderSection && (option->state & State_Enabled) && (option->state & State_Sunken)) {
                 tintColor = isDark ? QColor(255, 255, 255, 28) : QColor(0, 0, 0, 22);
-            } else if (element == CE_HeaderSection && (option->state & State_Enabled) && (
-                           option->state & State_MouseOver)) {
+            } else if (element == CE_HeaderSection && (option->state & State_Enabled) && (option->state & State_MouseOver)) {
                 tintColor = isDark ? QColor(255, 255, 255, 20) : QColor(0, 0, 0, 14);
             } else {
                 tintColor = isDark ? QColor(255, 255, 255, 12) : QColor(0, 0, 0, 8);
@@ -333,13 +332,23 @@ void TreeBranchStyle::drawControl(const ControlElement element, const QStyleOpti
 }
 
 /**
- * @brief Forwards sub-element rectangle computation to the underlying style.
+ * @brief Adjusts header label rectangle with horizontal padding and forwards other sub-elements to baseStyle.
  */
 QRect TreeBranchStyle::subElementRect(const SubElement subElement, const QStyleOption *option,
                                       const QWidget *widget) const {
-    if (const QStyle *s = baseStyle())
-        return s->subElementRect(subElement, option, widget);
-    return {};
+    QRect r = baseStyle() ? baseStyle()->subElementRect(subElement, option, widget) : QRect{};
+
+    if (subElement == SE_HeaderLabel) {
+        if (const auto *hdr = qstyleoption_cast<const QStyleOptionHeader *>(option);
+            hdr && hdr->orientation == Qt::Horizontal) {
+            if (!r.isValid())
+                r = hdr->rect;
+            if (constexpr int headerHPadding = 6; r.width() > headerHPadding * 2)
+                r.adjust(headerHPadding, 0, -headerHPadding, 0);
+        }
+    }
+
+    return r;
 }
 
 /**
@@ -382,7 +391,7 @@ int TreeBranchStyle::pixelMetric(const PixelMetric metric, const QStyleOption *o
 }
 
 /**
- * @brief Ensures horizontal header sections have the same comfortable height as TableView headers.
+ * @brief Ensures horizontal header sections have comfortable horizontal and vertical breathing room.
  */
 QSize TreeBranchStyle::sizeFromContents(const ContentsType ct, const QStyleOption *opt,
                                         const QSize &contentsSize, const QWidget *w) const {
@@ -393,6 +402,8 @@ QSize TreeBranchStyle::sizeFromContents(const ContentsType ct, const QStyleOptio
     if (ct == CT_HeaderSection) {
         if (const auto *hdr = qstyleoption_cast<const QStyleOptionHeader *>(opt);
             hdr && hdr->orientation == Qt::Horizontal) {
+            constexpr int headerHPadding = 6;
+            s.rwidth() += headerHPadding * 2;
             s.setHeight(qMax(s.height(), hdr->fontMetrics.height() + 10));
         }
     }
