@@ -120,7 +120,7 @@ bool TableStyler::eventFilter(QObject *watched, QEvent *event) {
                     overlay->update();
                 break;
             case QEvent::ChildAdded:
-                if (QObject *child = static_cast<QChildEvent *>(event)->child();
+                if (QObject *child = dynamic_cast<QChildEvent *>(event)->child();
                     child && child != overlay) {
                     if (child->isWidgetType())
                         child->installEventFilter(this);
