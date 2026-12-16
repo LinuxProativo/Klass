@@ -65,24 +65,37 @@ Helper::Helper(QObject *parent) : QObject(parent) {
                     helperUtils->setOperationCancelled(false);
                     helperUtils->performUpdate(clientSocket);
                 } else if (raw.startsWith("SETMIRROR:")) {
-                    if (!Mirrors::setActive(QString::fromUtf8(raw.mid(10)).trimmed()))
+                    if (Mirrors::setActive(QString::fromUtf8(raw.mid(10)).trimmed()))
+                        clientSocket->write(QByteArray("MIRROR_UPDATED") + SEP);
+                    else
                         clientSocket->write(QByteArray(ERROR) + "Failed to update mirror" + SEP);
                 } else if (raw.startsWith("ENABLEREPOS:")) {
+                    bool allOk = true;
+                    bool anyOk = false;
                     for (const QString &part: QString::fromUtf8(raw.mid(12)).trimmed().split(';', Qt::SkipEmptyParts)) {
                         const int sep = static_cast<int>(part.indexOf('='));
-                        if (!Mirrors::enable({part.left(sep), part.mid(sep + 1)}))
-                            clientSocket->write(QByteArray(ERROR) + "Failed to enable repo" + SEP);
+                        if (Mirrors::enable({part.left(sep), part.mid(sep + 1)}))
+                            anyOk = true;
+                        else
+                            allOk = false;
                     }
+                    if (anyOk)
+                        clientSocket->write(QByteArray("REPOS_ENABLED") + SEP);
+                    if (!allOk)
+                        clientSocket->write(QByteArray(ERROR) + "Failed to enable repo" + SEP);
                 } else if (raw.startsWith("SETOFFICIALBRANCHES:")) {
                     Mirrors::OfficialBranches branches;
                     for (const QString &part: QString::fromUtf8(raw.mid(20)).trimmed().split(';', Qt::SkipEmptyParts)) {
                         const QStringList kv = part.split('=');
+                        if (kv.size() < 2) continue;
                         const bool v = kv[1] == QLatin1String("true");
                         if (kv[0] == QLatin1String("pasture")) branches.pasture = v;
                         else if (kv[0] == QLatin1String("testing")) branches.testing = v;
                         else if (kv[0] == QLatin1String("extra")) branches.extra = v;
                     }
-                    if (!Mirrors::setOfficialBranches(branches))
+                    if (Mirrors::setOfficialBranches(branches))
+                        clientSocket->write(QByteArray("OFFICIAL_BRANCHES_UPDATED") + SEP);
+                    else
                         clientSocket->write(QByteArray(ERROR) + "Failed to update official branches" + SEP);
                 } else if (raw.startsWith("SETREPOVERIFICATION:")) {
                     const QStringList parts = QString::fromUtf8(raw.mid(20)).trimmed().split(',');
@@ -93,14 +106,24 @@ Helper::Helper(QObject *parent) : QObject(parent) {
                         parts[3] == QLatin1String("true"),
                         parts[4]
                     };
-                    if (!RepoVerificationManager::saveVerification(entry))
+                    if (RepoVerificationManager::saveVerification(entry))
+                        clientSocket->write(QByteArray("REPO_VERIFICATION_SAVED") + SEP);
+                    else
                         clientSocket->write(QByteArray(ERROR) + "Failed to update repo verification" + SEP);
                 } else if (raw.startsWith("DISABLEREPOS:")) {
+                    bool allOk = true;
+                    bool anyOk = false;
                     for (const QString &name: QString::fromUtf8(raw.mid(13)).trimmed().split(';', Qt::SkipEmptyParts)) {
                         RepoVerificationManager::removeVerification(name);
-                        if (!Mirrors::disable(name))
-                            clientSocket->write(QByteArray(ERROR) + "Failed to disable repo" + SEP);
+                        if (Mirrors::disable(name))
+                            anyOk = true;
+                        else
+                            allOk = false;
                     }
+                    if (anyOk)
+                        clientSocket->write(QByteArray("REPOS_DISABLED") + SEP);
+                    if (!allOk)
+                        clientSocket->write(QByteArray(ERROR) + "Failed to disable repo" + SEP);
                 } else if (raw.startsWith("ADDRULE:")) {
                     const QStringList parts = QString::fromUtf8(raw.mid(8)).trimmed().split(',');
                     if (!RulesManager::addRule({parts[0], parts[1], parts[2], parts[3]}))
@@ -153,7 +176,9 @@ Helper::Helper(QObject *parent) : QObject(parent) {
                     helperUtils->setOperationCancelled(false);
                     helperUtils->processTransaction(clientSocket, task, transactionList);
                 } else if (raw.startsWith("SETADMINCONFIG:")) {
-                    if (!AdminConfigManager::savePayload(QString::fromUtf8(raw.mid(15)).trimmed()))
+                    if (AdminConfigManager::savePayload(QString::fromUtf8(raw.mid(15)).trimmed()))
+                        clientSocket->write(QByteArray("ADMIN_CONFIG_SAVED") + SEP);
+                    else
                         clientSocket->write(QByteArray(ERROR) + "Failed to save admin config" + SEP);
                 } else if (raw.startsWith("RESOLVENEWCONFIG:")) {
                     const QString payload = QString::fromUtf8(raw.mid(17)).trimmed();
