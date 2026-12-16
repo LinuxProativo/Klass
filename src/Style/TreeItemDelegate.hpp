@@ -20,7 +20,7 @@ class TreeItemDelegate final : public QStyledItemDelegate {
 public:
     explicit TreeItemDelegate(QTreeView *tree, int padding = 6, QObject *parent = nullptr);
 
-    void setPadding(int padding);
+    void setPadding(const int padding) { m_padding = qMax(0, padding); }
 
     void paint(QPainter *painter, const QStyleOptionViewItem &option, const QModelIndex &index) const override;
 
