@@ -6,7 +6,6 @@
 #include <QCoreApplication>
 #include <QMessageBox>
 #include <QTextStream>
-#include <QTimer>
 
 #include <HelperController.hpp>
 #include <SlackwareDefines.hpp>
@@ -73,6 +72,9 @@ void HelperController::setupHelper(const PendingAction pending) {
     }
 
     QTimer::singleShot(350, this, [this] {
+        if (proc->state() == QProcess::NotRunning)
+            return;
+
         helperShutdownRequested = false;
         countConnect = 0;
         helperSocket->connectToServer(socketName, QIODevice::ReadWrite);
@@ -121,7 +123,9 @@ void HelperController::onHelperSocketError(const QLocalSocket::LocalSocketError 
         if (proc->state() == QProcess::Running)
             proc->kill();
 
+        pendingAction = PendingAction::None;
         countConnect = 0;
+        emit helperFailed();
         return;
     }
 
@@ -129,6 +133,8 @@ void HelperController::onHelperSocketError(const QLocalSocket::LocalSocketError 
     QTextStream(stdout) << "\rRetrying " << countConnect;
 
     QTimer::singleShot(200, this, [this] {
+        if (helperShutdownRequested || proc->state() == QProcess::NotRunning)
+            return;
         helperSocket->abort();
         helperSocket->connectToServer(socketName, QIODevice::ReadWrite);
     });
@@ -157,6 +163,12 @@ void HelperController::onFinished(const int exitCode, const QProcess::ExitStatus
 
     if (const QString err = proc->readAllStandardError(); !err.isEmpty())
         Debug::msg("pkexec stderr: " + err, "HelperController");
+
+    if (helperSocket->state() != QLocalSocket::ConnectedState) {
+        pendingAction = PendingAction::None;
+        countConnect = 0;
+        emit helperFailed();
+    }
 }
 
 /**
@@ -177,6 +189,18 @@ void HelperController::onHelperReadyRead() {
             terminalDialog->setFinished(true);
         } else if (line == "UPDATE_RULES") {
             emit updateRules();
+        } else if (line == "MIRROR_UPDATED") {
+            emit mirrorUpdated();
+        } else if (line == "REPOS_ENABLED") {
+            emit reposEnabled();
+        } else if (line == "REPOS_DISABLED") {
+            emit reposDisabled();
+        } else if (line == "OFFICIAL_BRANCHES_UPDATED") {
+            emit officialBranchesUpdated();
+        } else if (line == "REPO_VERIFICATION_SAVED") {
+            emit repoVerificationSaved();
+        } else if (line == "ADMIN_CONFIG_SAVED") {
+            emit adminConfigSaved();
         } else if (line == "TRANSACTION_DONE") {
             emit transactionFinished();
             terminalDialog->setFinished(true);

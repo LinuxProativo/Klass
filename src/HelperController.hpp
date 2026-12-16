@@ -53,9 +53,23 @@ public:
 signals:
     void helperReady();
 
+    void helperFailed();
+
     void updateFinished();
 
     void updateRules();
+
+    void mirrorUpdated();
+
+    void reposEnabled();
+
+    void reposDisabled();
+
+    void officialBranchesUpdated();
+
+    void repoVerificationSaved();
+
+    void adminConfigSaved();
 
     void transactionFinished();
 
