@@ -27,8 +27,14 @@ Klass::Klass(QWidget *parent) : QWidget(parent) {
     terminalDialog = new Terminal(this);
     helper = new HelperController(terminalDialog, this);
     connect(helper, &HelperController::helperReady, this, &Klass::onHelperReady);
+    connect(helper, &HelperController::helperFailed, this, &Klass::onHelperFailed);
     connect(helper, &HelperController::updateFinished, this, &Klass::onUpdateFinished);
     connect(helper, &HelperController::updateRules, this, &Klass::reloadRules);
+    connect(helper, &HelperController::mirrorUpdated, this, &Klass::onMirrorUpdated);
+    connect(helper, &HelperController::reposEnabled, this, &Klass::onReposEnabled);
+    connect(helper, &HelperController::reposDisabled, this, &Klass::onReposDisabled);
+    connect(helper, &HelperController::officialBranchesUpdated, this, &Klass::onOfficialBranchesUpdated);
+    connect(helper, &HelperController::adminConfigSaved, this, &Klass::onAdminConfigSaved);
     connect(helper, &HelperController::transactionFinished, this, &Klass::onTransactionFinished);
     connect(helper, &HelperController::newConfigFinished, this, &Klass::scanNewConfigFiles);
 
@@ -889,7 +895,7 @@ void Klass::onSearchTextChanged(const QString &text) const {
  * @brief Constructs and shows the Settings dialog on demand.
  */
 void Klass::onOpenSettings() {
-    auto *settingsDialog = new SettingsDialog(this);
+    settingsDialog = new SettingsDialog(this);
     connect(settingsDialog, &SettingsDialog::settingsChanged, this, [this] { loadRepositoryTabs(false); });
     connect(settingsDialog, &SettingsDialog::adminConfigSaveRequested, this, &Klass::handleAdminConfigSaveRequested);
     settingsDialog->show();
@@ -1098,39 +1104,19 @@ void Klass::onHelperReady() {
         helper->socket()->write(QByteArray("UPDATE") + SEP);
     } else if (pending == PendingAction::SetMirror && !pendingMirrorUrl.isEmpty()) {
         helper->socket()->write(QByteArray("SETMIRROR:") + pendingMirrorUrl.toUtf8() + SEP);
-        hasPendingMirrorUpdate = true;
-        settingsManager->pendingDatabaseUpdate(true);
-        if (mirrorManager) {
-            mirrorManager->officialMirrorWidget()->setText(pendingMirrorUrl);
-            mirrorManager->pendingUpdate(true);
-        }
         pendingMirrorUrl.clear();
     } else if (pending == PendingAction::EnableRepo && !pendingRepoEnable.isEmpty()) {
         QStringList parts;
         for (const auto &[name, url]: pendingRepoEnable)
             parts << name + "=" + url;
         helper->socket()->write(QByteArray("ENABLEREPOS:") + parts.join(';').toUtf8() + SEP);
-        hasPendingMirrorUpdate = true;
-        settingsManager->pendingDatabaseUpdate(true);
-        if (mirrorManager) {
-            mirrorManager->thirdMirrorUpdate(pendingRepoEnable);
-            mirrorManager->pendingUpdate(true);
-        }
         pendingRepoEnable.clear();
     } else if (pending == PendingAction::DisableRepo && !pendingRepoDisable.isEmpty()) {
         helper->socket()->write(QByteArray("DISABLEREPOS:") + pendingRepoDisable.join(';').toUtf8() + SEP);
-        hasPendingMirrorUpdate = true;
-        settingsManager->pendingDatabaseUpdate(true);
-        if (mirrorManager) {
-            mirrorManager->thirdMirrorUpdate(pendingRepoDisable);
-            mirrorManager->pendingUpdate(true);
-        }
         pendingRepoDisable.clear();
     } else if (pending == PendingAction::AddRule) {
         const QString p = QString("ADDRULE:%1,%2,%3,%4").arg(rule.type, rule.repo, rule.scope, rule.rule);
         helper->socket()->write(p.toUtf8() + SEP);
-        if (rulesManagerDialog)
-            rulesManagerDialog->appendRuleToTable(rule);
     } else if (pending == PendingAction::AddRules) {
         QStringList ruleStrings;
         ruleStrings.reserve(pendingRules.size());
@@ -1146,14 +1132,11 @@ void Klass::onHelperReady() {
             ruleStrings.append(QString("%1,%2,%3,%4").arg(r.type, r.repo, r.scope, r.rule));
         const QString p = QString("DELRULES:%1").arg(ruleStrings.join(";"));
         helper->socket()->write(p.toUtf8() + SEP);
-        if (rulesManagerDialog)
-            rulesManagerDialog->removeRulesFromTable(pendingRules);
+        pendingRules.clear();
     } else if (pending == PendingAction::EditRule) {
         const QString oldPart = QString("%1,%2,%3,%4").arg(rule.type, rule.repo, rule.scope, rule.rule);
         const QString newPart = QString("%1,%2,%3,%4").arg(edit.type, edit.repo, edit.scope, edit.rule);
         helper->socket()->write(QByteArray("EDITRULE:") + oldPart.toUtf8() + "|" + newPart.toUtf8() + SEP);
-        if (rulesManagerDialog)
-            rulesManagerDialog->replaceRuleInTable(rule, edit);
     } else if (pending == PendingAction::ProcessTransaction) {
         terminalDialog->setWindowTitle(tr("Processing Packages"));
         terminalDialog->setOperationRequest(true);
@@ -1176,8 +1159,6 @@ void Klass::onHelperReady() {
                      pendingOfficialBranches.testing ? QStringLiteral("true") : QStringLiteral("false"),
                      pendingOfficialBranches.extra ? QStringLiteral("true") : QStringLiteral("false"));
         helper->socket()->write(payload.toUtf8() + SEP);
-        hasPendingMirrorUpdate = true;
-        settingsManager->pendingDatabaseUpdate(true);
     } else if (pending == PendingAction::SetRepoVerification) {
         const QString payload = QStringLiteral("SETREPOVERIFICATION:%1,%2,%3,%4,%5")
                 .arg(pendingRepoVerification.repo,
@@ -1194,6 +1175,78 @@ void Klass::onHelperReady() {
         pendingNewConfigPayload.clear();
     }
     helper->setPendingAct(PendingAction::None);
+}
+
+/**
+ * @brief Clears staged helper payloads when authentication is cancelled or helper fails to connect.
+ */
+void Klass::onHelperFailed() {
+    pendingMirrorUrl.clear();
+    pendingRepoEnable.clear();
+    pendingRepoDisable.clear();
+    pendingRules.clear();
+    pendingAdminConfigPayload.clear();
+    pendingNewConfigPayload.clear();
+}
+
+/**
+ * @brief Updates UI and pending-update status only after the helper commits the official mirror.
+ */
+void Klass::onMirrorUpdated() {
+    hasPendingMirrorUpdate = true;
+    settingsManager->pendingDatabaseUpdate(true);
+    if (mirrorManager) {
+        mirrorManager->populate();
+        mirrorManager->pendingUpdate(true);
+    }
+    updateStatusIndicator();
+}
+
+/**
+ * @brief Updates UI and pending-update status only after the helper enables third-party repositories.
+ */
+void Klass::onReposEnabled() {
+    hasPendingMirrorUpdate = true;
+    settingsManager->pendingDatabaseUpdate(true);
+    if (mirrorManager) {
+        mirrorManager->populate();
+        mirrorManager->pendingUpdate(true);
+    }
+    updateStatusIndicator();
+}
+
+/**
+ * @brief Updates UI and pending-update status only after the helper disables third-party repositories.
+ */
+void Klass::onReposDisabled() {
+    hasPendingMirrorUpdate = true;
+    settingsManager->pendingDatabaseUpdate(true);
+    if (mirrorManager) {
+        mirrorManager->populate();
+        mirrorManager->pendingUpdate(true);
+    }
+    updateStatusIndicator();
+}
+
+/**
+ * @brief Updates branch checkboxes and pending-update status only after helper persists official branches.
+ */
+void Klass::onOfficialBranchesUpdated() {
+    hasPendingMirrorUpdate = true;
+    settingsManager->pendingDatabaseUpdate(true);
+    if (mirrorManager) {
+        mirrorManager->populate();
+        mirrorManager->pendingUpdate(true);
+    }
+    updateStatusIndicator();
+}
+
+/**
+ * @brief Reloads administrative widgets in SettingsDialog once helper persists /etc/klass/klass.conf.
+ */
+void Klass::onAdminConfigSaved() const {
+    if (settingsDialog)
+        settingsDialog->syncAdminConfig();
 }
 
 /**

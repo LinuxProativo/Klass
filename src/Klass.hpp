@@ -12,8 +12,6 @@
 #include <QHash>
 #include <QPointer>
 #include <QTabWidget>
-#include <QThread>
-#include <QTimer>
 
 #include <Buttons.hpp>
 #include <HelperController.hpp>
@@ -25,6 +23,7 @@
 #include <RepoVerificationManager.hpp>
 #include <RepositoryTab.hpp>
 #include <RulesManagerDialog.hpp>
+#include <SettingsDialog.hpp>
 #include <SettingsManager.hpp>
 #include <StatusBar.hpp>
 #include <Terminal.hpp>
@@ -147,6 +146,18 @@ private:
 
     void onHelperReady();
 
+    void onHelperFailed();
+
+    void onMirrorUpdated();
+
+    void onReposEnabled();
+
+    void onReposDisabled();
+
+    void onOfficialBranchesUpdated();
+
+    void onAdminConfigSaved() const;
+
     void updateStatusIndicator() const;
 
     QComboBox *statusFilterCombo{};
@@ -169,6 +180,7 @@ private:
     QPointer<MirrorManager> mirrorManager{nullptr};
     QPointer<RulesManagerDialog> rulesManagerDialog{nullptr};
     QPointer<NewConfigDialog> newConfigDialog{nullptr};
+    QPointer<SettingsDialog> settingsDialog{nullptr};
     RuleEntry rule{}, edit{};
 
     std::shared_ptr<const QList<PkgInfo>> orphanStorage{};
