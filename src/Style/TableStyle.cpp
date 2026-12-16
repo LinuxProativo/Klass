@@ -273,7 +273,7 @@ void TableStyle::drawControl(const ControlElement element, const QStyleOption *o
                     const QColor sepColor = isDark ? QColor(255, 255, 255, 35) : QColor(0, 0, 0, 30);
                     painter->setPen(QPen(sepColor, 1));
                     const int x = hdr->direction == Qt::RightToLeft ? hdr->rect.left() : hdr->rect.right();
-                    painter->drawLine(x, hdr->rect.top() + 4, x, hdr->rect.bottom() - 4);
+                    painter->drawLine(x, hdr->rect.top(), x, hdr->rect.bottom() - 1);
                 }
             }
 
@@ -297,7 +297,8 @@ void TableStyle::drawControl(const ControlElement element, const QStyleOption *o
         }
     }
 
-    if (const QStyle *s = baseStyle()) s->drawControl(element, option, painter, widget);
+    if (const QStyle *s = baseStyle())
+        s->drawControl(element, option, painter, widget);
 }
 
 /**
@@ -305,7 +306,8 @@ void TableStyle::drawControl(const ControlElement element, const QStyleOption *o
  */
 QRect TableStyle::subElementRect(const SubElement subElement, const QStyleOption *option,
                                  const QWidget *widget) const {
-    if (const QStyle *s = baseStyle()) return s->subElementRect(subElement, option, widget);
+    if (const QStyle *s = baseStyle())
+        return s->subElementRect(subElement, option, widget);
     return {};
 }
 
@@ -314,7 +316,8 @@ QRect TableStyle::subElementRect(const SubElement subElement, const QStyleOption
  */
 void TableStyle::drawComplexControl(const ComplexControl cc, const QStyleOptionComplex *opt, QPainter *p,
                                     const QWidget *widget) const {
-    if (const QStyle *s = baseStyle()) s->drawComplexControl(cc, opt, p, widget);
+    if (const QStyle *s = baseStyle())
+        s->drawComplexControl(cc, opt, p, widget);
 }
 
 /**
@@ -322,7 +325,8 @@ void TableStyle::drawComplexControl(const ComplexControl cc, const QStyleOptionC
  */
 QStyle::SubControl TableStyle::hitTestComplexControl(const ComplexControl cc, const QStyleOptionComplex *opt,
                                                      const QPoint &pt, const QWidget *widget) const {
-    if (const QStyle *s = baseStyle()) return s->hitTestComplexControl(cc, opt, pt, widget);
+    if (const QStyle *s = baseStyle())
+        return s->hitTestComplexControl(cc, opt, pt, widget);
     return SC_None;
 }
 
@@ -331,7 +335,8 @@ QStyle::SubControl TableStyle::hitTestComplexControl(const ComplexControl cc, co
  */
 QRect TableStyle::subControlRect(const ComplexControl cc, const QStyleOptionComplex *opt,
                                  const SubControl sc, const QWidget *widget) const {
-    if (const QStyle *s = baseStyle()) return s->subControlRect(cc, opt, sc, widget);
+    if (const QStyle *s = baseStyle())
+        return s->subControlRect(cc, opt, sc, widget);
     return {};
 }
 
@@ -340,7 +345,8 @@ QRect TableStyle::subControlRect(const ComplexControl cc, const QStyleOptionComp
  */
 int TableStyle::pixelMetric(const PixelMetric metric, const QStyleOption *option,
                             const QWidget *widget) const {
-    if (const QStyle *s = baseStyle()) return s->pixelMetric(metric, option, widget);
+    if (const QStyle *s = baseStyle())
+        return s->pixelMetric(metric, option, widget);
     return 0;
 }
 
@@ -368,7 +374,8 @@ QSize TableStyle::sizeFromContents(const ContentsType ct, const QStyleOption *op
  */
 int TableStyle::styleHint(const StyleHint stylehint, const QStyleOption *opt, const QWidget *widget,
                           QStyleHintReturn *returnData) const {
-    if (const QStyle *s = baseStyle()) return s->styleHint(stylehint, opt, widget, returnData);
+    if (const QStyle *s = baseStyle())
+        return s->styleHint(stylehint, opt, widget, returnData);
     return 0;
 }
 
@@ -377,7 +384,8 @@ int TableStyle::styleHint(const StyleHint stylehint, const QStyleOption *opt, co
  */
 QPixmap TableStyle::standardPixmap(const StandardPixmap standardPixmap, const QStyleOption *opt,
                                    const QWidget *widget) const {
-    if (const QStyle *s = baseStyle()) return s->standardPixmap(standardPixmap, opt, widget);
+    if (const QStyle *s = baseStyle())
+        return s->standardPixmap(standardPixmap, opt, widget);
     return {};
 }
 
@@ -386,7 +394,8 @@ QPixmap TableStyle::standardPixmap(const StandardPixmap standardPixmap, const QS
  */
 QIcon TableStyle::standardIcon(const StandardPixmap standardIcon, const QStyleOption *option,
                                const QWidget *widget) const {
-    if (const QStyle *s = baseStyle()) return s->standardIcon(standardIcon, option, widget);
+    if (const QStyle *s = baseStyle())
+        return s->standardIcon(standardIcon, option, widget);
     return {};
 }
 
@@ -395,7 +404,8 @@ QIcon TableStyle::standardIcon(const StandardPixmap standardIcon, const QStyleOp
  */
 QPixmap TableStyle::generatedIconPixmap(const QIcon::Mode iconMode, const QPixmap &pixmap,
                                         const QStyleOption *opt) const {
-    if (const QStyle *s = baseStyle()) return s->generatedIconPixmap(iconMode, pixmap, opt);
+    if (const QStyle *s = baseStyle())
+        return s->generatedIconPixmap(iconMode, pixmap, opt);
     return pixmap;
 }
 

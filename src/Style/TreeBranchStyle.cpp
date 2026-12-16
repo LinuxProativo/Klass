@@ -38,35 +38,40 @@ QStyle *TreeBranchStyle::baseStyle() const {
  * @brief Forwards widget polishing to the underlying style.
  */
 void TreeBranchStyle::polish(QWidget *widget) {
-    if (QStyle *s = baseStyle()) s->polish(widget);
+    if (QStyle *s = baseStyle())
+        s->polish(widget);
 }
 
 /**
  * @brief Forwards widget unpolishing to the underlying style.
  */
 void TreeBranchStyle::unpolish(QWidget *widget) {
-    if (QStyle *s = baseStyle()) s->unpolish(widget);
+    if (QStyle *s = baseStyle())
+        s->unpolish(widget);
 }
 
 /**
  * @brief Forwards application polishing to the underlying style.
  */
 void TreeBranchStyle::polish(QApplication *application) {
-    if (QStyle *s = baseStyle()) s->polish(application);
+    if (QStyle *s = baseStyle())
+        s->polish(application);
 }
 
 /**
  * @brief Forwards application unpolishing to the underlying style.
  */
 void TreeBranchStyle::unpolish(QApplication *application) {
-    if (QStyle *s = baseStyle()) s->unpolish(application);
+    if (QStyle *s = baseStyle())
+        s->unpolish(application);
 }
 
 /**
  * @brief Forwards palette polishing to the underlying style.
  */
 void TreeBranchStyle::polish(QPalette &palette) {
-    if (QStyle *s = baseStyle()) s->polish(palette);
+    if (QStyle *s = baseStyle())
+        s->polish(palette);
 }
 
 /**
@@ -74,7 +79,8 @@ void TreeBranchStyle::polish(QPalette &palette) {
  */
 QRect TreeBranchStyle::itemTextRect(const QFontMetrics &fm, const QRect &r, const int flags,
                                     const bool enabled, const QString &text) const {
-    if (const QStyle *s = baseStyle()) return s->itemTextRect(fm, r, flags, enabled, text);
+    if (const QStyle *s = baseStyle())
+        return s->itemTextRect(fm, r, flags, enabled, text);
     return {};
 }
 
@@ -82,7 +88,8 @@ QRect TreeBranchStyle::itemTextRect(const QFontMetrics &fm, const QRect &r, cons
  * @brief Forwards item pixmap rectangle computation to the underlying style.
  */
 QRect TreeBranchStyle::itemPixmapRect(const QRect &r, const int flags, const QPixmap &pixmap) const {
-    if (const QStyle *s = baseStyle()) return s->itemPixmapRect(r, flags, pixmap);
+    if (const QStyle *s = baseStyle())
+        return s->itemPixmapRect(r, flags, pixmap);
     return {};
 }
 
@@ -92,7 +99,8 @@ QRect TreeBranchStyle::itemPixmapRect(const QRect &r, const int flags, const QPi
 void TreeBranchStyle::drawItemText(QPainter *painter, const QRect &rect, const int flags, const QPalette &pal,
                                    const bool enabled, const QString &text,
                                    const QPalette::ColorRole textRole) const {
-    if (const QStyle *s = baseStyle()) s->drawItemText(painter, rect, flags, pal, enabled, text, textRole);
+    if (const QStyle *s = baseStyle())
+        s->drawItemText(painter, rect, flags, pal, enabled, text, textRole);
 }
 
 /**
@@ -100,14 +108,16 @@ void TreeBranchStyle::drawItemText(QPainter *painter, const QRect &rect, const i
  */
 void TreeBranchStyle::drawItemPixmap(QPainter *painter, const QRect &rect, const int alignment,
                                      const QPixmap &pixmap) const {
-    if (const QStyle *s = baseStyle()) s->drawItemPixmap(painter, rect, alignment, pixmap);
+    if (const QStyle *s = baseStyle())
+        s->drawItemPixmap(painter, rect, alignment, pixmap);
 }
 
 /**
  * @brief Forwards standard palette retrieval to the underlying style.
  */
 QPalette TreeBranchStyle::standardPalette() const {
-    if (const QStyle *s = baseStyle()) return s->standardPalette();
+    if (const QStyle *s = baseStyle())
+        return s->standardPalette();
     return QStyle::standardPalette();
 }
 
@@ -189,7 +199,8 @@ void TreeBranchStyle::drawPrimitive(const PrimitiveElement element, const QStyle
         return;
     }
 
-    if (const QStyle *s = baseStyle()) s->drawPrimitive(element, option, painter, widget);
+    if (const QStyle *s = baseStyle())
+        s->drawPrimitive(element, option, painter, widget);
 }
 
 /**
@@ -197,7 +208,8 @@ void TreeBranchStyle::drawPrimitive(const PrimitiveElement element, const QStyle
  */
 void TreeBranchStyle::drawControl(const ControlElement element, const QStyleOption *option, QPainter *painter,
                                   const QWidget *widget) const {
-    if (const QStyle *s = baseStyle()) s->drawControl(element, option, painter, widget);
+    if (const QStyle *s = baseStyle())
+        s->drawControl(element, option, painter, widget);
 }
 
 /**
@@ -205,7 +217,8 @@ void TreeBranchStyle::drawControl(const ControlElement element, const QStyleOpti
  */
 QRect TreeBranchStyle::subElementRect(const SubElement subElement, const QStyleOption *option,
                                       const QWidget *widget) const {
-    if (const QStyle *s = baseStyle()) return s->subElementRect(subElement, option, widget);
+    if (const QStyle *s = baseStyle())
+        return s->subElementRect(subElement, option, widget);
     return {};
 }
 
@@ -214,7 +227,8 @@ QRect TreeBranchStyle::subElementRect(const SubElement subElement, const QStyleO
  */
 void TreeBranchStyle::drawComplexControl(const ComplexControl cc, const QStyleOptionComplex *opt, QPainter *p,
                                          const QWidget *widget) const {
-    if (const QStyle *s = baseStyle()) s->drawComplexControl(cc, opt, p, widget);
+    if (const QStyle *s = baseStyle())
+        s->drawComplexControl(cc, opt, p, widget);
 }
 
 /**
@@ -222,7 +236,8 @@ void TreeBranchStyle::drawComplexControl(const ComplexControl cc, const QStyleOp
  */
 QStyle::SubControl TreeBranchStyle::hitTestComplexControl(const ComplexControl cc, const QStyleOptionComplex *opt,
                                                           const QPoint &pt, const QWidget *widget) const {
-    if (const QStyle *s = baseStyle()) return s->hitTestComplexControl(cc, opt, pt, widget);
+    if (const QStyle *s = baseStyle())
+        return s->hitTestComplexControl(cc, opt, pt, widget);
     return SC_None;
 }
 
@@ -231,7 +246,8 @@ QStyle::SubControl TreeBranchStyle::hitTestComplexControl(const ComplexControl c
  */
 QRect TreeBranchStyle::subControlRect(const ComplexControl cc, const QStyleOptionComplex *opt,
                                       const SubControl sc, const QWidget *widget) const {
-    if (const QStyle *s = baseStyle()) return s->subControlRect(cc, opt, sc, widget);
+    if (const QStyle *s = baseStyle())
+        return s->subControlRect(cc, opt, sc, widget);
     return {};
 }
 
@@ -240,7 +256,8 @@ QRect TreeBranchStyle::subControlRect(const ComplexControl cc, const QStyleOptio
  */
 int TreeBranchStyle::pixelMetric(const PixelMetric metric, const QStyleOption *option,
                                  const QWidget *widget) const {
-    if (const QStyle *s = baseStyle()) return s->pixelMetric(metric, option, widget);
+    if (const QStyle *s = baseStyle())
+        return s->pixelMetric(metric, option, widget);
     return 0;
 }
 
@@ -249,7 +266,8 @@ int TreeBranchStyle::pixelMetric(const PixelMetric metric, const QStyleOption *o
  */
 QSize TreeBranchStyle::sizeFromContents(const ContentsType ct, const QStyleOption *opt,
                                         const QSize &contentsSize, const QWidget *w) const {
-    if (const QStyle *s = baseStyle()) return s->sizeFromContents(ct, opt, contentsSize, w);
+    if (const QStyle *s = baseStyle())
+        return s->sizeFromContents(ct, opt, contentsSize, w);
     return contentsSize;
 }
 
@@ -258,7 +276,8 @@ QSize TreeBranchStyle::sizeFromContents(const ContentsType ct, const QStyleOptio
  */
 int TreeBranchStyle::styleHint(const StyleHint stylehint, const QStyleOption *opt, const QWidget *widget,
                                QStyleHintReturn *returnData) const {
-    if (const QStyle *s = baseStyle()) return s->styleHint(stylehint, opt, widget, returnData);
+    if (const QStyle *s = baseStyle())
+        return s->styleHint(stylehint, opt, widget, returnData);
     return 0;
 }
 
@@ -267,7 +286,8 @@ int TreeBranchStyle::styleHint(const StyleHint stylehint, const QStyleOption *op
  */
 QPixmap TreeBranchStyle::standardPixmap(const StandardPixmap standardPixmap, const QStyleOption *opt,
                                         const QWidget *widget) const {
-    if (const QStyle *s = baseStyle()) return s->standardPixmap(standardPixmap, opt, widget);
+    if (const QStyle *s = baseStyle())
+        return s->standardPixmap(standardPixmap, opt, widget);
     return {};
 }
 
@@ -276,7 +296,8 @@ QPixmap TreeBranchStyle::standardPixmap(const StandardPixmap standardPixmap, con
  */
 QIcon TreeBranchStyle::standardIcon(const StandardPixmap standardIcon, const QStyleOption *option,
                                     const QWidget *widget) const {
-    if (const QStyle *s = baseStyle()) return s->standardIcon(standardIcon, option, widget);
+    if (const QStyle *s = baseStyle())
+        return s->standardIcon(standardIcon, option, widget);
     return {};
 }
 
@@ -285,7 +306,8 @@ QIcon TreeBranchStyle::standardIcon(const StandardPixmap standardIcon, const QSt
  */
 QPixmap TreeBranchStyle::generatedIconPixmap(const QIcon::Mode iconMode, const QPixmap &pixmap,
                                              const QStyleOption *opt) const {
-    if (const QStyle *s = baseStyle()) return s->generatedIconPixmap(iconMode, pixmap, opt);
+    if (const QStyle *s = baseStyle())
+        return s->generatedIconPixmap(iconMode, pixmap, opt);
     return pixmap;
 }
 

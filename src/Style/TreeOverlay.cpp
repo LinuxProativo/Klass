@@ -58,11 +58,8 @@ void TreeOverlay::paintEvent(QPaintEvent *event) {
     const QColor bg = pal.color(QPalette::Window);
 
     QColor strokeColor = borderColor;
-    if (!strokeColor.isValid()) {
-        strokeColor = (bg.lightness() < 128)
-                          ? QColor(255, 255, 255, 70)
-                          : QColor(0, 0, 0, 70);
-    }
+    if (!strokeColor.isValid())
+        strokeColor = bg.lightness() < 128 ? QColor(255, 255, 255, 70) : QColor(0, 0, 0, 70);
 
     const QRectF fullRect(rect());
     const QRectF borderRect = fullRect.adjusted(0.5, 0.5, -0.5, -0.5);
