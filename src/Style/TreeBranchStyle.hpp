@@ -1,6 +1,6 @@
 /**
  * @file TreeBranchStyle.hpp
- * @brief Non-owning style wrapper for rendering crisp 1px branch lines and open-backed chevron arrows in QTreeView.
+ * @brief Non-owning style wrapper for rendering crisp 1px branch lines, chevrons, and unified headers in QTreeView.
  */
 
 #ifndef TREE_BRANCH_STYLE_HPP
@@ -11,8 +11,8 @@
 
 /**
  * @class TreeBranchStyle
- * @brief Style wrapper that renders custom tree branch connecting lines and open-backed chevron indicators
- *        without taking ownership of the underlying application style.
+ * @brief Style wrapper that renders custom tree branch lines, open-backed chevron indicators, and unified QHeaderView
+ *        sections without taking ownership of the underlying application style.
  */
 class TreeBranchStyle final : public QStyle {
     Q_OBJECT
