@@ -28,6 +28,8 @@ public:
 private:
     explicit TreeStyler(QTreeView *tree, qreal radius, int padding, const QColor &borderColor);
 
+    void applySelectionPalette();
+
     void updateOverlay();
 
     QColor borderColor{};
@@ -37,6 +39,7 @@ private:
     qreal radius = 5.0;
     int padding = 6;
     bool creatingOverlay = false;
+    bool updatingPalette = false;
 };
 
 #endif
