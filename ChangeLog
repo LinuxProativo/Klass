@@ -1,3 +1,17 @@
+Fri Dec 18 12:41:49 -03 2026:
+    - Added refinements and additional dialogs for package operations.
+    - Added a themed TextEdit class.
+    - Reorganized the application's source code files.
+    - Refactored and styled the application's TreeView.
+    - Implemented an Administrative Tools menu for prioritization and blocking.
+    - Reviewed the application's visual styling.
+    - Reviewed and cleaned up residual code.
+    - Fixed UI updates to occur only after settings are applied.
+    - Fixed context menu icon display and a memory leak.
+    - Fixed the SlackBuild script to prevent packaging when errors occur.
+    - Fixed packages being marked despite defined block rules when merging patches and testing.
+    - Fixed update selection via combobox not preserving the update status.
+    - Fixed a severe `std::bad_alloc` crash caused by a dangling temporary pointer (a painful debug session).
 Fri Dec 04 21:44:49 -03 2026:
     - Reviewed and improved program translations.
     - Added a ComboBox to select the package view mode (e.g., installed, prioritized...).
