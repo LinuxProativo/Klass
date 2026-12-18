@@ -1,16 +1,13 @@
 /**
-* @file SummaryDialog.hpp
+ * @file SummaryDialog.hpp
  * @brief Header for summary of packages actions using TreeWidget (QTreeView based).
  */
 
 #ifndef SUMMARYDIALOG_HPP
 #define SUMMARYDIALOG_HPP
 
-#include <QHBoxLayout>
 #include <QLabel>
 #include <QPushButton>
-#include <QStandardItemModel>
-#include <QVBoxLayout>
 
 #include <Dialog.hpp>
 #include <RepositoryTab.hpp>
@@ -29,7 +26,9 @@ public:
     ~SummaryDialog() override;
 
     void loadTransaction(const QList<PendingPkg> &installs, const QList<PendingPkg> &updates,
-                         const QList<PendingPkg> &reinstalls, const QList<PendingPkg> &removes) const;
+                         const QList<PendingPkg> &reinstalls, const QList<PendingPkg> &removes);
+
+    int exec() override;
 
 private:
     int addInstallGroup(const QString &title, const QList<PendingPkg> &pkgs) const;
@@ -47,6 +46,7 @@ private:
 
     TreeWidget *summaryTree{};
     QStandardItemModel *summaryModel{};
+    int totalCount{0};
 };
 
 #endif

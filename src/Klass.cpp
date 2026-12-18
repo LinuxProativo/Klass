@@ -212,12 +212,39 @@ void Klass::connectTabSignals(const RepositoryTab *tab) const {
 }
 
 /**
+ * @brief Checks if a database update is required or available and warns the user if so.
+ * @return True if marking updates must be blocked until the database is updated; false otherwise.
+ */
+bool Klass::checkDatabaseUpdateStatus() {
+    if (hasPendingMirrorUpdate) {
+        QMessageBox::warning(
+            this,
+            tr("Database Update Required"),
+            tr("Repositories have changed. Please update the database before marking updates.")
+        );
+        return true;
+    }
+
+    if (updateNotificationShown) {
+        QMessageBox::warning(
+            this,
+            tr("Database Update Available"),
+            tr("A database update is available. Please update the database before marking updates.")
+        );
+        return true;
+    }
+
+    return false;
+}
+
+/**
  * @brief Handles incoming package action requests from repository tabs.
  * @param pkgs The PendingPackage struct containing packages metadata.
  * @param type The action type requested.
  */
 void Klass::handlePackageAction(const QList<PendingPkg> &pkgs, const ActionType type) {
-    if (pkgs.isEmpty()) return;
+    if (pkgs.isEmpty() || type == ActionType::Update && checkDatabaseUpdateStatus())
+        return;
 
     if (type == ActionType::Lock || type == ActionType::Prioritize) {
         const QString ruleType = (type == ActionType::Lock) ? EXCEPT : PRIORITY;
@@ -254,6 +281,9 @@ void Klass::handlePackageAction(const QList<PendingPkg> &pkgs, const ActionType 
  * @brief Resolves and queues every available update across all open tabs with optional confirmation and filters.
  */
 void Klass::onSelectUpdates() {
+    if (checkDatabaseUpdateStatus())
+        return;
+
     if (settingsManager->confirmSelectAllUpdates()) {
         const auto res = QMessageBox::question(
             this,

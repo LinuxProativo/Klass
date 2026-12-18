@@ -160,6 +160,8 @@ private:
 
     void updateStatusIndicator() const;
 
+    bool checkDatabaseUpdateStatus();
+
     QComboBox *statusFilterCombo{};
     QHBoxLayout *searchLayout{}, *toolBarLayout{};
     QLabel *viewLabel{};

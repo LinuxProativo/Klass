@@ -3,6 +3,8 @@
  * @brief Implementation of SummaryDialog using TreeWidget with QStandardItemModel.
  */
 
+#include <QMessageBox>
+
 #include <SummaryDialog.hpp>
 
 namespace {
@@ -100,7 +102,7 @@ SummaryDialog::~SummaryDialog() {
  * @brief Rebuilds the summary tree from the current pending queues.
  */
 void SummaryDialog::loadTransaction(const QList<PendingPkg> &installs, const QList<PendingPkg> &updates,
-                                    const QList<PendingPkg> &reinstalls, const QList<PendingPkg> &removes) const {
+                                    const QList<PendingPkg> &reinstalls, const QList<PendingPkg> &removes) {
     summaryModel->clear();
 
     const int installCount = addInstallGroup(tr("To Install"), installs);
@@ -110,9 +112,26 @@ void SummaryDialog::loadTransaction(const QList<PendingPkg> &installs, const QLi
 
     summaryTree->expandAll();
 
-    const int total = installCount + updateCount + reinstallCount + removeCount;
-    totalStatsLabel->setText(tr("Pending package changes") + QStringLiteral(": %1.").arg(total));
-    confirmBtn->setEnabled(total > 0);
+    totalCount = installCount + updateCount + reinstallCount + removeCount;
+    totalStatsLabel->setText(tr("Pending package changes") + QStringLiteral(": %1.").arg(totalCount));
+    confirmBtn->setEnabled(totalCount > 0);
+}
+
+/**
+ * @brief Displays a message box if there are no pending package operations; otherwise executes the dialog.
+ * @return QDialog::DialogCode indicating acceptance or rejection.
+ */
+int SummaryDialog::exec() {
+    if (totalCount == 0) {
+        QMessageBox::information(
+            parentWidget(),
+            tr("Pending Package Changes"),
+            tr("There are no pending package operations.")
+        );
+        return Rejected;
+    }
+
+    return Dialog::exec();
 }
 
 /**
@@ -158,7 +177,8 @@ int SummaryDialog::addInstallGroup(const QString &title, const QList<PendingPkg>
         }
 
         for (const auto &pkg: remaining) {
-            repoBranch->appendRow(new QStandardItem(formatPackageLabel(pkg) + QStringLiteral(" — ") + tr("dependency")));
+            repoBranch->
+                    appendRow(new QStandardItem(formatPackageLabel(pkg) + QStringLiteral(" — ") + tr("dependency")));
         }
     }
 
