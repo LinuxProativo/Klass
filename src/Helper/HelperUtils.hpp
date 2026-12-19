@@ -6,10 +6,8 @@
 #ifndef HELPERUTILS_HPP
 #define HELPERUTILS_HPP
 
-#include <QList>
-#include <QLocalSocket>
-
 #include <TaskManager.hpp>
+
 #include <gpgme.h>
 
 /**

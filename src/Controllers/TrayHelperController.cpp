@@ -3,16 +3,10 @@
  * @brief Implementation of TrayHelperController for tray daemon and GUI IPC orchestration.
  */
 
-#include <QCoreApplication>
-#include <QThread>
-
 #include <unistd.h>
 
-#include <Klass.hpp>
-#include <SlackwareUtils.hpp>
-#include <SysTray.hpp>
 #include <TrayHelperController.hpp>
-#include <UpdateWorker.hpp>
+#include <TrayProtocol.hpp>
 #include <Utils.hpp>
 
 /**

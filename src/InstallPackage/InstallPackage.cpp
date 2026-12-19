@@ -5,6 +5,7 @@
 
 #include <QFileInfo>
 
+#include <HelperProtocol.hpp>
 #include <InstallPackage.hpp>
 #include <RepositoryTabUtils.hpp>
 #include <SlackwareUtils.hpp>

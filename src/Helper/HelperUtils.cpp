@@ -9,6 +9,7 @@
 #include <QRegularExpression>
 
 #include <AdminConfigManager.hpp>
+#include <HelperProtocol.hpp>
 #include <HelperUtils.hpp>
 #include <Mirrors.hpp>
 #include <RepoVerificationManager.hpp>

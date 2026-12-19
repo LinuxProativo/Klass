@@ -9,6 +9,7 @@
 
 #include <AdminConfigManager.hpp>
 #include <Helper.hpp>
+#include <HelperProtocol.hpp>
 #include <Mirrors.hpp>
 #include <RepoVerificationManager.hpp>
 #include <RulesManager.hpp>

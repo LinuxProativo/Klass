@@ -5,6 +5,7 @@
 
 #include <QSocketNotifier>
 
+#include <HelperProtocol.hpp>
 #include <SlackwareUtils.hpp>
 #include <TaskManager.hpp>
 

@@ -8,6 +8,7 @@
 #include <QTextStream>
 
 #include <HelperController.hpp>
+#include <HelperProtocol.hpp>
 #include <SlackwareUtils.hpp>
 
 /**

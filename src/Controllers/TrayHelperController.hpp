@@ -7,14 +7,11 @@
 #define TRAYHELPERCONTROLLER_HPP
 
 #include <QLocalServer>
-#include <QLocalSocket>
 #include <QObject>
-#include <QPointer>
-#include <QProcess>
 
-class Klass;
-class SysTray;
-class UpdateWorker;
+#include <Klass.hpp>
+#include <SysTray.hpp>
+#include <UpdateWorker.hpp>
 
 /**
  * @class TrayHelperController
