@@ -101,7 +101,8 @@ void VersionComboBoxDelegate::paint(QPainter *painter, const QStyleOptionViewIte
 bool VersionComboBoxDelegate::editorEvent(QEvent *event, QAbstractItemModel *model, const QStyleOptionViewItem &option,
                                           const QModelIndex &index) {
     if (event->type() == QEvent::MouseButtonPress) {
-        if (const auto *mouseEvent = dynamic_cast<QMouseEvent *>(event); mouseEvent->button() == Qt::LeftButton) {
+        if (const auto *mouseEvent = dynamic_cast<const QMouseEvent *>(event);
+            mouseEvent && mouseEvent->button() == Qt::LeftButton) {
             const auto varPkgs = index.data(Qt::UserRole + 4);
 
             if (const auto pkgList = varPkgs.value<QList<const PkgInfo *> >(); pkgList.size() > 1) {

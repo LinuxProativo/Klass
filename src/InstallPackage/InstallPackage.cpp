@@ -4,7 +4,6 @@
  */
 
 #include <QFileInfo>
-#include <QPalette>
 
 #include <InstallPackage.hpp>
 #include <RepositoryTabUtils.hpp>
@@ -142,7 +141,7 @@ void InstallPackage::ensureHelper() {
         terminalDialog->setOperationRequest(true);
         terminalDialog->show();
 
-        helper->socket()->write(pendingPayload.toUtf8() + SEP);
+        helper->socket()->write(pendingPayload + Protocol::SEP);
         pendingPayload.clear();
     });
 
@@ -178,11 +177,11 @@ void InstallPackage::onActionClicked() {
     else
         installEntries.append(localEntry);
 
-    QString payload = QStringLiteral("TRANSACTION:");
+    QByteArray payload = Protocol::TRANSACTION;
     if (!installEntries.isEmpty())
-        payload += QStringLiteral("INSTALL=") + installEntries.join(u',') + u';';
+        payload += QByteArray("INSTALL=") + installEntries.join(u',').toUtf8() + ';';
     if (!reinstallEntry.isEmpty())
-        payload += QStringLiteral("REINSTALL=") + reinstallEntry + u';';
+        payload += QByteArray("REINSTALL=") + reinstallEntry.toUtf8() + ';';
 
     pendingPayload = payload;
     pendingTerminalTitle = btnAction->text() + QStringLiteral(": ") + metadata.name;
@@ -198,7 +197,7 @@ void InstallPackage::onRemoveClicked() {
     const QString entry = QStringLiteral("%1|%2|%3|||||")
             .arg(metadata.name, installedVersion, metadata.mappedRepository);
 
-    pendingPayload = QStringLiteral("TRANSACTION:REMOVE=%1;").arg(entry);
+    pendingPayload = Protocol::TRANSACTION + QStringLiteral("REMOVE=%1;").arg(entry).toUtf8();
     pendingTerminalTitle = tr("Remove") + QStringLiteral(": ") + metadata.name;
     helper->setupHelper(PendingAction::None);
 }

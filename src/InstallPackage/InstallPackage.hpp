@@ -6,12 +6,9 @@
 #ifndef INSTALLPACKAGE_HPP
 #define INSTALLPACKAGE_HPP
 
-#include <QHBoxLayout>
+#include <QByteArray>
 #include <QLabel>
-#include <QPushButton>
-#include <QTextEdit>
 #include <QThread>
-#include <QVBoxLayout>
 
 #include <Dialog.hpp>
 #include <HelperController.hpp>
@@ -65,7 +62,8 @@ private:
 
     bool isInstalled{false};
     QList<DependencyResolution> dependenciesToInstall{};
-    QString currentPackagePath{}, pendingPayload{}, pendingTerminalTitle{}, installedVersion{};
+    QByteArray pendingPayload{};
+    QString currentPackagePath{}, pendingTerminalTitle{}, installedVersion{};
 };
 
 #endif

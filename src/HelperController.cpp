@@ -17,7 +17,7 @@
  */
 HelperController::HelperController(Terminal *dialog, QObject *parent)
     : QObject(parent), terminalDialog(dialog),
-      socketName(QStringLiteral("%1_%2").arg(SOCKET_PATH).arg(QCoreApplication::applicationPid())) {
+      socketName(QStringLiteral("%1_%2").arg(Protocol::SOCKET_PATH).arg(QCoreApplication::applicationPid())) {
     proc = new Process(this);
     connect(proc, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished), this, &HelperController::onFinished);
 
@@ -28,11 +28,11 @@ HelperController::HelperController(Terminal *dialog, QObject *parent)
     connect(helperSocket, &QLocalSocket::readyRead, this, &HelperController::onHelperReadyRead);
 
     connect(dialog, &Terminal::inputEntered, this, [this](const QByteArray &text) {
-        helperSocket->write(QByteArray(INPUT_CHAR) + text + SEP);
+        helperSocket->write(Protocol::INPUT + text + Protocol::SEP);
     });
 
     connect(dialog, &Terminal::cancelOperationRequest, this, [this] {
-        helperSocket->write(QByteArray("CANCEL_OPERATION") + SEP);
+        helperSocket->write(Protocol::CANCEL_OPERATION + Protocol::SEP);
     });
 }
 
@@ -44,7 +44,7 @@ HelperController::~HelperController() {
     helperShutdownRequested = true;
 
     if (helperSocket->state() == QLocalSocket::ConnectedState) {
-        helperSocket->write(QByteArray("QUIT") + SEP);
+        helperSocket->write(Protocol::QUIT + Protocol::SEP);
         helperSocket->waitForBytesWritten(300);
         helperSocket->disconnectFromServer();
     }
@@ -178,39 +178,39 @@ void HelperController::onFinished(const int exitCode, const QProcess::ExitStatus
  * @brief Processes messages received from helper.
  */
 void HelperController::onHelperReadyRead() {
-    for (const QByteArray data = helperSocket->readAll(); const QByteArray &line: data.split(SEP)) {
+    QByteArray payload;
+    for (const QByteArray data = helperSocket->readAll(); const QByteArray &line: data.split(Protocol::SEP)) {
         if (line.isEmpty()) continue;
 
-        if (line.startsWith(TASK)) {
-            terminalDialog->writeOutput(line.mid(TASK_SIZE));
-        } else if (line.startsWith(OUTPUT)) {
-            terminalDialog->writeOutput(line.mid(OUTPUT_SIZE) + "\n");
-        } else if (line.startsWith(LOG)) {
-            Debug::msg(QString::fromUtf8(line.mid(LOG_SIZE)), "Helper");
-        } else if (line == "UPDATE_DONE") {
+        if (Protocol::matchPrefix(line, Protocol::TASK, payload)) {
+            terminalDialog->writeOutput(payload);
+        } else if (Protocol::matchPrefix(line, Protocol::OUTPUT, payload)) {
+            terminalDialog->writeOutput(payload + "\n");
+        } else if (Protocol::matchPrefix(line, Protocol::LOG, payload)) {
+            Debug::msg(QString::fromUtf8(payload), "Helper");
+        } else if (line == Protocol::UPDATE_DONE) {
             emit updateFinished();
             terminalDialog->setFinished(true);
-        } else if (line == "UPDATE_RULES") {
+        } else if (line == Protocol::UPDATE_RULES) {
             emit updateRules();
-        } else if (line == "MIRROR_UPDATED") {
+        } else if (line == Protocol::MIRROR_UPDATED) {
             emit mirrorUpdated();
-        } else if (line == "REPOS_ENABLED") {
+        } else if (line == Protocol::REPOS_ENABLED) {
             emit reposEnabled();
-        } else if (line == "REPOS_DISABLED") {
+        } else if (line == Protocol::REPOS_DISABLED) {
             emit reposDisabled();
-        } else if (line == "OFFICIAL_BRANCHES_UPDATED") {
+        } else if (line == Protocol::OFFICIAL_BRANCHES_UPDATED) {
             emit officialBranchesUpdated();
-        } else if (line == "REPO_VERIFICATION_SAVED") {
+        } else if (line == Protocol::REPO_VERIFICATION_SAVED) {
             emit repoVerificationSaved();
-        } else if (line == "ADMIN_CONFIG_SAVED") {
+        } else if (line == Protocol::ADMIN_CONFIG_SAVED) {
             emit adminConfigSaved();
-        } else if (line == "TRANSACTION_DONE") {
+        } else if (line == Protocol::TRANSACTION_DONE) {
             emit transactionFinished();
             terminalDialog->setFinished(true);
-        } else if (line == "RESOLVE_NEW_CONFIG_DONE") {
+        } else if (line == Protocol::RESOLVE_NEW_CONFIG_DONE) {
             emit newConfigFinished();
-        } else if (line.startsWith("ROOT_CONFIG_DATA:")) {
-            const QByteArray payload = line.mid(17);
+        } else if (Protocol::matchPrefix(line, Protocol::ROOT_CONFIG_DATA, payload)) {
             const QByteArrayList parts = payload.split('|');
             if (parts.size() == 4) {
                 const QString oldText = QString::fromUtf8(QByteArray::fromBase64(parts[0]));
@@ -219,8 +219,8 @@ void HelperController::onHelperReadyRead() {
                 const QString newPath = QString::fromUtf8(parts[3]);
                 emit rootConfigDataReceived(oldText, newText, oldPath, newPath);
             }
-        } else if (line.startsWith(ERROR)) {
-            Debug::msg(QString::fromUtf8(line.mid(ERROR_SIZE)), "Helper", {DColor::LightRed});
+        } else if (Protocol::matchPrefix(line, Protocol::ERROR, payload)) {
+            Debug::msg(QString::fromUtf8(payload), "Helper", {DColor::LightRed});
         }
     }
 }

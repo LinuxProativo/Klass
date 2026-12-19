@@ -22,7 +22,7 @@
  * @param socket A pointer to the QLocalSocket used for bidirectional communication.
  */
 void HelperUtils::performUpdate(QLocalSocket *socket) {
-    socket->write(OUTPUT + QByteArray("Starting Update DataBase...") + SEP);
+    socket->write(Protocol::OUTPUT + QByteArray("Starting Update DataBase...") + Protocol::SEP);
     (void) QDir().mkpath(KLASS_DATABASE);
 
     //const QStringList globalFilesToDownload = {"CHECKSUMS.md5.gz.asc", "CHECKSUMS.md5.gz", "ChangeLog.txt"};
@@ -36,7 +36,6 @@ void HelperUtils::performUpdate(QLocalSocket *socket) {
     QList<Mirrors::MirrorPlusEntry> repos;
 
     if (const auto [url, country] = Mirrors::activeOne(); !url.isEmpty()) {
-
         // TODO INICIO VIRAR função em slackware Utils
         repos.append({SLACK_OFICIAL, url});
         repos.append({SLACK_PATCHES, url + "patches/"});
@@ -49,7 +48,6 @@ void HelperUtils::performUpdate(QLocalSocket *socket) {
         if (branches.testing)
             repos.append({SLACK_TESTING, url + "testing/"});
         // TODO FIM
-
     }
     repos.append(Mirrors::listActive());
 
@@ -61,10 +59,11 @@ void HelperUtils::performUpdate(QLocalSocket *socket) {
         if (operationCancelled) break;
 
         (void) QDir().mkpath(KLASS_DATABASE + name);
-        socket->write(OUTPUT + QByteArray("\nUpdating Mirror ") + name.toUtf8() + " : " + url.toUtf8() + SEP);
+        socket->write(Protocol::OUTPUT + QByteArray("\nUpdating Mirror ") + name.toUtf8() + " : " + url.toUtf8() +
+                      Protocol::SEP);
 
         for (const QString &fileName: filesToDownload) {
-            if (socket->readAll().contains("CANCEL_OPERATION"))
+            if (socket->readAll().contains(Protocol::CANCEL_OPERATION))
                 operationCancelled = true;
 
             QStringList targets{};
@@ -98,7 +97,8 @@ void HelperUtils::performUpdate(QLocalSocket *socket) {
                 }
 
                 if (res.success) {
-                    socket->write(OUTPUT + QByteArray("    --> Download File ") + targetUrl.toUtf8() + SEP);
+                    socket->write(Protocol::OUTPUT + QByteArray("    --> Download File ") + targetUrl.toUtf8() +
+                                  Protocol::SEP);
                     break;
                 }
                 const auto msg = "StatusCode " + QString::number(res.statusCode) + " -> " + QString::number(res.error);
@@ -133,24 +133,26 @@ void HelperUtils::performUpdate(QLocalSocket *socket) {
 
             if (checksumFile.isEmpty() || checksumAscFile.isEmpty()) {
                 socket->write(
-                    OUTPUT + QByteArray("ERROR: Missing CHECKSUMS or signature (.asc) file for mirror ")
-                    + name.toUtf8() + ". Purging directory and aborting update." + SEP +
-                    QByteArray("UPDATE_DONE") + SEP);
+                    Protocol::OUTPUT + QByteArray("ERROR: Missing CHECKSUMS or signature (.asc) file for mirror ")
+                    + name.toUtf8() + ". Purging directory and aborting update." + Protocol::SEP +
+                    Protocol::UPDATE_DONE + Protocol::SEP);
                 QDir(dbDir).removeRecursively();
                 operationCancelled = true;
                 break;
             }
 
-            socket->write(OUTPUT + QByteArray("    --> Verifying CHECKSUMS GPG signature...") + SEP);
+            socket->write(
+                Protocol::OUTPUT + QByteArray("    --> Verifying CHECKSUMS GPG signature...") + Protocol::SEP);
             if (!verifyGpgSignature(checksumAscFile, checksumFile, name)) {
-                socket->write(OUTPUT + QByteArray("CHECKSUMS signature verification FAILED for mirror ")
-                              + name.toUtf8() + ". Purging corrupted directory and aborting update." + SEP +
-                              QByteArray("UPDATE_DONE") + SEP);
+                socket->write(Protocol::OUTPUT + QByteArray("CHECKSUMS signature verification FAILED for mirror ")
+                              + name.toUtf8() + ". Purging corrupted directory and aborting update." + Protocol::SEP +
+                              Protocol::UPDATE_DONE + Protocol::SEP);
                 QDir(dbDir).removeRecursively();
                 operationCancelled = true;
                 break;
             }
-            socket->write(OUTPUT + QByteArray("    --> CHECKSUMS signature valid and verified.") + SEP);
+            socket->write(Protocol::OUTPUT + QByteArray("    --> CHECKSUMS signature valid and verified.") +
+                          Protocol::SEP);
         }
 
         if (operationCancelled) break; //NOLINT
@@ -158,9 +160,10 @@ void HelperUtils::performUpdate(QLocalSocket *socket) {
 
     if (!operationCancelled) {
         socket->write(
-            OUTPUT + QByteArray("\nUpdated DataBase Successful!") + SEP + QByteArray("UPDATE_DONE") + SEP);
+            Protocol::OUTPUT + QByteArray("\nUpdated DataBase Successful!") + Protocol::SEP +
+            Protocol::UPDATE_DONE + Protocol::SEP);
     } else {
-        socket->write(LOG + QByteArray("Cancelled Update.") + SEP);
+        socket->write(Protocol::LOG + QByteArray("Cancelled Update.") + Protocol::SEP);
     }
 }
 
@@ -171,7 +174,7 @@ void HelperUtils::performUpdate(QLocalSocket *socket) {
  * @param pkgs List of packages to be processed.
  */
 void HelperUtils::processTransaction(QLocalSocket *socket, TaskManager *task, const QList<TransactionPkg> &pkgs) {
-    socket->write(OUTPUT + QByteArray("Starting transaction processing...") + SEP);
+    socket->write(Protocol::OUTPUT + QByteArray("Starting transaction processing...") + Protocol::SEP);
     QStringList installList, reinstallList, removeList;
     bool kernelOperated = false;
 
@@ -180,7 +183,7 @@ void HelperUtils::processTransaction(QLocalSocket *socket, TaskManager *task, co
     const bool globalVerifySignature = adminConfig.verifySignature();
 
     for (const auto &pkg: pkgs) {
-        if (socket->readAll().contains("CANCEL_OPERATION")) {
+        if (socket->readAll().contains(Protocol::CANCEL_OPERATION)) {
             operationCancelled = true;
             break;
         }
@@ -195,8 +198,8 @@ void HelperUtils::processTransaction(QLocalSocket *socket, TaskManager *task, co
 
         if (pkg.url.startsWith(u'/')) {
             if (!QFile::exists(pkg.url)) {
-                socket->write(OUTPUT + QByteArray("ERROR: Local package not found: ") + pkg.url.toUtf8() + SEP +
-                              QByteArray("TRANSACTION_DONE") + SEP);
+                socket->write(Protocol::OUTPUT + QByteArray("ERROR: Local package not found: ") + pkg.url.toUtf8() +
+                              Protocol::SEP + Protocol::TRANSACTION_DONE + Protocol::SEP);
                 operationCancelled = true;
                 break;
             }
@@ -210,7 +213,7 @@ void HelperUtils::processTransaction(QLocalSocket *socket, TaskManager *task, co
         if (pkg.url.isEmpty()) continue;
 
         const QString fileName = pkg.url.mid(pkg.url.lastIndexOf(u'/') + 1);
-        socket->write(OUTPUT + QByteArray("\nProcessing ") + fileName.toUtf8() + "..." + SEP);
+        socket->write(Protocol::OUTPUT + QByteArray("\nProcessing ") + fileName.toUtf8() + "..." + Protocol::SEP);
 
         bool checkChecksum = false, checkSignature = false;
 
@@ -225,16 +228,16 @@ void HelperUtils::processTransaction(QLocalSocket *socket, TaskManager *task, co
 
         if (checkChecksum && pkg.md5.trimmed().isEmpty()) {
             socket->write(
-                OUTPUT + QByteArray("ERROR: Missing checksum for ") + fileName.toUtf8() + ". Aborting." + SEP +
-                QByteArray("TRANSACTION_DONE") + SEP);
+                Protocol::OUTPUT + QByteArray("ERROR: Missing checksum for ") + fileName.toUtf8() + ". Aborting." +
+                Protocol::SEP + Protocol::TRANSACTION_DONE + Protocol::SEP);
             operationCancelled = true;
             break;
         }
 
         if (checkSignature && pkg.ascUrl.trimmed().isEmpty()) {
             socket->write(
-                OUTPUT + QByteArray("ERROR: Missing signature (.asc) for ") + fileName.toUtf8() + ". Aborting." + SEP +
-                QByteArray("TRANSACTION_DONE") + SEP);
+                Protocol::OUTPUT + QByteArray("ERROR: Missing signature (.asc) for ") + fileName.toUtf8() +
+                ". Aborting." + Protocol::SEP + Protocol::TRANSACTION_DONE + Protocol::SEP);
             operationCancelled = true;
             break;
         }
@@ -248,20 +251,23 @@ void HelperUtils::processTransaction(QLocalSocket *socket, TaskManager *task, co
             if (checkChecksum) {
                 if (calculateLocalMd5(savePath) == pkg.md5) {
                     socket->write(
-                        OUTPUT + QByteArray("    --> Package already downloaded and verified. Skipping.") + SEP);
+                        Protocol::OUTPUT + QByteArray("    --> Package already downloaded and verified. Skipping.") +
+                        Protocol::SEP);
                     needDownloadPkg = false;
                 } else {
                     socket->write(
-                        OUTPUT + QByteArray("    --> Local package checksum mismatch. Re-downloading.") + SEP);
+                        Protocol::OUTPUT + QByteArray("    --> Local package checksum mismatch. Re-downloading.") +
+                        Protocol::SEP);
                 }
             } else {
-                socket->write(OUTPUT + QByteArray("    --> Package already exists locally.") + SEP);
+                socket->write(Protocol::OUTPUT + QByteArray("    --> Package already exists locally.") + Protocol::SEP);
                 needDownloadPkg = false;
             }
         }
 
         if (needDownloadPkg) {
-            socket->write(OUTPUT + QByteArray("    --> Downloading package from: ") + pkg.url.toUtf8() + SEP);
+            socket->write(Protocol::OUTPUT + QByteArray("    --> Downloading package from: ") + pkg.url.toUtf8() +
+                          Protocol::SEP);
             const auto res = Utils::download(QUrl(pkg.url), savePath, {}, [this, socket] {
                 return checkSocketCancellation(socket, operationCancelled);
             });
@@ -270,8 +276,8 @@ void HelperUtils::processTransaction(QLocalSocket *socket, TaskManager *task, co
 
             if (!res.success) {
                 socket->write(
-                    OUTPUT + QByteArray("ERROR: Failed to download ") + fileName.toUtf8() + ". Aborting." + SEP +
-                    QByteArray("TRANSACTION_DONE") + SEP);
+                    Protocol::OUTPUT + QByteArray("ERROR: Failed to download ") + fileName.toUtf8() + ". Aborting." +
+                    Protocol::SEP + Protocol::TRANSACTION_DONE + Protocol::SEP);
                 operationCancelled = true;
                 break;
             }
@@ -279,13 +285,14 @@ void HelperUtils::processTransaction(QLocalSocket *socket, TaskManager *task, co
             if (checkChecksum) {
                 if (res.computedMd5 != pkg.md5) {
                     socket->write(
-                        OUTPUT + QByteArray("ERROR: Failed to verify checksum for ") + fileName.toUtf8() + ". Aborting."
-                        + SEP + QByteArray("TRANSACTION_DONE") + SEP);
+                        Protocol::OUTPUT + QByteArray("ERROR: Failed to verify checksum for ") + fileName.toUtf8() +
+                        ". Aborting." + Protocol::SEP + Protocol::TRANSACTION_DONE + Protocol::SEP);
                     QFile::remove(savePath);
                     operationCancelled = true;
                     break;
                 }
-                socket->write(OUTPUT + QByteArray("    --> Checksum successfully validated.") + SEP);
+                socket->write(
+                    Protocol::OUTPUT + QByteArray("    --> Checksum successfully validated.") + Protocol::SEP);
             }
         }
 
@@ -306,7 +313,8 @@ void HelperUtils::processTransaction(QLocalSocket *socket, TaskManager *task, co
             }
 
             if (needDownloadAsc) {
-                socket->write(OUTPUT + QByteArray("    --> Downloading signature: ") + ascName.toUtf8() + SEP);
+                socket->write(Protocol::OUTPUT + QByteArray("    --> Downloading signature: ") + ascName.toUtf8() +
+                              Protocol::SEP);
                 const auto ascRes = Utils::download(QUrl(pkg.ascUrl), ascPath, {}, [this, socket] {
                     return checkSocketCancellation(socket, operationCancelled);
                 });
@@ -315,8 +323,8 @@ void HelperUtils::processTransaction(QLocalSocket *socket, TaskManager *task, co
 
                 if (!ascRes.success) {
                     socket->write(
-                        OUTPUT + QByteArray("ERROR: No download signature for ") + fileName.toUtf8() + ". Aborting." +
-                        SEP + QByteArray("TRANSACTION_DONE") + SEP);
+                        Protocol::OUTPUT + QByteArray("ERROR: No download signature for ") + fileName.toUtf8() +
+                        ". Aborting." + Protocol::SEP + Protocol::TRANSACTION_DONE + Protocol::SEP);
                     operationCancelled = true;
                     break;
                 }
@@ -324,8 +332,9 @@ void HelperUtils::processTransaction(QLocalSocket *socket, TaskManager *task, co
                 if (!pkg.ascMd5.isEmpty()) {
                     if (ascRes.computedMd5 != pkg.ascMd5) {
                         socket->write(
-                            OUTPUT + QByteArray("ERROR: MD5 mismatch for signature file ") + ascName.toUtf8() +
-                            ". Aborting." + SEP + QByteArray("TRANSACTION_DONE") + SEP);
+                            Protocol::OUTPUT + QByteArray("ERROR: MD5 mismatch for signature file ") +
+                            ascName.toUtf8() + ". Aborting." + Protocol::SEP +
+                            Protocol::TRANSACTION_DONE + Protocol::SEP);
                         QFile::remove(ascPath);
                         operationCancelled = true;
                         break;
@@ -333,15 +342,15 @@ void HelperUtils::processTransaction(QLocalSocket *socket, TaskManager *task, co
                 }
             }
 
-            socket->write(OUTPUT + QByteArray("    --> Verifying GPG signature...") + SEP);
+            socket->write(Protocol::OUTPUT + QByteArray("    --> Verifying GPG signature...") + Protocol::SEP);
             if (!verifyGpgSignature(ascPath, savePath, pkg.repo)) {
                 socket->write(
-                    OUTPUT + QByteArray("ERROR: GPG signature check FAILED for ") + fileName.toUtf8() + ". Aborting." +
-                    SEP + QByteArray("TRANSACTION_DONE") + SEP);
+                    Protocol::OUTPUT + QByteArray("ERROR: GPG signature check FAILED for ") + fileName.toUtf8() +
+                    ". Aborting." + Protocol::SEP + Protocol::TRANSACTION_DONE + Protocol::SEP);
                 operationCancelled = true;
                 break;
             }
-            socket->write(OUTPUT + QByteArray("    --> GPG signature valid and verified.") + SEP);
+            socket->write(Protocol::OUTPUT + QByteArray("    --> GPG signature valid and verified.") + Protocol::SEP);
         }
 
         if (operationCancelled) break; //NOLINT
@@ -354,13 +363,16 @@ void HelperUtils::processTransaction(QLocalSocket *socket, TaskManager *task, co
     }
 
     if (operationCancelled) {
-        socket->write(LOG + QByteArray("Transaction Cancelled due to verification or network error.") + SEP);
+        socket->write(Protocol::LOG + QByteArray("Transaction Cancelled due to verification or network error.") +
+                      Protocol::SEP);
         return;
     }
 
-    socket->write(OUTPUT + QByteArray("\n==================================================") + SEP);
-    socket->write(OUTPUT + QByteArray("Executing Package Operations ...") + SEP);
-    socket->write(OUTPUT + QByteArray("==================================================\n") + SEP);
+    socket->write(
+        Protocol::OUTPUT + QByteArray("\n==================================================") + Protocol::SEP);
+    socket->write(Protocol::OUTPUT + QByteArray("Executing Package Operations ...") + Protocol::SEP);
+    socket->write(
+        Protocol::OUTPUT + QByteArray("==================================================\n") + Protocol::SEP);
 
     auto runTask = [&](const QString &cmd, const QStringList &args) {
         QEventLoop loop;
@@ -388,48 +400,51 @@ void HelperUtils::processTransaction(QLocalSocket *socket, TaskManager *task, co
 
     if (!installList.isEmpty() || !reinstallList.isEmpty()) {
         if (!adminConfig.keepCache()) {
-            socket->write(OUTPUT + QByteArray("\nCleaning downloaded packages cache...") + SEP);
+            socket->write(Protocol::OUTPUT + QByteArray("\nCleaning downloaded packages cache...") + Protocol::SEP);
             if (QDir cacheDir(KLASS_PACKAGES); cacheDir.exists()) {
                 cacheDir.removeRecursively();
                 (void) QDir().mkpath(KLASS_PACKAGES);
             }
-            socket->write(OUTPUT + QByteArray("    --> Package cache cleaned.\n") + SEP);
+            socket->write(Protocol::OUTPUT + QByteArray("    --> Package cache cleaned.\n") + Protocol::SEP);
         }
     }
 
     if (!installList.isEmpty() || !reinstallList.isEmpty() || !removeList.isEmpty()) {
-        socket->write(OUTPUT + QByteArray("\n==================================================") + SEP);
-        socket->write(OUTPUT + QByteArray("Running System Post-Configuration ...") + SEP);
-        socket->write(OUTPUT + QByteArray("==================================================\n") + SEP);
+        socket->write(Protocol::OUTPUT + QByteArray("\n==================================================") +
+                      Protocol::SEP);
+        socket->write(Protocol::OUTPUT + QByteArray("Running System Post-Configuration ...") + Protocol::SEP);
+        socket->write(Protocol::OUTPUT + QByteArray("==================================================\n") +
+                      Protocol::SEP);
 
         if (adminConfig.postInstallTask(PostInstallTask::UpdateMimeDatabase) &&
             QFile::exists("/usr/bin/update-mime-database") && QDir("/usr/share/mime").exists()) {
-            socket->write(OUTPUT + QByteArray("\nUpdating MIME database...") + SEP);
+            socket->write(Protocol::OUTPUT + QByteArray("\nUpdating MIME database...") + Protocol::SEP);
             runTask("/usr/bin/update-mime-database", {"/usr/share/mime"});
         }
 
         if (adminConfig.postInstallTask(PostInstallTask::UpdateManDb) && QFile::exists("/usr/bin/mandb")) {
-            socket->write(OUTPUT + QByteArray("\nUpdating man page database (mandb)...") + SEP);
+            socket->write(Protocol::OUTPUT + QByteArray("\nUpdating man page database (mandb)...") + Protocol::SEP);
             runTask("/usr/bin/mandb", {"-q"});
         }
 
         if (adminConfig.postInstallTask(PostInstallTask::UpdateDesktopDatabase) &&
             QFile::exists("/usr/bin/update-desktop-database")) {
-            socket->write(OUTPUT + QByteArray("\nUpdating desktop database...") + SEP);
+            socket->write(Protocol::OUTPUT + QByteArray("\nUpdating desktop database...") + Protocol::SEP);
             runTask("/usr/bin/update-desktop-database", {"-q"});
         }
 
         if (adminConfig.postInstallTask(PostInstallTask::UpdateGtkIconCache) &&
             QFile::exists("/usr/bin/gtk-update-icon-cache") &&
             QDir("/usr/share/icons/hicolor").exists()) {
-            socket->write(OUTPUT + QByteArray("\nUpdating icon cache...") + SEP);
+            socket->write(Protocol::OUTPUT + QByteArray("\nUpdating icon cache...") + Protocol::SEP);
             runTask("/usr/bin/gtk-update-icon-cache", {"-q", "-t", "-f", "/usr/share/icons/hicolor"});
         }
 
         if (kernelOperated) {
             if (adminConfig.postInstallTask(PostInstallTask::GenerateInitrd) &&
                 QFile::exists("/usr/share/mkinitrd/mkinitrd_command_generator.sh")) {
-                socket->write(OUTPUT + QByteArray("\nGenerating initrd for generic kernel...") + SEP);
+                socket->write(Protocol::OUTPUT + QByteArray("\nGenerating initrd for generic kernel...") +
+                              Protocol::SEP);
 
                 const auto initrdPath = QStringLiteral("/boot/initrd.gz");
                 const auto backupPath = QStringLiteral("/boot/initrd.gz.bak");
@@ -454,24 +469,27 @@ void HelperUtils::processTransaction(QLocalSocket *socket, TaskManager *task, co
                         QFile::link(versionedName, initrdPath);
                         QFile::remove(backupPath);
                         socket->write(
-                            OUTPUT + QByteArray("    --> Created /boot/") + versionedName.toUtf8() +
-                            " and updated /boot/initrd.gz\n" + SEP);
+                            Protocol::OUTPUT + QByteArray("    --> Created /boot/") + versionedName.toUtf8() +
+                            " and updated /boot/initrd.gz\n" + Protocol::SEP);
                     }
                 } else if (QFile::exists(backupPath)) {
                     QFile::rename(backupPath, initrdPath);
-                    socket->write(OUTPUT + QByteArray("Failed to generate new initrd. Restored backup.\n") + SEP);
+                    socket->write(Protocol::OUTPUT + QByteArray("Failed to generate new initrd. Restored backup.\n") +
+                                  Protocol::SEP);
                 }
             }
 
             if (adminConfig.postInstallTask(PostInstallTask::UpdateGrub) &&
                 QFile::exists("/usr/sbin/grub-mkconfig")) {
-                socket->write(OUTPUT + QByteArray("\nUpdating GRUB bootloader configuration...") + SEP);
+                socket->write(Protocol::OUTPUT + QByteArray("\nUpdating GRUB bootloader configuration...") +
+                              Protocol::SEP);
                 runTask("/usr/sbin/grub-mkconfig", {"-o", "/boot/grub/grub.cfg"});
             }
 
             if (adminConfig.postInstallTask(PostInstallTask::UpdateLilo) &&
                 QFile::exists("/sbin/lilo") && QFile::exists("/etc/lilo.conf")) {
-                socket->write(OUTPUT + QByteArray("\nScanning kernels and updating LILO bootloader...") + SEP);
+                socket->write(Protocol::OUTPUT + QByteArray("\nScanning kernels and updating LILO bootloader...") +
+                              Protocol::SEP);
 
                 const auto liloConfPath = QStringLiteral("/etc/lilo.conf");
                 const auto backupPath = QStringLiteral("/etc/lilo.conf.klass.bak");
@@ -565,8 +583,8 @@ void HelperUtils::processTransaction(QLocalSocket *socket, TaskManager *task, co
 
                 if (QProcess::execute(QStringLiteral("/sbin/lilo"), {QStringLiteral("-t")}) != 0) {
                     socket->write(
-                        OUTPUT + QByteArray(
-                            "LILO test failed with new entries. Restoring previous lilo.conf.\n") + SEP);
+                        Protocol::OUTPUT + QByteArray(
+                            "LILO test failed with new entries. Restoring previous lilo.conf.\n") + Protocol::SEP);
                     QFile::remove(liloConfPath);
                     QFile::copy(backupPath, liloConfPath);
                 }
@@ -578,7 +596,8 @@ void HelperUtils::processTransaction(QLocalSocket *socket, TaskManager *task, co
             if (adminConfig.postInstallTask(PostInstallTask::UpdateElilo)) {
                 if (const auto efiDir = QStringLiteral("/boot/efi/EFI/Slackware"); QDir(efiDir).exists()) {
                     socket->write(
-                        OUTPUT + QByteArray("\nUpdating ELILO bootloader (kernels, initrds and config)...") + SEP);
+                        Protocol::OUTPUT +
+                        QByteArray("\nUpdating ELILO bootloader (kernels, initrds and config)...") + Protocol::SEP);
 
                     utsname u{};
                     uname(&u);
@@ -697,22 +716,30 @@ void HelperUtils::processTransaction(QLocalSocket *socket, TaskManager *task, co
                     }
 
                     socket->write(
-                        OUTPUT + QByteArray("    --> ELILO EFI files and config successfully synchronized.\n") + SEP);
+                        Protocol::OUTPUT +
+                        QByteArray("    --> ELILO EFI files and config successfully synchronized.\n") + Protocol::SEP);
                 }
             }
 
             if (adminConfig.postInstallTask(PostInstallTask::ReinstallVBoxModules)) {
                 if (QFile::exists("/sbin/vboxconfig")) {
-                    socket->write(OUTPUT + QByteArray("\nRebuilding VirtualBox kernel modules (vboxconfig)...") + SEP);
+                    socket->write(
+                        Protocol::OUTPUT + QByteArray("\nRebuilding VirtualBox kernel modules (vboxconfig)...") +
+                        Protocol::SEP);
                     runTask("/sbin/vboxconfig", {});
                 } else if (QFile::exists("/sbin/rcvboxdrv")) {
-                    socket->write(OUTPUT + QByteArray("\nRebuilding VirtualBox kernel modules (rcvboxdrv)...") + SEP);
+                    socket->write(
+                        Protocol::OUTPUT + QByteArray("\nRebuilding VirtualBox kernel modules (rcvboxdrv)...") +
+                        Protocol::SEP);
                     runTask("/sbin/rcvboxdrv", {"setup"});
                 } else if (QFile::exists("/etc/rc.d/rc.vboxdrv")) {
-                    socket->write(OUTPUT + QByteArray("\nRebuilding VirtualBox kernel modules (rc.vboxdrv)...") + SEP);
+                    socket->write(
+                        Protocol::OUTPUT + QByteArray("\nRebuilding VirtualBox kernel modules (rc.vboxdrv)...") +
+                        Protocol::SEP);
                     runTask("/etc/rc.d/rc.vboxdrv", {"setup"});
                 } else if (QFile::exists("/etc/init.d/vboxdrv")) {
-                    socket->write(OUTPUT + QByteArray("\nRebuilding VirtualBox kernel modules (vboxdrv)...") + SEP);
+                    socket->write(Protocol::OUTPUT + QByteArray("\nRebuilding VirtualBox kernel modules (vboxdrv)...") +
+                                  Protocol::SEP);
                     runTask("/etc/init.d/vboxdrv", {"setup"});
                 }
             }
@@ -721,14 +748,15 @@ void HelperUtils::processTransaction(QLocalSocket *socket, TaskManager *task, co
 
     // NOLINTBEGIN
     if (operationCancelled) {
-        socket->write(OUTPUT + QByteArray("Operations were interrupted.") + SEP);
-        socket->write(LOG + QByteArray("Transaction Interrupted.") + SEP);
+        socket->write(Protocol::OUTPUT + QByteArray("Operations were interrupted.") + Protocol::SEP);
+        socket->write(Protocol::LOG + QByteArray("Transaction Interrupted.") + Protocol::SEP);
         return;
     }
     // NOLINTEND
 
-    socket->write(OUTPUT + QByteArray("\nAll operations completed successfully!") + SEP);
-    socket->write(LOG + QByteArray("Transaction Finished.") + SEP + QByteArray("TRANSACTION_DONE") + SEP);
+    socket->write(Protocol::OUTPUT + QByteArray("\nAll operations completed successfully!") + Protocol::SEP);
+    socket->write(Protocol::LOG + QByteArray("Transaction Finished.") + Protocol::SEP +
+                  Protocol::TRANSACTION_DONE + Protocol::SEP);
 }
 
 /**
@@ -839,7 +867,7 @@ bool HelperUtils::checkSocketCancellation(QLocalSocket *socket, bool &cancelledF
 
     socket->waitForReadyRead(0);
 
-    if (const QByteArray buffer = socket->readAll(); buffer.contains("CANCEL_OPERATION")) {
+    if (const QByteArray buffer = socket->readAll(); buffer.contains(Protocol::CANCEL_OPERATION)) {
         cancelledFlag = true;
         return true;
     }

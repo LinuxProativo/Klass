@@ -737,7 +737,7 @@ void Klass::loadRepositoryTabs(const bool reloadPackages) {
                 QMetaObject::invokeMethod(
                     this,
                     [this, gen, orphans, localAllPackages, localGlobalByName = std::move(localGlobalByName),
-                     sortedRepos, allTabPtr, mMap, ruleStatuses, allRows = std::move(allRows)]() mutable {
+                        sortedRepos, allTabPtr, mMap, ruleStatuses, allRows = std::move(allRows)]() mutable {
                         if (gen != loadGeneration)
                             return;
 
@@ -1162,84 +1162,102 @@ void Klass::onHelperReady() {
         terminalDialog->setWindowTitle(tr("Update Slackware Database"));
         terminalDialog->setOperationRequest(true);
         terminalDialog->show();
-        helper->socket()->write(QByteArray("UPDATE") + SEP);
+        helper->socket()->write(Protocol::UPDATE + Protocol::SEP);
     } else if (pending == PendingAction::SetMirror && !pendingMirrorUrl.isEmpty()) {
-        helper->socket()->write(QByteArray("SETMIRROR:") + pendingMirrorUrl.toUtf8() + SEP);
+        helper->socket()->write(Protocol::SET_MIRROR + pendingMirrorUrl.toUtf8() + Protocol::SEP);
         pendingMirrorUrl.clear();
     } else if (pending == PendingAction::EnableRepo && !pendingRepoEnable.isEmpty()) {
         QStringList parts;
         for (const auto &[name, url]: pendingRepoEnable)
             parts << name + "=" + url;
-        helper->socket()->write(QByteArray("ENABLEREPOS:") + parts.join(';').toUtf8() + SEP);
+        helper->socket()->write(Protocol::ENABLE_REPOS + parts.join(';').toUtf8() + Protocol::SEP);
         pendingRepoEnable.clear();
     } else if (pending == PendingAction::DisableRepo && !pendingRepoDisable.isEmpty()) {
-        helper->socket()->write(QByteArray("DISABLEREPOS:") + pendingRepoDisable.join(';').toUtf8() + SEP);
+        helper->socket()->write(Protocol::DISABLE_REPOS + pendingRepoDisable.join(';').toUtf8() + Protocol::SEP);
         pendingRepoDisable.clear();
     } else if (pending == PendingAction::AddRule) {
-        const QString p = QString("ADDRULE:%1,%2,%3,%4").arg(rule.type, rule.repo, rule.scope, rule.rule);
-        helper->socket()->write(p.toUtf8() + SEP);
+        const QByteArray p = Protocol::ADD_RULE +
+                             QString("%1,%2,%3,%4").arg(rule.type, rule.repo, rule.scope, rule.rule).toUtf8() +
+                             Protocol::SEP;
+        helper->socket()->write(p);
     } else if (pending == PendingAction::AddRules) {
         QStringList ruleStrings;
         ruleStrings.reserve(pendingRules.size());
         for (const auto &r: pendingRules)
             ruleStrings.append(QString("%1,%2,%3,%4").arg(r.type, r.repo, r.scope, r.rule));
-        const QString p = QString("ADDRULES:%1").arg(ruleStrings.join(";"));
-        helper->socket()->write(p.toUtf8() + SEP);
+        helper->socket()->write(Protocol::ADD_RULES + ruleStrings.join(';').toUtf8() + Protocol::SEP);
         pendingRules.clear();
     } else if (pending == PendingAction::DeleteRule) {
         QStringList ruleStrings;
         ruleStrings.reserve(pendingRules.size());
         for (const auto &r: pendingRules)
             ruleStrings.append(QString("%1,%2,%3,%4").arg(r.type, r.repo, r.scope, r.rule));
-        const QString p = QString("DELRULES:%1").arg(ruleStrings.join(";"));
-        helper->socket()->write(p.toUtf8() + SEP);
+        helper->socket()->write(Protocol::DEL_RULES + ruleStrings.join(';').toUtf8() + Protocol::SEP);
         pendingRules.clear();
     } else if (pending == PendingAction::EditRule) {
         const QString oldPart = QString("%1,%2,%3,%4").arg(rule.type, rule.repo, rule.scope, rule.rule);
         const QString newPart = QString("%1,%2,%3,%4").arg(edit.type, edit.repo, edit.scope, edit.rule);
-        helper->socket()->write(QByteArray("EDITRULE:") + oldPart.toUtf8() + "|" + newPart.toUtf8() + SEP);
+        helper->socket()->write(Protocol::EDIT_RULE + oldPart.toUtf8() + "|" + newPart.toUtf8() + Protocol::SEP);
     } else if (pending == PendingAction::ProcessTransaction) {
         terminalDialog->setWindowTitle(tr("Processing Packages"));
         terminalDialog->setOperationRequest(true);
         terminalDialog->show();
 
-        auto payload = QStringLiteral("TRANSACTION:");
+        QByteArray payload = Protocol::TRANSACTION;
         if (!pendingInstalls.isEmpty())
-            payload += QStringLiteral("INSTALL=") + Utils::serializePendingList(pendingInstalls) + u';';
+            payload += QByteArray("INSTALL=") + Utils::serializePendingList(pendingInstalls).toUtf8() + ';';
         if (!pendingUpdates.isEmpty())
-            payload += QStringLiteral("UPDATE=") + Utils::serializePendingList(pendingUpdates) + u';';
+            payload += QByteArray("UPDATE=") + Utils::serializePendingList(pendingUpdates).toUtf8() + ';';
         if (!pendingReinstalls.isEmpty())
-            payload += QStringLiteral("REINSTALL=") + Utils::serializePendingList(pendingReinstalls) + u';';
+            payload += QByteArray("REINSTALL=") + Utils::serializePendingList(pendingReinstalls).toUtf8() + ';';
         if (!pendingRemoves.isEmpty())
-            payload += QStringLiteral("REMOVE=") + Utils::serializePendingList(pendingRemoves) + u';';
+            payload += QByteArray("REMOVE=") + Utils::serializePendingList(pendingRemoves).toUtf8() + ';';
 
-        helper->socket()->write(payload.toUtf8() + SEP);
+        helper->socket()->write(payload + Protocol::SEP);
     } else if (pending == PendingAction::SetOfficialBranches) {
-        const QString payload = QStringLiteral("SETOFFICIALBRANCHES:pasture=%1;testing=%2;extra=%3")
-                .arg(pendingOfficialBranches.pasture ? QStringLiteral("true") : QStringLiteral("false"),
-                     pendingOfficialBranches.testing ? QStringLiteral("true") : QStringLiteral("false"),
-                     pendingOfficialBranches.extra ? QStringLiteral("true") : QStringLiteral("false"));
-        helper->socket()->write(payload.toUtf8() + SEP);
+        const QByteArray payload = Protocol::SET_OFFICIAL_BRANCHES +
+                                   QStringLiteral("pasture=%1;testing=%2;extra=%3")
+                                   .arg(pendingOfficialBranches.pasture
+                                            ? QStringLiteral("true")
+                                            : QStringLiteral("false"),
+                                        pendingOfficialBranches.testing
+                                            ? QStringLiteral("true")
+                                            : QStringLiteral("false"),
+                                        pendingOfficialBranches.extra
+                                            ? QStringLiteral("true")
+                                            : QStringLiteral("false"))
+                                   .toUtf8() +
+                                   Protocol::SEP;
+        helper->socket()->write(payload);
     } else if (pending == PendingAction::SetRepoVerification) {
-        const QString payload = QStringLiteral("SETREPOVERIFICATION:%1,%2,%3,%4,%5")
-                .arg(pendingRepoVerification.repo,
-                     pendingRepoVerification.verifySig ? QStringLiteral("true") : QStringLiteral("false"),
-                     pendingRepoVerification.verifyChecksumSig ? QStringLiteral("true") : QStringLiteral("false"),
-                     pendingRepoVerification.verifyChecksum ? QStringLiteral("true") : QStringLiteral("false"),
-                     pendingRepoVerification.preferredChecksum);
-        helper->socket()->write(payload.toUtf8() + SEP);
+        const QByteArray payload = Protocol::SET_REPO_VERIFICATION +
+                                   QStringLiteral("%1,%2,%3,%4,%5")
+                                   .arg(pendingRepoVerification.repo,
+                                        pendingRepoVerification.verifySig
+                                            ? QStringLiteral("true")
+                                            : QStringLiteral("false"),
+                                        pendingRepoVerification.verifyChecksumSig
+                                            ? QStringLiteral("true")
+                                            : QStringLiteral("false"),
+                                        pendingRepoVerification.verifyChecksum
+                                            ? QStringLiteral("true")
+                                            : QStringLiteral("false"),
+                                        pendingRepoVerification.preferredChecksum)
+                                   .toUtf8() +
+                                   Protocol::SEP;
+        helper->socket()->write(payload);
     } else if (pending == PendingAction::SaveAdminConfig && !pendingAdminConfigPayload.isEmpty()) {
-        helper->socket()->write(QByteArray("SETADMINCONFIG:") + pendingAdminConfigPayload.toUtf8() + SEP);
+        helper->socket()->write(Protocol::SET_ADMIN_CONFIG + pendingAdminConfigPayload.toUtf8() + Protocol::SEP);
         pendingAdminConfigPayload.clear();
     } else if (pending == PendingAction::ResolveNewConfig && !pendingNewConfigPayload.isEmpty()) {
-        helper->socket()->write(QByteArray("RESOLVENEWCONFIG:") + pendingNewConfigPayload.toUtf8() + SEP);
+        helper->socket()->write(Protocol::RESOLVE_NEW_CONFIG + pendingNewConfigPayload.toUtf8() + Protocol::SEP);
         pendingNewConfigPayload.clear();
     }
     helper->setPendingAct(PendingAction::None);
 }
 
 /**
- * @brief Clears staged helper payloads when authentication is cancelled or helper fails to connect.
+ * @brief Clears staged helper payloads when authentication is canceled or helper fails to connect.
  */
 void Klass::onHelperFailed() {
     pendingMirrorUrl.clear();

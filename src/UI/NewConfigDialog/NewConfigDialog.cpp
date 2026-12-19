@@ -310,9 +310,9 @@ void NewConfigDialog::onReadAsRootClicked() {
     diffView->setPlainText(tr("Requesting file contents with root privileges..."));
 
     auto sendRequest = [this] {
-        const QString payload =
-                QStringLiteral("READ_CONFIG_FILES:") + currentSelectedOldPath + u'|' + currentSelectedNewPath + SEP;
-        helper->socket()->write(payload.toUtf8());
+        const QByteArray payload = Protocol::READ_CONFIG_FILES + currentSelectedOldPath.toUtf8() + '|' +
+                                   currentSelectedNewPath.toUtf8() + Protocol::SEP;
+        helper->socket()->write(payload);
     };
 
     if (!helper->socket() || helper->socket()->state() != QLocalSocket::ConnectedState) {

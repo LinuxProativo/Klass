@@ -37,7 +37,7 @@ void CenterDelegate::paint(QPainter *painter, const QStyleOptionViewItem &option
     );
 
     const bool isPrioritized = index.data(Qt::UserRole + 3).toBool();
-    const int packageStatusVal = index.model()->data(index, RepositoryTabUtils::PackageStatusRole).toInt();
+    const int packageStatusVal = index.data(RepositoryTabUtils::PackageStatusRole).toInt();
     const auto status = static_cast<PkgStatus>(packageStatusVal);
     const bool isBaseState = status == PkgStatus::Installed || status == PkgStatus::Available;
     const bool isExcluded = status == PkgStatus::Excluded;

@@ -5,8 +5,8 @@
 
 #include <QSocketNotifier>
 
-#include <TaskManager.hpp>
 #include <SlackwareUtils.hpp>
+#include <TaskManager.hpp>
 
 #include <pty.h>
 #include <sys/wait.h>
@@ -52,7 +52,7 @@ void TaskManager::startCommand(const QString &cmd, const QStringList &args) {
     childPid = forkpty(&masterFd, nullptr, nullptr, nullptr);
 
     if (childPid < 0) {
-        socket->write(ERROR + QByteArray("Failed to create PTY") + SEP);
+        socket->write(Protocol::ERROR + "Failed to create PTY" + Protocol::SEP);
         childPid = -1;
         return;
     }
@@ -90,7 +90,7 @@ void TaskManager::startCommand(const QString &cmd, const QStringList &args) {
         const int bytes = static_cast<int>(read(masterFd, buffer, sizeof(buffer)));
 
         if (!cancelled && bytes > 0)
-            socket->write(QByteArray(TASK, TASK_SIZE) + QByteArray(buffer, bytes) + SEP);
+            socket->write(Protocol::TASK + QByteArray(buffer, bytes) + Protocol::SEP);
 
         if (bytes == 0 || (bytes < 0 && errno == EIO)) {
             int status = 0;
