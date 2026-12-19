@@ -34,7 +34,7 @@ protected:
 
 private:
     QIcon normalIcon{}, upperIcon{};
-    int maxsize, num;
+    int maxsize{0}, num{0};
 };
 
 #endif

@@ -20,8 +20,6 @@ class Dialog : public QDialog {
 public:
     explicit Dialog(QWidget *parent = nullptr, Qt::WindowModality modality = Qt::ApplicationModal);
 
-    ~Dialog() override;
-
     void fixed() { isfixed = true; }
 
     void minimum() { this->setMinimumSize(SettingsManager::defSize()); }
