@@ -6,7 +6,6 @@
 #include <QDir>
 #include <QFile>
 #include <QRegularExpression>
-#include <QSettings>
 
 #include <Debug.hpp>
 #include <DefaultPath.hpp>
@@ -23,10 +22,10 @@
  * @return Resolved URL with trailing slash.
  */
 QString Mirrors::branchUrl(const QString &baseUrl, const QString &branchName) {
-    if (branchName == SLACK_OFICIAL)
+    if (SlackUtils::isOfficialBase(branchName))
         return baseUrl;
 
-    QString base = baseUrl.endsWith(u'/') ? baseUrl : baseUrl + u'/';
+    const QString base = baseUrl.endsWith(u'/') ? baseUrl : baseUrl + u'/';
 
     if (branchName == SLACK_PATCHES)
         return base + QStringLiteral("patches/");
@@ -258,9 +257,10 @@ Mirrors::Channel Mirrors::detectChannel() {
 
 /**
  * @brief Checks online if any active repository has metadata updates available.
+ * @param cancelCheck Optional callback to abort network polling promptly.
  * @return True if any remote repository log is newer than the local cache, false otherwise.
  */
-bool Mirrors::isUpdateRequired() {
+bool Mirrors::isUpdateRequired(const std::function<bool()> &cancelCheck) {
     QList<MirrorPlusEntry> repos;
 
     if (const auto [url, country] = activeOne(); !url.isEmpty())
@@ -269,7 +269,12 @@ bool Mirrors::isUpdateRequired() {
     if (const SettingsManager sm; !sm.checkOnlyOfficialUpdates())
         repos.append(listActive());
 
+    QNetworkAccessManager nam;
+
     for (const auto &[name, url]: repos) {
+        if (cancelCheck && cancelCheck())
+            return false;
+
         const QStringView modifier = url.contains(u"multilib") ? u"../" : url.contains(u"alien") ? u"../../" : u"";
 
         QString fullUrl = url;
@@ -277,7 +282,10 @@ bool Mirrors::isUpdateRequired() {
             fullUrl.append(u'/');
         fullUrl.append(modifier).append(QStringLiteral("ChangeLog.txt"));
 
-        const auto res = Utils::download(QUrl(fullUrl), {}, "bytes=0-255");
+        const auto res = Utils::download(QUrl(fullUrl), {}, "bytes=0-255", cancelCheck, &nam);
+        if (cancelCheck && cancelCheck())
+            return false;
+
         if (!res.success || res.data.isEmpty())
             continue;
 

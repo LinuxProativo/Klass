@@ -20,6 +20,9 @@
 #include <TableView.hpp>
 #include <TextEdit.hpp>
 
+#include <atomic>
+#include <memory>
+
 /**
  * @class NewConfigDialog
  * @brief Dialog window allowing file-by-file or bulk review and resolution of .new files.
@@ -84,7 +87,7 @@ private:
     QHash<QString, QList<DiffEngine::DiffLine> > rootDiffCache{};
     QList<NewConfigFileItem> fileItems{};
     QString currentSelectedOldPath{}, currentSelectedNewPath{};
-    quint64 currentRequestId{0};
+    std::shared_ptr<std::atomic<quint64> > latestRequestId{std::make_shared<std::atomic<quint64> >(0)};
     QThread workerThread{};
 };
 

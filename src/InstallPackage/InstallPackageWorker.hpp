@@ -6,8 +6,8 @@
 #ifndef INSTALLPACKAGEWORKER_HPP
 #define INSTALLPACKAGEWORKER_HPP
 
+#include <QHash>
 #include <QList>
-#include <QStringList>
 
 /**
  * @struct DependencyResolution
@@ -59,19 +59,21 @@ signals:
                           const QStringList &unresolvableDeps);
 
 private:
-    static QString readRepoPackagesText(const QString &repoName);
+    static QString readRepoPackagesText(const QString &repoName, QHash<QString, QString> *cache = nullptr);
 
     static void resolveDependenciesDownloadInfo(QList<DependencyResolution> &deps);
 
     static PackageMetadata extractArchiveMetadata(const QString &filePath);
 
     static QString resolveRepositoryForPackage(const QString &packageName, const QString &buildTag,
-                                               QString &outCleanRepoName);
+                                               QString &outCleanRepoName, QHash<QString, QString> *cache = nullptr);
 
-    static bool findPackageInRepo(const QString &repoName, const QString &pkgName, QString &outVer);
+    static bool findPackageInRepo(const QString &repoName, const QString &pkgName, QString &outVer,
+                                  QHash<QString, QString> *cache = nullptr);
 
     static QStringList findPackageDepsInRepo(const QString &repoName, const QString &pkgName,
-                                             const QString &pkgVersion, bool *outFoundPkg = nullptr);
+                                             const QString &pkgVersion, bool *outFoundPkg = nullptr,
+                                             QHash<QString, QString> *cache = nullptr);
 };
 
 #endif

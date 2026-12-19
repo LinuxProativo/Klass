@@ -8,6 +8,8 @@
 
 #include <QList>
 
+#include <functional>
+
 /**
  * @class Mirrors
  * @brief Manages repository mirror lists and parses configuration files.
@@ -66,7 +68,7 @@ public:
 
     static bool disable(const QString &name);
 
-    static bool isUpdateRequired();
+    static bool isUpdateRequired(const std::function<bool()> &cancelCheck = nullptr);
 
     static OfficialBranches loadOfficialBranches();
 

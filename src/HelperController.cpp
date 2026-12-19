@@ -40,6 +40,9 @@ HelperController::HelperController(Terminal *dialog, QObject *parent)
  * @brief Destructor for HelperController.
  */
 HelperController::~HelperController() {
+    this->blockSignals(true);
+    helperShutdownRequested = true;
+
     if (helperSocket->state() == QLocalSocket::ConnectedState) {
         helperSocket->write(QByteArray("QUIT") + SEP);
         helperSocket->waitForBytesWritten(300);

@@ -21,19 +21,29 @@
 #include <Utils.hpp>
 
 /**
- * @brief Reads PACKAGES.TXT.gz or PACKAGES.TXT from a repository database directory.
+ * @brief Reads PACKAGES.TXT.gz or PACKAGES.TXT from a repository database directory, using an optional per-analysis cache.
  * @param repoName Name of the repository directory under KLASS_DATABASE.
+ * @param cache Optional transient cache active only during a single analyze() call.
  * @return Decompressed plain text content, or an empty string if unavailable.
  */
-QString InstallPackageWorker::readRepoPackagesText(const QString &repoName) {
+QString InstallPackageWorker::readRepoPackagesText(const QString &repoName, QHash<QString, QString> *cache) {
+    if (cache) {
+        if (const auto it = cache->constFind(repoName); it != cache->constEnd())
+            return it.value();
+    }
+
+    QString content;
     const QString dbDir = KLASS_DATABASE + repoName + u'/';
-    if (const QString gzPath = dbDir + QStringLiteral("PACKAGES.TXT.gz"); QFile::exists(gzPath))
-        return Utils::readGzipFile(gzPath);
+    if (const QString gzPath = dbDir + QStringLiteral("PACKAGES.TXT.gz"); QFile::exists(gzPath)) {
+        content = Utils::readGzipFile(gzPath);
+    } else if (QFile f(dbDir + QStringLiteral("PACKAGES.TXT")); f.open(QIODevice::ReadOnly)) {
+        content = QString::fromUtf8(f.readAll());
+    }
 
-    if (QFile f(dbDir + QStringLiteral("PACKAGES.TXT")); f.open(QIODevice::ReadOnly))
-        return QString::fromUtf8(f.readAll());
+    if (cache)
+        cache->insert(repoName, content);
 
-    return {};
+    return content;
 }
 
 /**
@@ -71,30 +81,19 @@ void InstallPackageWorker::resolveDependenciesDownloadInfo(QList<DependencyResol
         const QString gzPath = repoPath + QStringLiteral("CHECKSUMS.md5.gz");
         const QString txtPath = repoPath + QStringLiteral("CHECKSUMS.md5");
 
-        QString content;
-        if (QFile::exists(gzPath))
-            content = Utils::readGzipFile(gzPath);
-        else if (QFile::exists(txtPath)) {
-            if (QFile f(txtPath); f.open(QIODevice::ReadOnly))
-                content = QString::fromUtf8(f.readAll());
-        }
-
-        if (content.isEmpty())
-            continue;
-
         int remainingMatches = static_cast<int>(targetByBaseKey.size()) * 2;
 
-        for (const auto lineToken: QStringTokenizer(content, u'\n')) {
-            const QStringView trimmed = lineToken.trimmed();
+        auto processLine = [&](const QString &line) -> bool {
+            const QStringView trimmed = QStringView(line).trimmed();
             if (trimmed.size() < 35 || trimmed.at(32) != u' ')
-                continue;
+                return true;
 
             qsizetype pathStart = 33;
             while (pathStart < trimmed.size() && trimmed.at(pathStart) == u' ')
                 ++pathStart;
 
             if (pathStart >= trimmed.size())
-                continue;
+                return true;
 
             QStringView pathView = trimmed.mid(pathStart);
             if (pathView.startsWith(QLatin1String("./")))
@@ -103,7 +102,7 @@ void InstallPackageWorker::resolveDependenciesDownloadInfo(QList<DependencyResol
             const bool isAsc = pathView.endsWith(u".asc");
             const QStringView withoutAsc = isAsc ? pathView.chopped(4) : pathView;
             if (!RepoUtils::isPackageArchive(withoutAsc))
-                continue;
+                return true;
 
             const int lastSlash = static_cast<int>(withoutAsc.lastIndexOf(u'/'));
             const QStringView fileBase = RepoUtils::stripPackageExtension(
@@ -126,6 +125,16 @@ void InstallPackageWorker::resolveDependenciesDownloadInfo(QList<DependencyResol
                 }
 
                 if (--remainingMatches == 0)
+                    return false;
+            }
+            return true;
+        };
+
+        if (QFile::exists(gzPath)) {
+            Utils::forEachGzipLine(gzPath, processLine);
+        } else if (QFile f(txtPath); f.open(QIODevice::ReadOnly)) {
+            while (!f.atEnd()) {
+                if (!processLine(QString::fromUtf8(f.readLine())))
                     break;
             }
         }
@@ -137,10 +146,12 @@ void InstallPackageWorker::resolveDependenciesDownloadInfo(QList<DependencyResol
  * @param repoName Name of the repository to search.
  * @param pkgName Base name of the package.
  * @param outVer Output string populated with the found package version.
+ * @param cache Optional transient cache active only during a single analyze() call.
  * @return True if the package was found in the repository database.
  */
-bool InstallPackageWorker::findPackageInRepo(const QString &repoName, const QString &pkgName, QString &outVer) {
-    const QString content = readRepoPackagesText(repoName);
+bool InstallPackageWorker::findPackageInRepo(const QString &repoName, const QString &pkgName,
+                                             QString &outVer, QHash<QString, QString> *cache) {
+    const QString content = readRepoPackagesText(repoName, cache);
     if (content.isEmpty())
         return false;
 
@@ -166,14 +177,16 @@ bool InstallPackageWorker::findPackageInRepo(const QString &repoName, const QStr
  * @param pkgName Base name of the target package.
  * @param pkgVersion Full version string of the target package for exact matching preference.
  * @param outFoundPkg Optional output flag set to true if the package name was found in this repository.
+ * @param cache Optional transient cache active only during a single analyze() call.
  * @return List of parsed dependency package names, or empty if none found.
  */
 QStringList InstallPackageWorker::findPackageDepsInRepo(const QString &repoName, const QString &pkgName,
-                                                        const QString &pkgVersion, bool *outFoundPkg) {
+                                                        const QString &pkgVersion, bool *outFoundPkg,
+                                                        QHash<QString, QString> *cache) {
     if (outFoundPkg)
         *outFoundPkg = false;
 
-    const QString content = readRepoPackagesText(repoName);
+    const QString content = readRepoPackagesText(repoName, cache);
     if (content.isEmpty())
         return {};
 
@@ -238,8 +251,10 @@ void InstallPackageWorker::analyze(const QString &packageFilePath) {
         return;
     }
 
+    QHash<QString, QString> repoTextCache;
+
     QString primaryRepo;
-    meta.mappedRepository = resolveRepositoryForPackage(meta.name, meta.buildTag, primaryRepo);
+    meta.mappedRepository = resolveRepositoryForPackage(meta.name, meta.buildTag, primaryRepo, &repoTextCache);
 
     bool installed = false;
     QString installedVer;
@@ -283,14 +298,15 @@ void InstallPackageWorker::analyze(const QString &packageFilePath) {
 
     if (!meta.hasSlackRequired && !primaryRepo.isEmpty()) {
         bool foundInPrimary = false;
-        QStringList dbDeps = findPackageDepsInRepo(primaryRepo, meta.name, meta.version, &foundInPrimary);
+        QStringList dbDeps = findPackageDepsInRepo(primaryRepo, meta.name, meta.version, &foundInPrimary,
+                                                   &repoTextCache);
 
         if (dbDeps.isEmpty() && (!foundInPrimary || SlackUtils::isOfficialRepo(primaryRepo))) {
             for (const QString &repoCandidate: repoSearchOrder) {
                 if (repoCandidate == primaryRepo)
                     continue;
 
-                dbDeps = findPackageDepsInRepo(repoCandidate, meta.name, meta.version);
+                dbDeps = findPackageDepsInRepo(repoCandidate, meta.name, meta.version, nullptr, &repoTextCache);
                 if (!dbDeps.isEmpty())
                     break;
             }
@@ -321,7 +337,7 @@ void InstallPackageWorker::analyze(const QString &packageFilePath) {
         QString foundVer, foundRepo;
 
         for (const QString &repoCandidate: repoSearchOrder) {
-            if (findPackageInRepo(repoCandidate, depName, foundVer)) {
+            if (findPackageInRepo(repoCandidate, depName, foundVer, &repoTextCache)) {
                 foundInRepo = true;
                 foundRepo = repoCandidate;
                 break;
@@ -339,7 +355,12 @@ void InstallPackageWorker::analyze(const QString &packageFilePath) {
         }
     }
 
+    repoTextCache.clear();
+    repoTextCache.squeeze();
+
     resolveDependenciesDownloadInfo(toInstallList);
+    Utils::releaseFreeMemory();
+
     emit analysisFinished(meta, installed, installedVer, toInstallList, unresolvableList);
 }
 
@@ -512,10 +533,11 @@ PackageMetadata InstallPackageWorker::extractArchiveMetadata(const QString &file
  * @param packageName Base name of the package.
  * @param buildTag Build tag extracted from the package version.
  * @param outCleanRepoName Output clean repository identifier if resolved.
+ * @param cache Optional transient cache active only during a single analyze() call.
  * @return Mapped repository name, or with "(Not in database)" suffix, or "Unknown".
  */
 QString InstallPackageWorker::resolveRepositoryForPackage(const QString &packageName, const QString &buildTag,
-                                                          QString &outCleanRepoName) {
+                                                          QString &outCleanRepoName, QHash<QString, QString> *cache) {
     outCleanRepoName.clear();
     if (packageName.isEmpty())
         return tr("Unknown");
@@ -544,7 +566,7 @@ QString InstallPackageWorker::resolveRepositoryForPackage(const QString &package
     QString tagMatchedRepo, nameMatchedOfficialRepo;
 
     for (const QString &repoName: activeRepos) {
-        const QString content = readRepoPackagesText(repoName);
+        const QString content = readRepoPackagesText(repoName, cache);
         if (content.isEmpty())
             continue;
 

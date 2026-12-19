@@ -132,7 +132,7 @@ NewConfigDialog::NewConfigDialog(const QList<NewConfigFileItem> &items, HelperCo
 
     populateTable();
 
-    diffWorker = new NewConfigWorker();
+    diffWorker = new NewConfigWorker(latestRequestId);
     diffWorker->moveToThread(&workerThread);
 
     connect(&workerThread, &QThread::finished, diffWorker, &QObject::deleteLater);
@@ -151,9 +151,10 @@ NewConfigDialog::NewConfigDialog(const QList<NewConfigFileItem> &items, HelperCo
 }
 
 /**
- * @brief Destructor that terminates the background thread and cleans up models.
+ * @brief Destructor that invalidates pending diff requests, terminates the background thread, and cleans up models.
  */
 NewConfigDialog::~NewConfigDialog() {
+    latestRequestId->fetch_add(1, std::memory_order_relaxed);
     workerThread.quit();
     workerThread.wait();
 
@@ -191,6 +192,7 @@ void NewConfigDialog::populateTable() {
 void NewConfigDialog::onSelectionChanged() {
     const auto selected = fileTable->selectionModel()->selectedRows();
     if (selected.isEmpty()) {
+        latestRequestId->fetch_add(1, std::memory_order_relaxed);
         clearDiffHeader();
         diffView->clear();
         btnReadAsRoot->setEnabled(false);
@@ -206,6 +208,7 @@ void NewConfigDialog::onSelectionChanged() {
     currentSelectedNewPath = item.newFilePath;
 
     if (rootDiffCache.contains(item.newFilePath)) {
+        latestRequestId->fetch_add(1, std::memory_order_relaxed);
         btnReadAsRoot->setEnabled(false);
         setDiffHeader(item.originalFilePath, item.newFilePath, true);
         applyDiffToView(rootDiffCache.value(item.newFilePath));
@@ -214,14 +217,14 @@ void NewConfigDialog::onSelectionChanged() {
 
     btnReadAsRoot->setEnabled(false);
 
-    ++currentRequestId;
+    const quint64 reqId = latestRequestId->fetch_add(1, std::memory_order_relaxed) + 1;
     lblDiffTitle->setText(tr("Comparing:"));
     lblOldPath->setText(item.originalFilePath);
     lblNewPath->clear();
     diffView->clear();
     diffView->setPlainText(tr("Calculating diff in background..."));
 
-    emit requestDiffComputation(currentRequestId, item.originalFilePath, item.newFilePath);
+    emit requestDiffComputation(reqId, item.originalFilePath, item.newFilePath);
 }
 
 /**
@@ -236,7 +239,7 @@ void NewConfigDialog::onSelectionChanged() {
 void NewConfigDialog::onDiffComputed(const quint64 requestId, const QString &oldPath, const QString &newPath,
                                      const QList<DiffEngine::DiffLine> &diffLines, const bool oldExists,
                                      const bool permissionDenied) const {
-    if (requestId != currentRequestId)
+    if (requestId != latestRequestId->load(std::memory_order_relaxed))
         return;
 
     if (permissionDenied) {
