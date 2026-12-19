@@ -8,6 +8,7 @@
 #include <About.hpp>
 #include <ChangeLog.hpp>
 #include <Debug.hpp>
+#include <HelperProtocol.hpp>
 #include <Klass.hpp>
 #include <Packages.hpp>
 #include <SettingsDialog.hpp>
