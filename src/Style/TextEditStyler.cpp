@@ -14,6 +14,14 @@ namespace {
      * @brief Helper struct exposing protected QAbstractScrollArea::setViewportMargins legally in C++.
      */
     struct ScrollAreaMarginAccessor : QAbstractScrollArea {
+        /**
+         * @brief Applies viewport margins to the target scroll area.
+         * @param area Target QAbstractScrollArea instance.
+         * @param l Left margin in pixels.
+         * @param t Top margin in pixels.
+         * @param r Right margin in pixels.
+         * @param b Bottom margin in pixels.
+         */
         static void setMargins(QAbstractScrollArea *area, const int l, const int t, const int r, const int b) {
             constexpr auto fn = static_cast<void (QAbstractScrollArea::*)(int, int, int, int)>(
                 &ScrollAreaMarginAccessor::setViewportMargins);

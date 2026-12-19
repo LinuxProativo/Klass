@@ -100,6 +100,10 @@ SummaryDialog::~SummaryDialog() {
 
 /**
  * @brief Rebuilds the summary tree from the current pending queues.
+ * @param installs List of packages queued for installation (including dependencies).
+ * @param updates List of packages queued for upgrade.
+ * @param reinstalls List of packages queued for reinstallation.
+ * @param removes List of packages queued for removal.
  */
 void SummaryDialog::loadTransaction(const QList<PendingPkg> &installs, const QList<PendingPkg> &updates,
                                     const QList<PendingPkg> &reinstalls, const QList<PendingPkg> &removes) {
@@ -136,6 +140,9 @@ int SummaryDialog::exec() {
 
 /**
  * @brief Populates the tree model with installation packages, resolving dependency hierarchies.
+ * @param title Section title displayed as the root tree item.
+ * @param pkgs List of packages queued for installation.
+ * @return Number of packages added to the group.
  */
 int SummaryDialog::addInstallGroup(const QString &title, const QList<PendingPkg> &pkgs) const {
     if (pkgs.isEmpty())
@@ -187,6 +194,9 @@ int SummaryDialog::addInstallGroup(const QString &title, const QList<PendingPkg>
 
 /**
  * @brief Populates the tree model with a categorized package group.
+ * @param title Section title displayed as the root tree item.
+ * @param pkgs List of packages belonging to this action group.
+ * @return Number of packages added to the group.
  */
 int SummaryDialog::addGroup(const QString &title, const QList<PendingPkg> &pkgs) const {
     if (pkgs.isEmpty())

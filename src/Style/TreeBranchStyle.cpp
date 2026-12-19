@@ -72,6 +72,7 @@ void TreeBranchStyle::drawItemBackground(const QStyleOption *option, QPainter *p
 
 /**
  * @brief Forwards widget polishing to the underlying style.
+ * @param widget Target widget to polish.
  */
 void TreeBranchStyle::polish(QWidget *widget) {
     if (QStyle *s = baseStyle())
@@ -80,6 +81,7 @@ void TreeBranchStyle::polish(QWidget *widget) {
 
 /**
  * @brief Forwards widget unpolishing to the underlying style.
+ * @param widget Target widget to unpolish.
  */
 void TreeBranchStyle::unpolish(QWidget *widget) {
     if (QStyle *s = baseStyle())
@@ -88,6 +90,7 @@ void TreeBranchStyle::unpolish(QWidget *widget) {
 
 /**
  * @brief Forwards application polishing to the underlying style.
+ * @param application Application instance to polish.
  */
 void TreeBranchStyle::polish(QApplication *application) {
     if (QStyle *s = baseStyle())
@@ -96,6 +99,7 @@ void TreeBranchStyle::polish(QApplication *application) {
 
 /**
  * @brief Forwards application unpolishing to the underlying style.
+ * @param application Application instance to unpolish.
  */
 void TreeBranchStyle::unpolish(QApplication *application) {
     if (QStyle *s = baseStyle())
@@ -104,6 +108,7 @@ void TreeBranchStyle::unpolish(QApplication *application) {
 
 /**
  * @brief Forwards palette polishing to the underlying style.
+ * @param palette Palette reference to polish.
  */
 void TreeBranchStyle::polish(QPalette &palette) {
     if (QStyle *s = baseStyle())
@@ -112,6 +117,12 @@ void TreeBranchStyle::polish(QPalette &palette) {
 
 /**
  * @brief Forwards item text rectangle computation to the underlying style.
+ * @param fm Font metrics used to measure the text.
+ * @param r Bounding rectangle available for the text.
+ * @param flags Alignment and text wrapping flags.
+ * @param enabled Whether the item is enabled.
+ * @param text Text string to measure.
+ * @return Computed bounding rectangle for the text.
  */
 QRect TreeBranchStyle::itemTextRect(const QFontMetrics &fm, const QRect &r, const int flags,
                                     const bool enabled, const QString &text) const {
@@ -122,6 +133,10 @@ QRect TreeBranchStyle::itemTextRect(const QFontMetrics &fm, const QRect &r, cons
 
 /**
  * @brief Forwards item pixmap rectangle computation to the underlying style.
+ * @param r Bounding rectangle available for the pixmap.
+ * @param flags Alignment flags.
+ * @param pixmap Pixmap to measure.
+ * @return Computed bounding rectangle for the pixmap.
  */
 QRect TreeBranchStyle::itemPixmapRect(const QRect &r, const int flags, const QPixmap &pixmap) const {
     if (const QStyle *s = baseStyle())
@@ -131,6 +146,13 @@ QRect TreeBranchStyle::itemPixmapRect(const QRect &r, const int flags, const QPi
 
 /**
  * @brief Forwards item text drawing to the underlying style.
+ * @param painter Painter used for rendering.
+ * @param rect Target bounding rectangle.
+ * @param flags Alignment and text flags.
+ * @param pal Palette used for text color lookup.
+ * @param enabled Whether the item is enabled.
+ * @param text Text string to draw.
+ * @param textRole Palette color role for the text.
  */
 void TreeBranchStyle::drawItemText(QPainter *painter, const QRect &rect, const int flags, const QPalette &pal,
                                    const bool enabled, const QString &text,
@@ -141,6 +163,10 @@ void TreeBranchStyle::drawItemText(QPainter *painter, const QRect &rect, const i
 
 /**
  * @brief Forwards item pixmap drawing to the underlying style.
+ * @param painter Painter used for rendering.
+ * @param rect Target bounding rectangle.
+ * @param alignment Alignment flags inside @p rect.
+ * @param pixmap Pixmap to draw.
  */
 void TreeBranchStyle::drawItemPixmap(QPainter *painter, const QRect &rect, const int alignment,
                                      const QPixmap &pixmap) const {
@@ -150,6 +176,7 @@ void TreeBranchStyle::drawItemPixmap(QPainter *painter, const QRect &rect, const
 
 /**
  * @brief Forwards standard palette retrieval to the underlying style.
+ * @return Standard palette provided by the underlying style.
  */
 QPalette TreeBranchStyle::standardPalette() const {
     if (const QStyle *s = baseStyle())
@@ -285,6 +312,10 @@ void TreeBranchStyle::drawPrimitive(const PrimitiveElement element, const QStyle
 
 /**
  * @brief Renders unified QHeaderView sections, labels, empty header area, sort indicators, and selected item panels.
+ * @param element Control element identifier.
+ * @param option Style option parameters.
+ * @param painter Painter used for rendering.
+ * @param widget Target widget.
  */
 void TreeBranchStyle::drawControl(const ControlElement element, const QStyleOption *option, QPainter *painter,
                                   const QWidget *widget) const {
@@ -395,6 +426,10 @@ void TreeBranchStyle::drawControl(const ControlElement element, const QStyleOpti
 
 /**
  * @brief Adjusts header label rectangle with horizontal padding and forwards other sub-elements to baseStyle.
+ * @param subElement Sub-element identifier.
+ * @param option Style option parameters.
+ * @param widget Target widget.
+ * @return Calculated sub-element rectangle.
  */
 QRect TreeBranchStyle::subElementRect(const SubElement subElement, const QStyleOption *option,
                                       const QWidget *widget) const {
@@ -415,6 +450,10 @@ QRect TreeBranchStyle::subElementRect(const SubElement subElement, const QStyleO
 
 /**
  * @brief Forwards complex control rendering to the underlying style.
+ * @param cc Complex control identifier.
+ * @param opt Style option parameters.
+ * @param p Painter used for rendering.
+ * @param widget Target widget.
  */
 void TreeBranchStyle::drawComplexControl(const ComplexControl cc, const QStyleOptionComplex *opt, QPainter *p,
                                          const QWidget *widget) const {
@@ -424,6 +463,11 @@ void TreeBranchStyle::drawComplexControl(const ComplexControl cc, const QStyleOp
 
 /**
  * @brief Forwards complex control hit-testing to the underlying style.
+ * @param cc Complex control identifier.
+ * @param opt Style option parameters.
+ * @param pt Hit-test coordinates in widget space.
+ * @param widget Target widget.
+ * @return Sub-control under @p pt, or SC_None.
  */
 QStyle::SubControl TreeBranchStyle::hitTestComplexControl(const ComplexControl cc, const QStyleOptionComplex *opt,
                                                           const QPoint &pt, const QWidget *widget) const {
@@ -434,6 +478,11 @@ QStyle::SubControl TreeBranchStyle::hitTestComplexControl(const ComplexControl c
 
 /**
  * @brief Forwards complex control sub-rectangle computation to the underlying style.
+ * @param cc Complex control identifier.
+ * @param opt Style option parameters.
+ * @param sc Sub-control identifier.
+ * @param widget Target widget.
+ * @return Bounding rectangle of the requested sub-control.
  */
 QRect TreeBranchStyle::subControlRect(const ComplexControl cc, const QStyleOptionComplex *opt,
                                       const SubControl sc, const QWidget *widget) const {
@@ -444,6 +493,10 @@ QRect TreeBranchStyle::subControlRect(const ComplexControl cc, const QStyleOptio
 
 /**
  * @brief Forwards pixel metric queries to the underlying style.
+ * @param metric Pixel metric identifier.
+ * @param option Optional style option parameters.
+ * @param widget Target widget.
+ * @return Metric size in pixels.
  */
 int TreeBranchStyle::pixelMetric(const PixelMetric metric, const QStyleOption *option,
                                  const QWidget *widget) const {
@@ -454,6 +507,11 @@ int TreeBranchStyle::pixelMetric(const PixelMetric metric, const QStyleOption *o
 
 /**
  * @brief Ensures horizontal header sections have comfortable horizontal and vertical breathing room.
+ * @param ct Contents type being queried.
+ * @param opt Style option parameters.
+ * @param contentsSize Base content size.
+ * @param w Target widget.
+ * @return Adjusted content size.
  */
 QSize TreeBranchStyle::sizeFromContents(const ContentsType ct, const QStyleOption *opt,
                                         const QSize &contentsSize, const QWidget *w) const {
@@ -475,6 +533,11 @@ QSize TreeBranchStyle::sizeFromContents(const ContentsType ct, const QStyleOptio
 
 /**
  * @brief Forwards style hint queries to the underlying style.
+ * @param stylehint Style hint identifier.
+ * @param opt Optional style option parameters.
+ * @param widget Target widget.
+ * @param returnData Optional output structure populated by the style.
+ * @return Resolved hint value.
  */
 int TreeBranchStyle::styleHint(const StyleHint stylehint, const QStyleOption *opt, const QWidget *widget,
                                QStyleHintReturn *returnData) const {
@@ -485,6 +548,10 @@ int TreeBranchStyle::styleHint(const StyleHint stylehint, const QStyleOption *op
 
 /**
  * @brief Forwards standard pixmap retrieval to the underlying style.
+ * @param standardPixmap Standard pixmap identifier.
+ * @param opt Optional style option parameters.
+ * @param widget Target widget.
+ * @return Resolved QPixmap.
  */
 QPixmap TreeBranchStyle::standardPixmap(const StandardPixmap standardPixmap, const QStyleOption *opt,
                                         const QWidget *widget) const {
@@ -495,6 +562,10 @@ QPixmap TreeBranchStyle::standardPixmap(const StandardPixmap standardPixmap, con
 
 /**
  * @brief Forwards standard icon retrieval to the underlying style.
+ * @param standardIcon Standard icon identifier.
+ * @param option Optional style option parameters.
+ * @param widget Target widget.
+ * @return Resolved QIcon.
  */
 QIcon TreeBranchStyle::standardIcon(const StandardPixmap standardIcon, const QStyleOption *option,
                                     const QWidget *widget) const {
@@ -505,6 +576,10 @@ QIcon TreeBranchStyle::standardIcon(const StandardPixmap standardIcon, const QSt
 
 /**
  * @brief Forwards generated icon pixmap creation to the underlying style.
+ * @param iconMode Target icon mode (normal, disabled, active, selected).
+ * @param pixmap Source pixmap to transform.
+ * @param opt Style option parameters.
+ * @return Transformed QPixmap for the requested mode.
  */
 QPixmap TreeBranchStyle::generatedIconPixmap(const QIcon::Mode iconMode, const QPixmap &pixmap,
                                              const QStyleOption *opt) const {
@@ -515,6 +590,12 @@ QPixmap TreeBranchStyle::generatedIconPixmap(const QIcon::Mode iconMode, const Q
 
 /**
  * @brief Forwards layout spacing calculation to the underlying style.
+ * @param control1 First control type.
+ * @param control2 Second control type.
+ * @param orientation Layout orientation (horizontal or vertical).
+ * @param option Optional style option parameters.
+ * @param widget Target widget.
+ * @return Spacing between controls in pixels.
  */
 int TreeBranchStyle::layoutSpacing(const QSizePolicy::ControlType control1,
                                    const QSizePolicy::ControlType control2, const Qt::Orientation orientation,

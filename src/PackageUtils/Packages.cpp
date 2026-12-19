@@ -400,8 +400,14 @@ QStringList Packages::listPackageFiles(const QString &name, const QString &versi
 
 /**
  * @brief Streams and parses PACKAGES.TXT(.gz) directly into PkgInfo records without holding the raw file in RAM.
- * TODO COMPLETAR
-*/
+ * @param repoPath Absolute filesystem path to the repository directory (ending with '/').
+ * @param repoName Repository identifier assigned to each parsed package.
+ * @param localPkgVersions Map of locally installed package names to their version strings.
+ * @param packagesFoundInRepos Output set populated with names of installed packages matched in the repository.
+ * @param packageList Output list receiving the parsed PkgInfo entries.
+ * @param outHasCats Output flag set to true if at least one package defines a category.
+ * @param cancel Optional atomic cancellation flag to abort parsing early.
+ */
 void Packages::parseRepoPackages(const QString &repoPath, const QString &repoName,
                                  const QHash<QString, QString> &localPkgVersions,
                                  QSet<QString> &packagesFoundInRepos,

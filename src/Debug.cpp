@@ -24,6 +24,11 @@ constexpr std::array<const char *, 13> COLOR_TABLE = {
     "\x1b[38;2;100;100;255m" // 12: Purple
 };
 
+/**
+ * @brief Returns the ANSI escape color code for a given DColor index.
+ * @param index Color index from the DColor::Color enumeration.
+ * @return Null-terminated ANSI foreground color string, defaulting to Yellow if out of range.
+ */
 static const char *getColor(const int index) {
     if (index >= 0 && static_cast<std::size_t>(index) < COLOR_TABLE.size())
         return COLOR_TABLE[static_cast<std::size_t>(index)];

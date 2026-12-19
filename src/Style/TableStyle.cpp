@@ -69,6 +69,7 @@ void TableStyle::drawItemBackground(const QStyleOption *option, QPainter *painte
 
 /**
  * @brief Forwards widget polishing to the underlying style.
+ * @param widget Target widget to polish.
  */
 void TableStyle::polish(QWidget *widget) {
     if (QStyle *s = baseStyle())
@@ -77,6 +78,7 @@ void TableStyle::polish(QWidget *widget) {
 
 /**
  * @brief Forwards widget unpolishing to the underlying style.
+ * @param widget Target widget to unpolish.
  */
 void TableStyle::unpolish(QWidget *widget) {
     if (QStyle *s = baseStyle())
@@ -85,6 +87,7 @@ void TableStyle::unpolish(QWidget *widget) {
 
 /**
  * @brief Forwards application polishing to the underlying style.
+ * @param application Application instance to polish.
  */
 void TableStyle::polish(QApplication *application) {
     if (QStyle *s = baseStyle())
@@ -93,6 +96,7 @@ void TableStyle::polish(QApplication *application) {
 
 /**
  * @brief Forwards application unpolishing to the underlying style.
+ * @param application Application instance to unpolish.
  */
 void TableStyle::unpolish(QApplication *application) {
     if (QStyle *s = baseStyle())
@@ -101,6 +105,7 @@ void TableStyle::unpolish(QApplication *application) {
 
 /**
  * @brief Forwards palette polishing to the underlying style.
+ * @param palette Palette reference to polish.
  */
 void TableStyle::polish(QPalette &palette) {
     if (QStyle *s = baseStyle())
@@ -109,6 +114,12 @@ void TableStyle::polish(QPalette &palette) {
 
 /**
  * @brief Forwards item text rectangle computation to the underlying style.
+ * @param fm Font metrics used to measure the text.
+ * @param r Bounding rectangle available for the text.
+ * @param flags Alignment and text wrapping flags.
+ * @param enabled Whether the item is enabled.
+ * @param text Text string to measure.
+ * @return Computed bounding rectangle for the text.
  */
 QRect TableStyle::itemTextRect(const QFontMetrics &fm, const QRect &r, const int flags,
                                const bool enabled, const QString &text) const {
@@ -119,6 +130,10 @@ QRect TableStyle::itemTextRect(const QFontMetrics &fm, const QRect &r, const int
 
 /**
  * @brief Forwards item pixmap rectangle computation to the underlying style.
+ * @param r Bounding rectangle available for the pixmap.
+ * @param flags Alignment flags.
+ * @param pixmap Pixmap to measure.
+ * @return Computed bounding rectangle for the pixmap.
  */
 QRect TableStyle::itemPixmapRect(const QRect &r, const int flags, const QPixmap &pixmap) const {
     if (const QStyle *s = baseStyle())
@@ -128,6 +143,13 @@ QRect TableStyle::itemPixmapRect(const QRect &r, const int flags, const QPixmap 
 
 /**
  * @brief Forwards item text drawing to the underlying style.
+ * @param painter Painter used for rendering.
+ * @param rect Target bounding rectangle.
+ * @param flags Alignment and text flags.
+ * @param pal Palette used for text color lookup.
+ * @param enabled Whether the item is enabled.
+ * @param text Text string to draw.
+ * @param textRole Palette color role for the text.
  */
 void TableStyle::drawItemText(QPainter *painter, const QRect &rect, const int flags, const QPalette &pal,
                               const bool enabled, const QString &text, const QPalette::ColorRole textRole) const {
@@ -137,6 +159,10 @@ void TableStyle::drawItemText(QPainter *painter, const QRect &rect, const int fl
 
 /**
  * @brief Forwards item pixmap drawing to the underlying style.
+ * @param painter Painter used for rendering.
+ * @param rect Target bounding rectangle.
+ * @param alignment Alignment flags inside @p rect.
+ * @param pixmap Pixmap to draw.
  */
 void TableStyle::drawItemPixmap(QPainter *painter, const QRect &rect, const int alignment,
                                 const QPixmap &pixmap) const {
@@ -146,6 +172,7 @@ void TableStyle::drawItemPixmap(QPainter *painter, const QRect &rect, const int 
 
 /**
  * @brief Forwards standard palette retrieval to the underlying style.
+ * @return Standard palette provided by the underlying style.
  */
 QPalette TableStyle::standardPalette() const {
     if (const QStyle *s = baseStyle())
@@ -350,6 +377,10 @@ void TableStyle::drawControl(const ControlElement element, const QStyleOption *o
 
 /**
  * @brief Forwards sub-element rectangle computation to the underlying style.
+ * @param subElement Sub-element identifier.
+ * @param option Style option parameters.
+ * @param widget Target widget.
+ * @return Calculated sub-element rectangle.
  */
 QRect TableStyle::subElementRect(const SubElement subElement, const QStyleOption *option,
                                  const QWidget *widget) const {
@@ -360,6 +391,10 @@ QRect TableStyle::subElementRect(const SubElement subElement, const QStyleOption
 
 /**
  * @brief Forwards complex control rendering to the underlying style.
+ * @param cc Complex control identifier.
+ * @param opt Style option parameters.
+ * @param p Painter used for rendering.
+ * @param widget Target widget.
  */
 void TableStyle::drawComplexControl(const ComplexControl cc, const QStyleOptionComplex *opt, QPainter *p,
                                     const QWidget *widget) const {
@@ -369,6 +404,11 @@ void TableStyle::drawComplexControl(const ComplexControl cc, const QStyleOptionC
 
 /**
  * @brief Forwards complex control hit-testing to the underlying style.
+ * @param cc Complex control identifier.
+ * @param opt Style option parameters.
+ * @param pt Hit-test coordinates in widget space.
+ * @param widget Target widget.
+ * @return Sub-control under @p pt, or SC_None.
  */
 QStyle::SubControl TableStyle::hitTestComplexControl(const ComplexControl cc, const QStyleOptionComplex *opt,
                                                      const QPoint &pt, const QWidget *widget) const {
@@ -379,6 +419,11 @@ QStyle::SubControl TableStyle::hitTestComplexControl(const ComplexControl cc, co
 
 /**
  * @brief Forwards complex control sub-rectangle computation to the underlying style.
+ * @param cc Complex control identifier.
+ * @param opt Style option parameters.
+ * @param sc Sub-control identifier.
+ * @param widget Target widget.
+ * @return Bounding rectangle of the requested sub-control.
  */
 QRect TableStyle::subControlRect(const ComplexControl cc, const QStyleOptionComplex *opt,
                                  const SubControl sc, const QWidget *widget) const {
@@ -389,6 +434,10 @@ QRect TableStyle::subControlRect(const ComplexControl cc, const QStyleOptionComp
 
 /**
  * @brief Forwards pixel metric queries to the underlying style.
+ * @param metric Pixel metric identifier.
+ * @param option Optional style option parameters.
+ * @param widget Target widget.
+ * @return Metric size in pixels.
  */
 int TableStyle::pixelMetric(const PixelMetric metric, const QStyleOption *option,
                             const QWidget *widget) const {
@@ -399,6 +448,11 @@ int TableStyle::pixelMetric(const PixelMetric metric, const QStyleOption *option
 
 /**
  * @brief Ensures horizontal header sections have comfortable vertical breathing room.
+ * @param ct Contents type being queried.
+ * @param opt Style option parameters.
+ * @param contentsSize Base content size.
+ * @param w Target widget.
+ * @return Adjusted content size.
  */
 QSize TableStyle::sizeFromContents(const ContentsType ct, const QStyleOption *opt,
                                    const QSize &contentsSize, const QWidget *w) const {
@@ -418,6 +472,11 @@ QSize TableStyle::sizeFromContents(const ContentsType ct, const QStyleOption *op
 
 /**
  * @brief Forwards style hint queries to the underlying style.
+ * @param stylehint Style hint identifier.
+ * @param opt Optional style option parameters.
+ * @param widget Target widget.
+ * @param returnData Optional output structure populated by the style.
+ * @return Resolved hint value.
  */
 int TableStyle::styleHint(const StyleHint stylehint, const QStyleOption *opt, const QWidget *widget,
                           QStyleHintReturn *returnData) const {
@@ -428,6 +487,10 @@ int TableStyle::styleHint(const StyleHint stylehint, const QStyleOption *opt, co
 
 /**
  * @brief Forwards standard pixmap retrieval to the underlying style.
+ * @param standardPixmap Standard pixmap identifier.
+ * @param opt Optional style option parameters.
+ * @param widget Target widget.
+ * @return Resolved QPixmap.
  */
 QPixmap TableStyle::standardPixmap(const StandardPixmap standardPixmap, const QStyleOption *opt,
                                    const QWidget *widget) const {
@@ -438,6 +501,10 @@ QPixmap TableStyle::standardPixmap(const StandardPixmap standardPixmap, const QS
 
 /**
  * @brief Forwards standard icon retrieval to the underlying style.
+ * @param standardIcon Standard icon identifier.
+ * @param option Optional style option parameters.
+ * @param widget Target widget.
+ * @return Resolved QIcon.
  */
 QIcon TableStyle::standardIcon(const StandardPixmap standardIcon, const QStyleOption *option,
                                const QWidget *widget) const {
@@ -448,6 +515,10 @@ QIcon TableStyle::standardIcon(const StandardPixmap standardIcon, const QStyleOp
 
 /**
  * @brief Forwards generated icon pixmap creation to the underlying style.
+ * @param iconMode Target icon mode (normal, disabled, active, selected).
+ * @param pixmap Source pixmap to transform.
+ * @param opt Style option parameters.
+ * @return Transformed QPixmap for the requested mode.
  */
 QPixmap TableStyle::generatedIconPixmap(const QIcon::Mode iconMode, const QPixmap &pixmap,
                                         const QStyleOption *opt) const {
@@ -458,6 +529,12 @@ QPixmap TableStyle::generatedIconPixmap(const QIcon::Mode iconMode, const QPixma
 
 /**
  * @brief Forwards layout spacing calculation to the underlying style.
+ * @param control1 First control type.
+ * @param control2 Second control type.
+ * @param orientation Layout orientation (horizontal or vertical).
+ * @param option Optional style option parameters.
+ * @param widget Target widget.
+ * @return Spacing between controls in pixels.
  */
 int TableStyle::layoutSpacing(const QSizePolicy::ControlType control1,
                               const QSizePolicy::ControlType control2, const Qt::Orientation orientation,
