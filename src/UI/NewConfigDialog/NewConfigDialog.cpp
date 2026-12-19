@@ -6,7 +6,7 @@
 #include <QHeaderView>
 
 #include <NewConfigDialog.hpp>
-#include <SlackwareDefines.hpp>
+#include <SlackwareUtils.hpp>
 
 /**
  * @brief Constructs the dialog, initializes widgets, and spawns the background worker thread.

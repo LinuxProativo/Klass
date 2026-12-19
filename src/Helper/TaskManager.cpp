@@ -6,7 +6,7 @@
 #include <QSocketNotifier>
 
 #include <TaskManager.hpp>
-#include <SlackwareDefines.hpp>
+#include <SlackwareUtils.hpp>
 
 #include <pty.h>
 #include <sys/wait.h>

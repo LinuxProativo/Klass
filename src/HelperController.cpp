@@ -8,7 +8,7 @@
 #include <QTextStream>
 
 #include <HelperController.hpp>
-#include <SlackwareDefines.hpp>
+#include <SlackwareUtils.hpp>
 
 /**
  * @brief Constructs the helper controller.

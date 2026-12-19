@@ -11,7 +11,7 @@
 #include <QMetaType>
 
 #include <Packages.hpp>
-#include <SlackwareDefines.hpp>
+#include <SlackwareUtils.hpp>
 #include <StatusIcons.hpp>
 
 /**

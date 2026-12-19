@@ -7,7 +7,7 @@
 #define REPOSITORYTABUTILS_HPP
 
 #include <Packages.hpp>
-#include <SlackwareDefines.hpp>
+#include <SlackwareUtils.hpp>
 
 /**
  * @namespace RepositoryTabUtils

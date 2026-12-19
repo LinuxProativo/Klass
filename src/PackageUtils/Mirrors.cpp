@@ -13,7 +13,7 @@
 #include <Mirrors.hpp>
 #include <RepoUtils.hpp>
 #include <SettingsManager.hpp>
-#include <SlackwareDefines.hpp>
+#include <SlackwareUtils.hpp>
 #include <Utils.hpp>
 
 /**

@@ -17,7 +17,7 @@
 #include <Mirrors.hpp>
 #include <Packages.hpp>
 #include <RepoUtils.hpp>
-#include <SlackwareDefines.hpp>
+#include <SlackwareUtils.hpp>
 #include <Utils.hpp>
 
 /**

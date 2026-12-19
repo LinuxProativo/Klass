@@ -8,7 +8,7 @@
 
 #include <InstallPackage.hpp>
 #include <RepositoryTabUtils.hpp>
-#include <SlackwareDefines.hpp>
+#include <SlackwareUtils.hpp>
 
 /**
  * @brief Constructs the InstallPackage dialog, initializes UI layout and background worker.

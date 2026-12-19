@@ -8,7 +8,7 @@
 
 #include <CenterDelegate.hpp>
 #include <RepositoryTabUtils.hpp>
-#include <SlackwareDefines.hpp>
+#include <SlackwareUtils.hpp>
 #include <StatusIcons.hpp>
 
 /**

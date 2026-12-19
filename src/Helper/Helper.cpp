@@ -12,7 +12,7 @@
 #include <Mirrors.hpp>
 #include <RepoVerificationManager.hpp>
 #include <RulesManager.hpp>
-#include <SlackwareDefines.hpp>
+#include <SlackwareUtils.hpp>
 #include <TaskManager.hpp>
 
 #include <sys/socket.h>

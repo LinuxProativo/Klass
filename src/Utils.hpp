@@ -7,15 +7,9 @@
 #define UTILS_HPP
 
 #include <QByteArray>
-#include <QList>
 #include <QNetworkReply>
-#include <QNetworkRequest>
-#include <QStringView>
-#include <QUrl>
 
 #include <functional>
-
-#include <SlackwareDefines.hpp>
 
 // Declaração de Estrutura
 struct PendingPkg;

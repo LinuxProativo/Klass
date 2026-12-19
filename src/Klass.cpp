@@ -11,7 +11,7 @@
 #include <Klass.hpp>
 #include <Packages.hpp>
 #include <SettingsDialog.hpp>
-#include <SlackwareDefines.hpp>
+#include <SlackwareUtils.hpp>
 #include <SummaryDialog.hpp>
 #include <Utils.hpp>
 

@@ -66,6 +66,12 @@ namespace SlackUtils {
     inline bool isOfficialBase(const QString &r) { return r == SLACK_OFICIAL; }
     inline bool isPatchesRepo(const QString &r) { return r.contains(SLACK_PATCHES); }
     inline bool isTestingRepo(const QString &r) { return r.contains(SLACK_TESTING); }
+    inline bool isExtraRepo(const QString &r) { return r.contains(SLACK_EXTRA); }
+    inline bool isPastureRepo(const QString &r) { return r.contains(SLACK_PASTURE); }
+
+    inline bool isOfficialSubBranch(const QString &r) {
+        return isPatchesRepo(r) || isExtraRepo(r) || isTestingRepo(r) || isPastureRepo(r);
+    }
 }
 
 #endif
