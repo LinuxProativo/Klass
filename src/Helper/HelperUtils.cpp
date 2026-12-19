@@ -12,7 +12,7 @@
 #include <HelperUtils.hpp>
 #include <Mirrors.hpp>
 #include <RepoVerificationManager.hpp>
-#include <SlackwareDefines.hpp>
+#include <SlackwareUtils.hpp>
 #include <Utils.hpp>
 
 #include <sys/utsname.h>
@@ -31,7 +31,7 @@ void HelperUtils::performUpdate(QLocalSocket *socket) {
 
     const QStringList filesToDownload = {
         "CHECKSUMS.md5.gz.asc", "CHECKSUMS.md5.gz", "ChangeLog.txt", "GPG-KEY", "PACKAGES.TXT.gz"
-    }; // FILELIST.TXT não vi vantagem
+    };
 
     QList<Mirrors::MirrorPlusEntry> repos;
 
@@ -59,17 +59,13 @@ void HelperUtils::performUpdate(QLocalSocket *socket) {
         (void) QDir().mkpath(KLASS_DATABASE + name);
         socket->write(OUTPUT + QByteArray("\nUpdating Mirror ") + name.toUtf8() + " : " + url.toUtf8() + SEP);
 
-        const bool isOfficialRepo = name == SLACK_OFICIAL || name == SLACK_PATCHES || name == SLACK_EXTRA ||
-                                    name == SLACK_TESTING || name == SLACK_PASTURE;
-
         for (const QString &fileName: filesToDownload) {
             if (socket->readAll().contains("CANCEL_OPERATION"))
                 operationCancelled = true;
 
             QStringList targets{};
             if (fileName.startsWith("ChangeLog")) {
-                if (!name.contains(SLACK_PATCHES) && !name.contains(SLACK_EXTRA) &&
-                    !name.contains(SLACK_TESTING) && !name.contains(SLACK_PASTURE)) {
+                if (!SlackUtils::isOfficialSubBranch(name)) {
                     targets << fileName;
                     targets << "../" + fileName;
                     targets << "../../" + fileName;
@@ -212,13 +208,9 @@ void HelperUtils::processTransaction(QLocalSocket *socket, TaskManager *task, co
         const QString fileName = pkg.url.mid(pkg.url.lastIndexOf(u'/') + 1);
         socket->write(OUTPUT + QByteArray("\nProcessing ") + fileName.toUtf8() + "..." + SEP);
 
-        const bool isOfficialRepo = pkg.repo == SLACK_OFICIAL || pkg.repo == SLACK_PATCHES ||
-                                    pkg.repo == SLACK_EXTRA || pkg.repo == SLACK_TESTING || pkg.repo == SLACK_PASTURE;
+        bool checkChecksum = false, checkSignature = false;
 
-        bool checkChecksum = false;
-        bool checkSignature = false;
-
-        if (isOfficialRepo) {
+        if (SlackUtils::isOfficialRepo(pkg.repo)) {
             checkChecksum = globalVerifyChecksum;
             checkSignature = globalVerifySignature;
         } else {
