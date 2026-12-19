@@ -315,9 +315,41 @@ bool Mirrors::isUpdateRequired(const std::function<bool()> &cancelCheck) {
  */
 Mirrors::OfficialBranches Mirrors::loadOfficialBranches() {
     OfficialBranches branches;
-    branches.pasture = RepoUtils::parseBool(RepoUtils::readConfigValue(QStringLiteral("OFFICIAL_PASTURE=")));
-    branches.testing = RepoUtils::parseBool(RepoUtils::readConfigValue(QStringLiteral("OFFICIAL_TESTING=")));
-    branches.extra = RepoUtils::parseBool(RepoUtils::readConfigValue(QStringLiteral("OFFICIAL_EXTRA=")));
+
+    QFile file(CONFIG_PATH);
+    if (!file.exists()) {
+        RepoUtils::readConf();
+        return branches;
+    }
+
+    if (!file.open(QIODevice::ReadOnly | QIODevice::Text))
+        return branches;
+
+    constexpr QByteArrayView pastureKey("OFFICIAL_PASTURE=");
+    constexpr QByteArrayView testingKey("OFFICIAL_TESTING=");
+    constexpr QByteArrayView extraKey("OFFICIAL_EXTRA=");
+
+    int foundMask = 0;
+    while (!file.atEnd()) {
+        const QByteArray trimmed = file.readLine().trimmed();
+        if (trimmed.isEmpty() || trimmed.startsWith('#'))
+            continue;
+
+        if (!(foundMask & 1) && trimmed.startsWith(pastureKey)) {
+            branches.pasture = RepoUtils::parseBool(QString::fromUtf8(trimmed.mid(pastureKey.size())));
+            foundMask |= 1;
+        } else if (!(foundMask & 2) && trimmed.startsWith(testingKey)) {
+            branches.testing = RepoUtils::parseBool(QString::fromUtf8(trimmed.mid(testingKey.size())));
+            foundMask |= 2;
+        } else if (!(foundMask & 4) && trimmed.startsWith(extraKey)) {
+            branches.extra = RepoUtils::parseBool(QString::fromUtf8(trimmed.mid(extraKey.size())));
+            foundMask |= 4;
+        }
+
+        if (foundMask == 0b111)
+            break;
+    }
+
     return branches;
 }
 

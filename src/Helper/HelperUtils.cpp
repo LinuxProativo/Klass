@@ -36,18 +36,9 @@ void HelperUtils::performUpdate(QLocalSocket *socket) {
     QList<Mirrors::MirrorPlusEntry> repos;
 
     if (const auto [url, country] = Mirrors::activeOne(); !url.isEmpty()) {
-        // TODO INICIO VIRAR função em slackware Utils
-        repos.append({SLACK_OFICIAL, url});
-        repos.append({SLACK_PATCHES, url + "patches/"});
-
         const auto branches = Mirrors::loadOfficialBranches();
-        if (branches.pasture)
-            repos.append({SLACK_PASTURE, url + "pasture/"});
-        if (branches.extra)
-            repos.append({SLACK_EXTRA, url + "extra/"});
-        if (branches.testing)
-            repos.append({SLACK_TESTING, url + "testing/"});
-        // TODO FIM
+        for (const QString &name: SlackUtils::officialRepos(branches.pasture, branches.testing, branches.extra))
+            repos.append({name, Mirrors::branchUrl(url, name)});
     }
     repos.append(Mirrors::listActive());
 
