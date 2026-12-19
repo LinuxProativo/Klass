@@ -1,5 +1,5 @@
 /**
- * @file SlackwareDefines.hpp
+ * @file SlackwareUtils.hpp
  * @brief Global constants and system paths for the Klass Package Manager.
  */
 
