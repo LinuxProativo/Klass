@@ -32,15 +32,10 @@
 #include <Klass.hpp>
 #include <SettingsManager.hpp>
 #include <StatusIcons.hpp>
-#include <SysTray.hpp>
 #include <TabActiveStyle.hpp>
-#include <UpdateWorker.hpp>
+#include <TrayHelperController.hpp>
 #include <Utils.hpp>
 #include <Version.hpp>
-
-inline QString trayIpcServerName() {
-    return QStringLiteral("klass_tray_ipc_%1").arg(getuid());
-}
 
 /**
  * @brief Loads and installs the application translation file for the current system locale.
@@ -159,8 +154,6 @@ int main(int argc, char *argv[]) {
         return QApplication::exec();
     }
 
-    const QString ipcName = trayIpcServerName();
-
     QString runtimeDir = QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation);
     if (runtimeDir.isEmpty())
         runtimeDir = QDir::tempPath();
@@ -172,18 +165,8 @@ int main(int argc, char *argv[]) {
         const bool isGuiChild = (trayPid > 0 && static_cast<qint64>(getppid()) == trayPid);
 
         if (!isGuiChild) {
-            if (!parser.isSet(autoStartOption)) {
-                QLocalSocket sock;
-                for (int attempt = 0; attempt < 5; ++attempt) {
-                    sock.connectToServer(ipcName);
-                    if (sock.waitForConnected(100)) {
-                        sock.write("OPEN_GUI\n");
-                        sock.waitForBytesWritten(300);
-                        break;
-                    }
-                    QThread::msleep(20);
-                }
-            }
+            if (!parser.isSet(autoStartOption))
+                TrayHelperController::notifyExistingInstance();
             return 0;
         }
 
@@ -195,56 +178,7 @@ int main(int argc, char *argv[]) {
         QApplication::setStyle(new TabActiveStyle(QApplication::style()));
         StatusIcons::init();
         Klass klass;
-
-        QLocalSocket ipcSocket;
-        QObject::connect(&ipcSocket, &QLocalSocket::connected, [&] {
-            ipcSocket.write("HELLO_GUI\n");
-            ipcSocket.flush();
-        });
-
-        QObject::connect(&ipcSocket, &QLocalSocket::readyRead, [&] {
-            const QByteArray msg = ipcSocket.readAll();
-
-            if (msg.contains("CHECKING_START")) {
-                klass.setCheckingStatus(true);
-            }
-            if (msg.contains("CHECKING_DONE")) {
-                klass.setCheckingStatus(false);
-            }
-            if (msg.contains("UPDATE\n")) {
-                klass.onUpdateAvailable();
-            }
-            if (msg.contains("RAISE")) {
-                if (klass.isMinimized())
-                    klass.showNormal();
-                else
-                    klass.show();
-                klass.raise();
-                klass.activateWindow();
-            }
-            if (msg.contains("ASK_QUIT")) {
-                if (!klass.requestSafeQuit()) {
-                    ipcSocket.write("QUIT_ABORTED\n");
-                    ipcSocket.flush();
-                }
-            }
-        });
-
-        QObject::connect(&klass, &Klass::databaseUpdateFinished, [&] {
-            if (ipcSocket.state() == QLocalSocket::ConnectedState) {
-                ipcSocket.write("UPDATE_DONE\n");
-                ipcSocket.flush();
-            }
-        });
-
-        QObject::connect(&app, &QCoreApplication::aboutToQuit, [&] {
-            if (ipcSocket.state() == QLocalSocket::ConnectedState) {
-                ipcSocket.write("GUI_CLOSING\n");
-                ipcSocket.flush();
-            }
-        });
-
-        ipcSocket.connectToServer(ipcName);
+        TrayHelperController::attachGuiClient(klass);
 
         if (const SettingsManager sm; sm.startMaximized() || sm.windowMaximize())
             klass.showMaximized();
@@ -257,151 +191,8 @@ int main(int argc, char *argv[]) {
         return QApplication::exec();
     }
 
-    SysTray tray(&app);
-    const SettingsManager sm;
+    const bool isBackground = parser.isSet(autoStartOption) || SettingsManager().startMinimized();
+    TrayHelperController trayController(isBackground);
 
-    bool hasUpdate = false, trayIsQuitting = false, isChecking = false;
-    bool guiClosing = false, reopenAfterClose = false;
-    QProcess guiProcess;
-    guiProcess.setProcessChannelMode(QProcess::ForwardedChannels);
-    QPointer<QLocalSocket> guiSocket;
-
-    UpdateWorker checker(&app);
-
-    QObject::connect(&checker, &UpdateWorker::updateAvailable, &app, [&] {
-        isChecking = false;
-        hasUpdate = true;
-        tray.setUpdateAvailable(true);
-
-        if (guiSocket && guiSocket->state() == QLocalSocket::ConnectedState) {
-            guiSocket->write("CHECKING_DONE\nUPDATE\n");
-            guiSocket->flush();
-        }
-    });
-
-    QObject::connect(&checker, &UpdateWorker::checkStarted, &app, [&] {
-        isChecking = true;
-        if (guiSocket && guiSocket->state() == QLocalSocket::ConnectedState) {
-            guiSocket->write("CHECKING_START\n");
-            guiSocket->flush();
-        }
-    });
-
-    QObject::connect(&checker, &UpdateWorker::checkFinished, &app, [&] {
-        isChecking = false;
-        if (guiSocket && guiSocket->state() == QLocalSocket::ConnectedState) {
-            guiSocket->write("CHECKING_DONE\n");
-            guiSocket->flush();
-        }
-    });
-
-    QLocalServer ipcServer(&app);
-    ipcServer.setSocketOptions(QLocalServer::UserAccessOption);
-    QLocalServer::removeServer(ipcName);
-    ipcServer.listen(ipcName);
-
-    auto startGuiProcess = [&] {
-        guiClosing = false;
-        reopenAfterClose = false;
-        guiProcess.start(QCoreApplication::applicationFilePath(), {});
-    };
-
-    auto toggleGui = [&] {
-        if (guiProcess.state() == QProcess::NotRunning) {
-            startGuiProcess();
-        } else if (guiClosing) {
-            reopenAfterClose = true;
-        } else {
-            if (guiSocket && guiSocket->state() == QLocalSocket::ConnectedState) {
-                guiSocket->write("ASK_QUIT\n");
-                guiSocket->flush();
-            } else {
-                guiProcess.terminate();
-            }
-        }
-    };
-
-    QObject::connect(&ipcServer, &QLocalServer::newConnection, [&] {
-        while (QLocalSocket *client = ipcServer.nextPendingConnection()) {
-            QObject::connect(client, &QLocalSocket::disconnected, client, &QObject::deleteLater);
-
-            QObject::connect(client, &QLocalSocket::readyRead, [&, client] {
-                const QByteArray msg = client->readAll();
-
-                if (msg.contains("HELLO_GUI")) {
-                    guiSocket = client;
-                    guiClosing = false;
-                    if (hasUpdate)
-                        guiSocket->write("UPDATE\n");
-                    else if (isChecking)
-                        guiSocket->write("CHECKING_START\n");
-                    guiSocket->flush();
-                }
-                if (msg.contains("GUI_CLOSING")) {
-                    guiClosing = true;
-                }
-                if (msg.contains("OPEN_GUI")) {
-                    if (guiProcess.state() == QProcess::NotRunning) {
-                        startGuiProcess();
-                    } else if (guiClosing) {
-                        reopenAfterClose = true;
-                    } else if (guiSocket && guiSocket->state() == QLocalSocket::ConnectedState) {
-                        guiSocket->write("RAISE\n");
-                        guiSocket->flush();
-                    }
-                    client->disconnectFromServer();
-                }
-                if (msg.contains("UPDATE_DONE")) {
-                    hasUpdate = false;
-                    tray.setUpdateAvailable(false);
-                    checker.resetState();
-                }
-                if (msg.contains("QUIT_ABORTED")) {
-                    trayIsQuitting = false;
-                }
-            });
-        }
-    });
-
-    QObject::connect(&tray, &SysTray::openRequested, [&] {
-        toggleGui();
-    });
-
-    QObject::connect(&tray, &SysTray::quitRequested, [&] {
-        if (guiProcess.state() != QProcess::NotRunning &&
-            guiSocket && guiSocket->state() == QLocalSocket::ConnectedState) {
-            trayIsQuitting = true;
-            guiSocket->write("ASK_QUIT\n");
-            guiSocket->flush();
-        } else {
-            QCoreApplication::quit();
-        }
-    });
-
-    QObject::connect(&guiProcess, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished),
-                     [&](int, QProcess::ExitStatus) {
-                         guiClosing = false;
-                         if (trayIsQuitting) {
-                             QCoreApplication::quit();
-                         } else if (reopenAfterClose) {
-                             startGuiProcess();
-                         }
-                     });
-
-    checker.start();
-    Utils::releaseFreeMemory();
-
-    const bool isBackground = parser.isSet(autoStartOption) || sm.startMinimized();
-    if (!isBackground) {
-        startGuiProcess();
-    }
-
-    const int ret = QApplication::exec();
-
-    if (guiProcess.state() != QProcess::NotRunning) {
-        guiProcess.terminate();
-        guiProcess.waitForFinished(1000);
-    }
-
-    return ret;
+    return QApplication::exec();
 }
