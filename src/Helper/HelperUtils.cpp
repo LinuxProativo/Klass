@@ -105,7 +105,7 @@ void HelperUtils::performUpdate(QLocalSocket *socket) {
 
         bool checkChecksumSig = false;
         if (globalVerifySignature) {
-            if (isOfficialRepo) {
+            if (SlackUtils::isOfficialRepo(name)) {
                 checkChecksumSig = true;
             } else {
                 const auto repoVerif = RepoVerificationManager::getVerification(name);
