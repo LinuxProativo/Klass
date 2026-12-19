@@ -5,7 +5,7 @@
 
 #include <QPalette>
 #include <Icon.hpp>
-#include <SlackwareDefines.hpp>
+#include <SlackwareUtils.hpp>
 #include <StatusIcons.hpp>
 
 bool StatusIcons::initialized = false;
