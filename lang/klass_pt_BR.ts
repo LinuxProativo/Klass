@@ -40,17 +40,17 @@
 <context>
     <name>ChangeLog</name>
     <message>
-        <location filename="../src/UI/ChangeLog.cpp" line="19"/>
+        <location filename="../src/UI/ChangeLog.cpp" line="20"/>
         <source>Slackware ChangeLogs</source>
         <translation>ChangeLogs do Slackware</translation>
     </message>
     <message>
-        <location filename="../src/UI/ChangeLog.cpp" line="63"/>
+        <location filename="../src/UI/ChangeLog.cpp" line="69"/>
         <source>Warning</source>
         <translation>Registros de Alterações Ausentes</translation>
     </message>
     <message>
-        <location filename="../src/UI/ChangeLog.cpp" line="63"/>
+        <location filename="../src/UI/ChangeLog.cpp" line="69"/>
         <source>ChangeLog not found.</source>
         <translation>Não foi Possível Encontrar os Dados de ChangeLog Necessários para os Repositórios Oficiais e de Terceiros.</translation>
     </message>
@@ -112,12 +112,12 @@
 <context>
     <name>HelperController</name>
     <message>
-        <location filename="../src/HelperController.cpp" line="118"/>
+        <location filename="../src/HelperController.cpp" line="120"/>
         <source>Authentication Timeout</source>
         <translation>Sessão de Autenticação Expirada</translation>
     </message>
     <message>
-        <location filename="../src/HelperController.cpp" line="119"/>
+        <location filename="../src/HelperController.cpp" line="121"/>
         <source>Authentication timed out after 30 seconds.</source>
         <translation>O Processo de Autenticação de Segurança Expirou após 30 Segundos de Inatividade. Por Favor, Tente Novamente.</translation>
     </message>
@@ -290,154 +290,174 @@
 <context>
     <name>Klass</name>
     <message>
-        <location filename="../src/Klass.cpp" line="24"/>
+        <location filename="../src/Klass.cpp" line="23"/>
         <source>Klass Package Manager</source>
         <translation>Gerenciador de Pacotes Klass</translation>
     </message>
     <message>
-        <location filename="../src/Klass.cpp" line="42"/>
+        <location filename="../src/Klass.cpp" line="47"/>
         <source>Search packages</source>
         <translation>Pesquisar Pacotes</translation>
     </message>
     <message>
-        <location filename="../src/Klass.cpp" line="45"/>
+        <location filename="../src/Klass.cpp" line="50"/>
         <source>Clear Search</source>
         <translation>Limpar Pesquisa</translation>
     </message>
     <message>
-        <location filename="../src/Klass.cpp" line="53"/>
+        <location filename="../src/Klass.cpp" line="58"/>
         <source>Add/Manage Slackware Mirrors</source>
         <translation>Adicionar/Gerenciar Repositórios do Slackware</translation>
     </message>
     <message>
-        <location filename="../src/Klass.cpp" line="56"/>
+        <location filename="../src/Klass.cpp" line="61"/>
         <source>Manage Priorities/Exception Rules</source>
         <translation>Gerenciar Régras de Prioridades/Exceções</translation>
     </message>
     <message>
-        <location filename="../src/Klass.cpp" line="59"/>
-        <location filename="../src/Klass.cpp" line="1020"/>
+        <location filename="../src/Klass.cpp" line="64"/>
+        <location filename="../src/Klass.cpp" line="1074"/>
         <source>Update Database</source>
         <translation>Atualizar Base de Dados</translation>
     </message>
     <message>
-        <location filename="../src/Klass.cpp" line="62"/>
+        <location filename="../src/Klass.cpp" line="67"/>
         <source>Select Updates</source>
         <translation>Selecionar Atualizações</translation>
     </message>
     <message>
-        <location filename="../src/Klass.cpp" line="65"/>
+        <location filename="../src/Klass.cpp" line="70"/>
         <source>Apply Updates</source>
         <translation>Aplicar Atualizações</translation>
     </message>
     <message>
-        <location filename="../src/Klass.cpp" line="71"/>
+        <location filename="../src/Klass.cpp" line="76"/>
         <source>Settings</source>
         <translation>Configurações</translation>
     </message>
     <message>
-        <location filename="../src/Klass.cpp" line="74"/>
+        <location filename="../src/Klass.cpp" line="79"/>
         <source>View Changelog</source>
         <translation>Visualizar Changelog do Slackware</translation>
     </message>
     <message>
-        <location filename="../src/Klass.cpp" line="77"/>
+        <location filename="../src/Klass.cpp" line="82"/>
         <source>About</source>
         <translation>Sobre o Programa</translation>
     </message>
     <message>
-        <location filename="../src/Klass.cpp" line="68"/>
+        <location filename="../src/Klass.cpp" line="73"/>
         <source>Manage .new Configuration Files</source>
         <translation>Gerenciar Arquivos de Configurações (.new)</translation>
     </message>
     <message>
-        <location filename="../src/Klass.cpp" line="243"/>
+        <location filename="../src/Klass.cpp" line="290"/>
         <source>Select All Updates</source>
         <translation>Selecionar Todas as Atualizações</translation>
     </message>
     <message>
-        <location filename="../src/Klass.cpp" line="244"/>
+        <location filename="../src/Klass.cpp" line="291"/>
         <source>Are you sure you want to select all available package updates?</source>
         <translation>Tem Certeza que Deseja Selecionar Todas as Atualizações de Pacotes Disponíveis?</translation>
     </message>
     <message>
-        <location filename="../src/Klass.cpp" line="419"/>
+        <location filename="../src/Klass.cpp" line="469"/>
         <source>Configuration Files</source>
         <translation>Arquivos de Configurações</translation>
     </message>
     <message>
-        <location filename="../src/Klass.cpp" line="420"/>
+        <location filename="../src/Klass.cpp" line="470"/>
         <source>No .new configuration files found on the system.</source>
         <translation>Nenhum Arquivo de Configuração .new Encontrado no Sistema.</translation>
     </message>
     <message>
-        <location filename="../src/Klass.cpp" line="90"/>
-        <location filename="../src/Klass.cpp" line="525"/>
+        <location filename="../src/Klass.cpp" line="95"/>
+        <location filename="../src/Klass.cpp" line="575"/>
         <source>All Packages</source>
         <translation>Todos os Pacotes</translation>
     </message>
     <message>
-        <location filename="../src/Klass.cpp" line="84"/>
+        <location filename="../src/Klass.cpp" line="89"/>
         <source>View</source>
         <translation>Visualizar</translation>
     </message>
     <message>
-        <location filename="../src/Klass.cpp" line="91"/>
+        <location filename="../src/Klass.cpp" line="96"/>
         <source>Installed</source>
         <translation>Instalados</translation>
     </message>
     <message>
-        <location filename="../src/Klass.cpp" line="93"/>
+        <location filename="../src/Klass.cpp" line="98"/>
         <source>Not Installed</source>
         <translation>Não Instalados</translation>
     </message>
     <message>
-        <location filename="../src/Klass.cpp" line="95"/>
+        <location filename="../src/Klass.cpp" line="100"/>
         <source>Updatable</source>
         <translation>Atualizações</translation>
     </message>
     <message>
-        <location filename="../src/Klass.cpp" line="97"/>
+        <location filename="../src/Klass.cpp" line="102"/>
         <source>Blocked</source>
         <translation>Bloqueados</translation>
     </message>
     <message>
-        <location filename="../src/Klass.cpp" line="99"/>
+        <location filename="../src/Klass.cpp" line="104"/>
         <source>Prioritized</source>
         <translation>Priorizados</translation>
     </message>
     <message>
-        <location filename="../src/Klass.cpp" line="101"/>
+        <location filename="../src/Klass.cpp" line="106"/>
         <source>Pending</source>
         <translation>Pendentes</translation>
     </message>
     <message>
-        <location filename="../src/Klass.cpp" line="741"/>
+        <location filename="../src/Klass.cpp" line="222"/>
+        <source>Database Update Required</source>
+        <translation>Requer Atualização da Base de Dados</translation>
+    </message>
+    <message>
+        <location filename="../src/Klass.cpp" line="223"/>
+        <source>Repositories have changed. Please update the database before marking updates.</source>
+        <translation>Os Repositórios Foram Alterados. Atualize o Banco de Dados Antes de Marcar as Atualizações.</translation>
+    </message>
+    <message>
+        <location filename="../src/Klass.cpp" line="231"/>
+        <source>Database Update Available</source>
+        <translation>Atualizações Disponíveis</translation>
+    </message>
+    <message>
+        <location filename="../src/Klass.cpp" line="232"/>
+        <source>A database update is available. Please update the database before marking updates.</source>
+        <translation>Há uma Atualização da Base de Dados Disponível. Atualize a Base de Dados Antes de Marcar as Atualizações.</translation>
+    </message>
+    <message>
+        <location filename="../src/Klass.cpp" line="795"/>
         <source>Others</source>
         <translation>Outros</translation>
     </message>
     <message>
-        <location filename="../src/Klass.cpp" line="1012"/>
+        <location filename="../src/Klass.cpp" line="1066"/>
         <source>Configuration Required</source>
         <translation>Configurações Necessárias</translation>
     </message>
     <message>
-        <location filename="../src/Klass.cpp" line="1012"/>
+        <location filename="../src/Klass.cpp" line="1066"/>
         <source>Enable official mirror to update.</source>
         <translation>É Necessário Habilitar um Espelho Oficial Antes de Atualizar.</translation>
     </message>
     <message>
-        <location filename="../src/Klass.cpp" line="1021"/>
+        <location filename="../src/Klass.cpp" line="1075"/>
         <source>No update notification was received. Would you like to update the database anyway?</source>
         <translation>Nenhuma Notificação de Atualização foi Recebida. Deseja Atualizar a Base de Dados Mesmo Assim?</translation>
     </message>
     <message>
-        <location filename="../src/Klass.cpp" line="1077"/>
+        <location filename="../src/Klass.cpp" line="1131"/>
         <source>Update Slackware Database</source>
         <translation>Atualizar Base de Dados do Slackware</translation>
     </message>
     <message>
-        <location filename="../src/Klass.cpp" line="1132"/>
+        <location filename="../src/Klass.cpp" line="1171"/>
         <source>Processing Packages</source>
         <translation>Processando Pacotes</translation>
     </message>
@@ -456,7 +476,7 @@
     </message>
     <message>
         <location filename="../src/UI/MirrorManager/MirrorManager.cpp" line="28"/>
-        <location filename="../src/UI/MirrorManager/MirrorManager.cpp" line="62"/>
+        <location filename="../src/UI/MirrorManager/MirrorManager.cpp" line="73"/>
         <source>Add Custom</source>
         <translation>Adicionar Manualmente</translation>
     </message>
@@ -476,22 +496,22 @@
         <translation>Ativar Extra</translation>
     </message>
     <message>
-        <location filename="../src/UI/MirrorManager/MirrorManager.cpp" line="61"/>
+        <location filename="../src/UI/MirrorManager/MirrorManager.cpp" line="72"/>
         <source>Add</source>
         <translation>Adicionar</translation>
     </message>
     <message>
-        <location filename="../src/UI/MirrorManager/MirrorManager.cpp" line="64"/>
+        <location filename="../src/UI/MirrorManager/MirrorManager.cpp" line="75"/>
         <source>Verifications</source>
         <translation>Verificações</translation>
     </message>
     <message>
-        <location filename="../src/UI/MirrorManager/MirrorManager.cpp" line="96"/>
+        <location filename="../src/UI/MirrorManager/MirrorManager.cpp" line="107"/>
         <source>Official Slackware Mirror</source>
         <translation>Repositório Oficial do Slackware</translation>
     </message>
     <message>
-        <location filename="../src/UI/MirrorManager/MirrorManager.cpp" line="100"/>
+        <location filename="../src/UI/MirrorManager/MirrorManager.cpp" line="111"/>
         <source>Third-party Repositories</source>
         <translation>Repositórios de Terceiros</translation>
     </message>
@@ -501,17 +521,17 @@
         <translation>Nenhum Repositório Oficial Configurado.</translation>
     </message>
     <message>
-        <location filename="../src/UI/MirrorManager/MirrorManager.cpp" line="75"/>
+        <location filename="../src/UI/MirrorManager/MirrorManager.cpp" line="86"/>
         <source>Repository</source>
         <translation>Repositórios</translation>
     </message>
     <message>
-        <location filename="../src/UI/MirrorManager/MirrorManager.cpp" line="75"/>
+        <location filename="../src/UI/MirrorManager/MirrorManager.cpp" line="86"/>
         <source>URL</source>
         <translation>Espelhos</translation>
     </message>
     <message>
-        <location filename="../src/UI/MirrorManager/MirrorManager.cpp" line="63"/>
+        <location filename="../src/UI/MirrorManager/MirrorManager.cpp" line="74"/>
         <source>Remove</source>
         <translation>Remover</translation>
     </message>
@@ -578,148 +598,148 @@
 <context>
     <name>NewConfigDialog</name>
     <message>
-        <location filename="../src/UI/NewConfigDialog/NewConfigDialog.cpp" line="22"/>
+        <location filename="../src/UI/NewConfigDialog/NewConfigDialog.cpp" line="19"/>
         <source>Slackware .new Configuration Files</source>
         <translation>Gerenciamento de Arquivos de Configuração (.new)</translation>
     </message>
     <message>
-        <location filename="../src/UI/NewConfigDialog/NewConfigDialog.cpp" line="26"/>
+        <location filename="../src/UI/NewConfigDialog/NewConfigDialog.cpp" line="23"/>
         <source>Action</source>
         <translation>Ação</translation>
     </message>
     <message>
-        <location filename="../src/UI/NewConfigDialog/NewConfigDialog.cpp" line="26"/>
+        <location filename="../src/UI/NewConfigDialog/NewConfigDialog.cpp" line="23"/>
         <source>Target File</source>
         <translation>Local do Arquivo</translation>
     </message>
     <message>
-        <location filename="../src/UI/NewConfigDialog/NewConfigDialog.cpp" line="36"/>
+        <location filename="../src/UI/NewConfigDialog/NewConfigDialog.cpp" line="33"/>
         <source>Keep All</source>
         <translation>Manter Todos</translation>
     </message>
     <message>
-        <location filename="../src/UI/NewConfigDialog/NewConfigDialog.cpp" line="37"/>
+        <location filename="../src/UI/NewConfigDialog/NewConfigDialog.cpp" line="34"/>
         <source>Overwrite All</source>
         <translation>Sobrescrever Todos</translation>
     </message>
     <message>
-        <location filename="../src/UI/NewConfigDialog/NewConfigDialog.cpp" line="38"/>
+        <location filename="../src/UI/NewConfigDialog/NewConfigDialog.cpp" line="35"/>
         <source>Remove All</source>
         <translation>Remover Todos</translation>
     </message>
     <message>
-        <location filename="../src/UI/NewConfigDialog/NewConfigDialog.cpp" line="40"/>
+        <location filename="../src/UI/NewConfigDialog/NewConfigDialog.cpp" line="37"/>
         <source>Read as Root</source>
         <translation>Abrir como Root</translation>
     </message>
     <message>
-        <location filename="../src/UI/NewConfigDialog/NewConfigDialog.cpp" line="42"/>
+        <location filename="../src/UI/NewConfigDialog/NewConfigDialog.cpp" line="39"/>
         <source>Read this configuration file with root privileges if permission was denied.</source>
         <translation>Ler um Arquivo de Configuração com Privilégios de Root se a Permissão foi Negada.</translation>
     </message>
     <message>
-        <location filename="../src/UI/NewConfigDialog/NewConfigDialog.cpp" line="56"/>
-        <location filename="../src/UI/NewConfigDialog/NewConfigDialog.cpp" line="177"/>
-        <location filename="../src/UI/NewConfigDialog/NewConfigDialog.cpp" line="355"/>
-        <location filename="../src/UI/NewConfigDialog/NewConfigDialog.cpp" line="380"/>
+        <location filename="../src/UI/NewConfigDialog/NewConfigDialog.cpp" line="53"/>
+        <location filename="../src/UI/NewConfigDialog/NewConfigDialog.cpp" line="174"/>
+        <location filename="../src/UI/NewConfigDialog/NewConfigDialog.cpp" line="352"/>
+        <location filename="../src/UI/NewConfigDialog/NewConfigDialog.cpp" line="377"/>
         <source>Keep</source>
         <translation>Manter</translation>
     </message>
     <message>
-        <location filename="../src/UI/NewConfigDialog/NewConfigDialog.cpp" line="57"/>
-        <location filename="../src/UI/NewConfigDialog/NewConfigDialog.cpp" line="180"/>
-        <location filename="../src/UI/NewConfigDialog/NewConfigDialog.cpp" line="358"/>
-        <location filename="../src/UI/NewConfigDialog/NewConfigDialog.cpp" line="383"/>
+        <location filename="../src/UI/NewConfigDialog/NewConfigDialog.cpp" line="54"/>
+        <location filename="../src/UI/NewConfigDialog/NewConfigDialog.cpp" line="177"/>
+        <location filename="../src/UI/NewConfigDialog/NewConfigDialog.cpp" line="355"/>
+        <location filename="../src/UI/NewConfigDialog/NewConfigDialog.cpp" line="380"/>
         <source>Overwrite</source>
         <translation>Sobrescrever</translation>
     </message>
     <message>
-        <location filename="../src/UI/NewConfigDialog/NewConfigDialog.cpp" line="58"/>
-        <location filename="../src/UI/NewConfigDialog/NewConfigDialog.cpp" line="183"/>
-        <location filename="../src/UI/NewConfigDialog/NewConfigDialog.cpp" line="361"/>
-        <location filename="../src/UI/NewConfigDialog/NewConfigDialog.cpp" line="386"/>
+        <location filename="../src/UI/NewConfigDialog/NewConfigDialog.cpp" line="55"/>
+        <location filename="../src/UI/NewConfigDialog/NewConfigDialog.cpp" line="180"/>
+        <location filename="../src/UI/NewConfigDialog/NewConfigDialog.cpp" line="358"/>
+        <location filename="../src/UI/NewConfigDialog/NewConfigDialog.cpp" line="383"/>
         <source>Remove</source>
         <translation>Remover</translation>
     </message>
     <message>
-        <location filename="../src/UI/NewConfigDialog/NewConfigDialog.cpp" line="65"/>
+        <location filename="../src/UI/NewConfigDialog/NewConfigDialog.cpp" line="62"/>
         <source>Action on Selected File:</source>
         <translation>Ações para o Arquivo Selecionado:</translation>
     </message>
     <message>
-        <location filename="../src/UI/NewConfigDialog/NewConfigDialog.cpp" line="83"/>
-        <location filename="../src/UI/NewConfigDialog/NewConfigDialog.cpp" line="436"/>
-        <location filename="../src/UI/NewConfigDialog/NewConfigDialog.cpp" line="451"/>
+        <location filename="../src/UI/NewConfigDialog/NewConfigDialog.cpp" line="80"/>
+        <location filename="../src/UI/NewConfigDialog/NewConfigDialog.cpp" line="433"/>
+        <location filename="../src/UI/NewConfigDialog/NewConfigDialog.cpp" line="448"/>
         <source>Diff:</source>
         <translation>Diferença:</translation>
     </message>
     <message>
-        <location filename="../src/UI/NewConfigDialog/NewConfigDialog.cpp" line="86"/>
+        <location filename="../src/UI/NewConfigDialog/NewConfigDialog.cpp" line="83"/>
         <source>Select a file to inspect differences</source>
         <translation>Selecione o Arquivo para Inspecionar as Diferenças</translation>
     </message>
     <message>
-        <location filename="../src/UI/NewConfigDialog/NewConfigDialog.cpp" line="107"/>
+        <location filename="../src/UI/NewConfigDialog/NewConfigDialog.cpp" line="104"/>
         <source>Apply Operations</source>
         <translation>Aplicar Operações</translation>
     </message>
     <message>
-        <location filename="../src/UI/NewConfigDialog/NewConfigDialog.cpp" line="108"/>
+        <location filename="../src/UI/NewConfigDialog/NewConfigDialog.cpp" line="105"/>
         <source>Close</source>
         <translation>Fechar</translation>
     </message>
     <message>
-        <location filename="../src/UI/NewConfigDialog/NewConfigDialog.cpp" line="221"/>
+        <location filename="../src/UI/NewConfigDialog/NewConfigDialog.cpp" line="218"/>
         <source>Comparing:</source>
         <translation>Comparando:</translation>
     </message>
     <message>
-        <location filename="../src/UI/NewConfigDialog/NewConfigDialog.cpp" line="225"/>
+        <location filename="../src/UI/NewConfigDialog/NewConfigDialog.cpp" line="222"/>
         <source>Calculating diff in background...</source>
         <translation>Calculando Diff em Segundo Plano...</translation>
     </message>
     <message>
-        <location filename="../src/UI/NewConfigDialog/NewConfigDialog.cpp" line="247"/>
+        <location filename="../src/UI/NewConfigDialog/NewConfigDialog.cpp" line="244"/>
         <source>Denied:</source>
         <translation>Acesso Negado:</translation>
     </message>
     <message>
-        <location filename="../src/UI/NewConfigDialog/NewConfigDialog.cpp" line="250"/>
+        <location filename="../src/UI/NewConfigDialog/NewConfigDialog.cpp" line="247"/>
         <source>Permission denied reading configuration file.</source>
         <translation>Permissão Negada ao Ler o Arquivo de Configuração.</translation>
     </message>
     <message>
-        <location filename="../src/UI/NewConfigDialog/NewConfigDialog.cpp" line="251"/>
+        <location filename="../src/UI/NewConfigDialog/NewConfigDialog.cpp" line="248"/>
         <source>Click &apos;Read as Root&apos; button above to inspect this file using root privileges.</source>
         <translation>Clique no Botão &apos;Abrir como Root&apos; Acima para Inspecionar este Arquivo Usando Privilégios de Root.</translation>
     </message>
     <message>
-        <location filename="../src/UI/NewConfigDialog/NewConfigDialog.cpp" line="310"/>
+        <location filename="../src/UI/NewConfigDialog/NewConfigDialog.cpp" line="307"/>
         <source>Requesting file contents with root privileges...</source>
         <translation>Solicitando o Conteúdo do Arquivo com Privilégios de Root...</translation>
     </message>
     <message>
-        <location filename="../src/UI/NewConfigDialog/NewConfigDialog.cpp" line="419"/>
+        <location filename="../src/UI/NewConfigDialog/NewConfigDialog.cpp" line="416"/>
         <source>Status:</source>
         <translation>Estado:</translation>
     </message>
     <message>
-        <location filename="../src/UI/NewConfigDialog/NewConfigDialog.cpp" line="420"/>
+        <location filename="../src/UI/NewConfigDialog/NewConfigDialog.cpp" line="417"/>
         <source>All configuration files resolved.</source>
         <translation>Todos os arquivos de configuração (.new) foram resolvidos.</translation>
     </message>
     <message>
-        <location filename="../src/UI/NewConfigDialog/NewConfigDialog.cpp" line="436"/>
+        <location filename="../src/UI/NewConfigDialog/NewConfigDialog.cpp" line="433"/>
         <source>Diff (Root):</source>
         <translation>Diferença (Root):</translation>
     </message>
     <message>
-        <location filename="../src/UI/NewConfigDialog/NewConfigDialog.cpp" line="441"/>
+        <location filename="../src/UI/NewConfigDialog/NewConfigDialog.cpp" line="438"/>
         <source>(Original does not exist — brand new file)</source>
         <translation>(O Arquivo Original não Existe — Arquivo Completamente Novo)</translation>
     </message>
     <message>
-        <location filename="../src/UI/NewConfigDialog/NewConfigDialog.cpp" line="452"/>
+        <location filename="../src/UI/NewConfigDialog/NewConfigDialog.cpp" line="449"/>
         <source>No file selected</source>
         <translation>Nenhum Arquivo Selecionado</translation>
     </message>
@@ -750,14 +770,14 @@
 <context>
     <name>QObject</name>
     <message>
-        <location filename="../src/main.cpp" line="113"/>
-        <location filename="../src/main.cpp" line="142"/>
+        <location filename="../src/main.cpp" line="107"/>
+        <location filename="../src/main.cpp" line="136"/>
         <source>Start the application in system tray.</source>
         <translation>Iniciar o Programa na Bandeja do Sistema.</translation>
     </message>
     <message>
-        <location filename="../src/main.cpp" line="115"/>
-        <location filename="../src/main.cpp" line="144"/>
+        <location filename="../src/main.cpp" line="109"/>
+        <location filename="../src/main.cpp" line="138"/>
         <source>Install package in system.</source>
         <translation>Instalar um Pacote no Sistema.</translation>
     </message>
@@ -854,92 +874,97 @@
     <name>RepositoryTab</name>
     <message>
         <location filename="../src/RepositoryTab/RepositoryTab.cpp" line="28"/>
-        <location filename="../src/RepositoryTab/RepositoryTab.cpp" line="586"/>
+        <location filename="../src/RepositoryTab/RepositoryTab.cpp" line="599"/>
         <source>Categories</source>
         <translation>Categorias</translation>
     </message>
     <message>
-        <location filename="../src/RepositoryTab/RepositoryTab.cpp" line="114"/>
+        <location filename="../src/RepositoryTab/RepositoryTab.cpp" line="124"/>
         <source>Info</source>
         <translation>Informações</translation>
     </message>
     <message>
-        <location filename="../src/RepositoryTab/RepositoryTab.cpp" line="115"/>
-        <location filename="../src/RepositoryTab/RepositoryTab.cpp" line="265"/>
-        <location filename="../src/RepositoryTab/RepositoryTab.cpp" line="277"/>
-        <location filename="../src/RepositoryTab/RepositoryTab.cpp" line="400"/>
+        <location filename="../src/RepositoryTab/RepositoryTab.cpp" line="125"/>
+        <location filename="../src/RepositoryTab/RepositoryTab.cpp" line="278"/>
+        <location filename="../src/RepositoryTab/RepositoryTab.cpp" line="290"/>
+        <location filename="../src/RepositoryTab/RepositoryTab.cpp" line="413"/>
         <source>Files</source>
         <translation>Arquivos</translation>
     </message>
     <message>
-        <location filename="../src/RepositoryTab/RepositoryTab.cpp" line="328"/>
+        <location filename="../src/RepositoryTab/RepositoryTab.cpp" line="341"/>
         <source>Package Name</source>
         <translation>Nome do Pacote</translation>
     </message>
     <message>
-        <location filename="../src/RepositoryTab/RepositoryTab.cpp" line="329"/>
+        <location filename="../src/RepositoryTab/RepositoryTab.cpp" line="342"/>
         <source>Package Version</source>
         <translation>Versão</translation>
     </message>
     <message>
-        <location filename="../src/RepositoryTab/RepositoryTab.cpp" line="330"/>
+        <location filename="../src/RepositoryTab/RepositoryTab.cpp" line="343"/>
         <source>Package Repository</source>
         <translation>Repositório</translation>
     </message>
     <message>
-        <location filename="../src/RepositoryTab/RepositoryTab.cpp" line="331"/>
+        <location filename="../src/RepositoryTab/RepositoryTab.cpp" line="344"/>
         <source>Mirror URL</source>
         <translation>Link do Repositório</translation>
     </message>
     <message>
-        <location filename="../src/RepositoryTab/RepositoryTab.cpp" line="332"/>
+        <location filename="../src/RepositoryTab/RepositoryTab.cpp" line="345"/>
         <source>Package Size</source>
         <translation>Tamanho</translation>
     </message>
     <message>
-        <location filename="../src/RepositoryTab/RepositoryTab.cpp" line="333"/>
+        <location filename="../src/RepositoryTab/RepositoryTab.cpp" line="346"/>
         <source>Installed Package Size</source>
         <translation>Tamanho Instalado</translation>
     </message>
     <message>
-        <location filename="../src/RepositoryTab/RepositoryTab.cpp" line="334"/>
+        <location filename="../src/RepositoryTab/RepositoryTab.cpp" line="347"/>
         <source>Package MD5</source>
         <translation>CheckSum MD5</translation>
     </message>
     <message>
-        <location filename="../src/RepositoryTab/RepositoryTab.cpp" line="335"/>
+        <location filename="../src/RepositoryTab/RepositoryTab.cpp" line="348"/>
         <source>Signature MD5</source>
         <translation>MD5 da Assinatura</translation>
     </message>
     <message>
-        <location filename="../src/RepositoryTab/RepositoryTab.cpp" line="336"/>
+        <location filename="../src/RepositoryTab/RepositoryTab.cpp" line="349"/>
         <source>Repository Path</source>
         <translation>Local do Repositório</translation>
     </message>
     <message>
-        <location filename="../src/RepositoryTab/RepositoryTab.cpp" line="337"/>
+        <location filename="../src/RepositoryTab/RepositoryTab.cpp" line="350"/>
         <source>Package Required</source>
         <translation>Pacotes Requeridos</translation>
     </message>
     <message>
-        <location filename="../src/RepositoryTab/RepositoryTab.cpp" line="338"/>
+        <location filename="../src/RepositoryTab/RepositoryTab.cpp" line="351"/>
         <source>Package Conflicts</source>
         <translation>Pacotes Conflitantes</translation>
     </message>
     <message>
-        <location filename="../src/RepositoryTab/RepositoryTab.cpp" line="339"/>
+        <location filename="../src/RepositoryTab/RepositoryTab.cpp" line="352"/>
         <source>Package Suggests</source>
         <translation>Pacotes Sugeridos</translation>
     </message>
     <message>
-        <location filename="../src/RepositoryTab/RepositoryTab.cpp" line="378"/>
+        <location filename="../src/RepositoryTab/RepositoryTab.cpp" line="391"/>
         <source>Package Description</source>
         <translation>Descrição</translation>
     </message>
     <message>
-        <location filename="../src/RepositoryTab/RepositoryTab.cpp" line="588"/>
+        <location filename="../src/RepositoryTab/RepositoryTab.cpp" line="601"/>
         <source>Overview</source>
         <translation>Visão Geral</translation>
+    </message>
+    <message>
+        <location filename="../src/RepositoryTab/RepositoryTab.cpp" line="925"/>
+        <source>Administrative Actions</source>
+        <translation>Ações Administrativas</translation>
     </message>
     <message>
         <location filename="../src/RepositoryTab/RepositoryTab.cpp" line="54"/>
@@ -972,12 +997,12 @@
         <translation>Bloquear</translation>
     </message>
     <message>
-        <location filename="../src/RepositoryTab/RepositoryTab.cpp" line="88"/>
+        <location filename="../src/RepositoryTab/RepositoryTab.cpp" line="89"/>
         <source>Prioritize</source>
         <translation>Priorizar</translation>
     </message>
     <message>
-        <location filename="../src/RepositoryTab/RepositoryTab.cpp" line="93"/>
+        <location filename="../src/RepositoryTab/RepositoryTab.cpp" line="95"/>
         <source>Unselect</source>
         <translation>Desmarcar</translation>
     </message>
@@ -1177,57 +1202,57 @@
         <translation>Nativo</translation>
     </message>
     <message>
-        <location filename="../src/UI/SettingsDialog.cpp" line="106"/>
+        <location filename="../src/UI/SettingsDialog.cpp" line="103"/>
         <source>Extra Parameters:</source>
         <translation>Parâmetros Adicionais:</translation>
     </message>
     <message>
-        <location filename="../src/UI/SettingsDialog.cpp" line="108"/>
+        <location filename="../src/UI/SettingsDialog.cpp" line="105"/>
         <source>e.g. -c --timeout=30</source>
         <translation>ex: -c --timeout=30</translation>
     </message>
     <message>
-        <location filename="../src/UI/SettingsDialog.cpp" line="132"/>
+        <location filename="../src/UI/SettingsDialog.cpp" line="119"/>
         <source>Verifications</source>
         <translation>Verificações</translation>
     </message>
     <message>
-        <location filename="../src/UI/SettingsDialog.cpp" line="134"/>
+        <location filename="../src/UI/SettingsDialog.cpp" line="121"/>
         <source>Enable signature verification</source>
         <translation>Ativar Verificação de Assinatura de Pacotes</translation>
     </message>
     <message>
-        <location filename="../src/UI/SettingsDialog.cpp" line="138"/>
+        <location filename="../src/UI/SettingsDialog.cpp" line="122"/>
         <source>Enable checksum verification</source>
         <translation>Ativar Verificação de Checksum</translation>
     </message>
     <message>
-        <location filename="../src/UI/SettingsDialog.cpp" line="142"/>
+        <location filename="../src/UI/SettingsDialog.cpp" line="124"/>
         <source>Preferred Algorithm:</source>
         <translation>Algoritmo Preferencial:</translation>
     </message>
     <message>
-        <location filename="../src/UI/SettingsDialog.cpp" line="162"/>
+        <location filename="../src/UI/SettingsDialog.cpp" line="138"/>
         <source>Package Cache Options</source>
         <translation>Opções de Cache de Pacotes</translation>
     </message>
     <message>
-        <location filename="../src/UI/SettingsDialog.cpp" line="163"/>
+        <location filename="../src/UI/SettingsDialog.cpp" line="139"/>
         <source>Keep downloaded package files (.txz) in cache</source>
         <translation>Manter Baixado os Arquivos de Pacotes (.txz) em Cache</translation>
     </message>
     <message>
-        <location filename="../src/UI/SettingsDialog.cpp" line="170"/>
+        <location filename="../src/UI/SettingsDialog.cpp" line="144"/>
         <source>Post-Installation Tasks</source>
         <translation>Tarefas de Pós Instalação</translation>
     </message>
     <message>
-        <location filename="../src/UI/SettingsDialog.cpp" line="175"/>
+        <location filename="../src/UI/SettingsDialog.cpp" line="149"/>
         <source>Update MIME database</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/UI/SettingsDialog.cpp" line="174"/>
+        <location filename="../src/UI/SettingsDialog.cpp" line="148"/>
         <source>Update man database (mandb)</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1237,52 +1262,52 @@
         <translation>Verificar Atualizações Apenas no Repositório Oficial</translation>
     </message>
     <message>
-        <location filename="../src/UI/SettingsDialog.cpp" line="176"/>
+        <location filename="../src/UI/SettingsDialog.cpp" line="150"/>
         <source>Update desktop database</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/UI/SettingsDialog.cpp" line="177"/>
+        <location filename="../src/UI/SettingsDialog.cpp" line="151"/>
         <source>Update GTK icon cache</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/UI/SettingsDialog.cpp" line="178"/>
+        <location filename="../src/UI/SettingsDialog.cpp" line="152"/>
         <source>Update GRUB bootloader</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/UI/SettingsDialog.cpp" line="179"/>
+        <location filename="../src/UI/SettingsDialog.cpp" line="153"/>
         <source>Update LILO bootloader</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/UI/SettingsDialog.cpp" line="180"/>
+        <location filename="../src/UI/SettingsDialog.cpp" line="154"/>
         <source>Update ELILO bootloader</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/UI/SettingsDialog.cpp" line="181"/>
+        <location filename="../src/UI/SettingsDialog.cpp" line="155"/>
         <source>Generate initrd for generic kernel</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/UI/SettingsDialog.cpp" line="182"/>
+        <location filename="../src/UI/SettingsDialog.cpp" line="156"/>
         <source>Reinstall VirtualBox kernel modules</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../src/UI/SettingsDialog.cpp" line="196"/>
+        <location filename="../src/UI/SettingsDialog.cpp" line="180"/>
         <source>Interface</source>
         <translation>Interface do Programa</translation>
     </message>
     <message>
-        <location filename="../src/UI/SettingsDialog.cpp" line="197"/>
+        <location filename="../src/UI/SettingsDialog.cpp" line="181"/>
         <source>External Commands</source>
         <translation>Comandos Externos</translation>
     </message>
     <message>
-        <location filename="../src/UI/SettingsDialog.cpp" line="198"/>
+        <location filename="../src/UI/SettingsDialog.cpp" line="182"/>
         <source>Administrative Actions</source>
         <translation>Demais Ações Administrativas</translation>
     </message>
@@ -1345,7 +1370,17 @@
         <translation>As Seguintes Alterações de Pacotes Estão Prontas para Serem Aplicadas:</translation>
     </message>
     <message>
-        <location filename="../src/UI/SummaryDialog.cpp" line="163"/>
+        <location filename="../src/UI/SummaryDialog.cpp" line="128"/>
+        <source>Pending Package Changes</source>
+        <translation>Alterações de Pacotes Pendentes</translation>
+    </message>
+    <message>
+        <location filename="../src/UI/SummaryDialog.cpp" line="129"/>
+        <source>There are no pending package operations.</source>
+        <translation>Não há Operações de Pacotes Pendentes.</translation>
+    </message>
+    <message>
+        <location filename="../src/UI/SummaryDialog.cpp" line="181"/>
         <source>dependency</source>
         <translation>dependência</translation>
     </message>
@@ -1453,12 +1488,12 @@
 <context>
     <name>TreeWidget</name>
     <message>
-        <location filename="../src/UI/TreeWidget.cpp" line="45"/>
+        <location filename="../src/CustomWidgets/TreeWidget.cpp" line="46"/>
         <source>Copy</source>
         <translation>Copiar</translation>
     </message>
     <message>
-        <location filename="../src/UI/TreeWidget.cpp" line="54"/>
+        <location filename="../src/CustomWidgets/TreeWidget.cpp" line="55"/>
         <source>Select All</source>
         <translation>Selecionar Tudo</translation>
     </message>
