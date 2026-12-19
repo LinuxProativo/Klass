@@ -151,7 +151,7 @@ RepositoryTab::RepositoryTab(QWidget *parent, const bool isvisible, Packages *pa
 
     batchTimer = new QTimer(this);
     batchTimer->setSingleShot(true);
-    batchTimer->setInterval(2);
+    batchTimer->setInterval(0);
     connect(batchTimer, &QTimer::timeout, this, &RepositoryTab::processNextBatch);
 }
 
@@ -203,7 +203,7 @@ void RepositoryTab::onVersionChanged(const QModelIndex &pIndex, const int vIndex
         for (const auto *pkg: pkgList) {
             if (!pkg->isInstalled && !metaPkgPtr)
                 metaPkgPtr = pkg;
-            if (!slackwarePkgPtr && pkg->repoName.compare(SLACK_OFICIAL) == 0)
+            if (!slackwarePkgPtr && SlackUtils::isOfficialBase(pkg->repoName))
                 slackwarePkgPtr = pkg;
             if (ruleStatuses.value({pkg->name, pkg->version, pkg->repoName}, RuleSt::Normal) == RuleSt::Prioritized)
                 rowHasPriorityWinner = true;
@@ -212,9 +212,7 @@ void RepositoryTab::onVersionChanged(const QModelIndex &pIndex, const int vIndex
         const PkgInfo &metaPkg = metaPkgPtr ? *metaPkgPtr : *nPkg;
         const QString categorySource = slackwarePkgPtr ? slackwarePkgPtr->category : metaPkg.category;
         const RuleSt status = ruleStatuses.value({nPkg->name, nPkg->version, nPkg->repoName}, RuleSt::Normal);
-        const auto pendingStatus = !rowData.actionSymbol.isEmpty()
-                                       ? static_cast<PkgStatus>(rowData.actionSymbol.toInt())
-                                       : PkgStatus::Reset;
+        const PkgStatus pendingStatus = rowData.pendingStatus;
 
         PkgStatus packageState;
         if (status == RuleSt::Excluded) {
@@ -494,13 +492,11 @@ QList<PackageRowData> RepositoryTab::buildTableRows(const QList<const PkgInfo *>
         return ruleStatuses.value({p->name, p->version, p->repoName}, RuleSt::Normal);
     };
 
-    QHash<QString, QList<const PkgInfo *> > groupedPackages;
+    QHash<QPair<QString, QString>, QList<const PkgInfo *> > groupedPackages;
     groupedPackages.reserve(pkgs.size());
 
-    for (const auto *pkg: pkgs) {
-        const QString key = isMultiple ? pkg->repoName + u'|' + pkg->name : pkg->name;
-        groupedPackages[key].append(pkg);
-    }
+    for (const auto *pkg: pkgs)
+        groupedPackages[{isMultiple ? pkg->repoName : QString{}, pkg->name}].append(pkg);
 
     QSet<QString> categories;
     QList<PackageRowData> rows;
@@ -522,7 +518,7 @@ QList<PackageRowData> RepositoryTab::buildTableRows(const QList<const PkgInfo *>
                 installedPkg = pkg;
             if (!pkg->isInstalled && !metaPkg)
                 metaPkg = pkg;
-            if (!slackwarePkg && pkg->repoName.compare(SLACK_OFICIAL) == 0)
+            if (!slackwarePkg && SlackUtils::isOfficialBase(pkg->repoName))
                 slackwarePkg = pkg;
         }
 
@@ -605,6 +601,7 @@ void RepositoryTab::fillTableAsync(QList<PackageRowData> rows, const QStringList
         catList->expandAll();
     }
 
+    proxyModel->setDynamicSortFilter(false);
     packageTable->setSortingEnabled(false);
     packageTable->horizontalHeader()->setSortIndicator(1, Qt::AscendingOrder);
 
@@ -628,7 +625,7 @@ void RepositoryTab::processNextBatch() {
     const int total = static_cast<int>(pendingRows.size());
     if (pendingOffset < total) {
         constexpr int firstBatchSize = 100;
-        constexpr int nextBatchSize = 400;
+        constexpr int nextBatchSize = 500;
         const int chunkSize = batchFirstChunk ? firstBatchSize : nextBatchSize;
         const int end = qMin(pendingOffset + chunkSize, total);
 
@@ -661,6 +658,7 @@ void RepositoryTab::processNextBatch() {
     pendingRows.squeeze();
     pendingOffset = 0;
 
+    proxyModel->setDynamicSortFilter(true);
     proxyModel->setSkipNextSort(true);
     packageTable->setSortingEnabled(true);
     proxyModel->setSkipNextSort(false);
@@ -724,7 +722,7 @@ QList<const PkgInfo *> RepositoryTab::resolveCand(const QString &pkg, const QLis
     QList<const PkgInfo *> filtered;
     filtered.reserve(hierarchyOnly.size());
     for (const auto *pkgPtr: hierarchyOnly) {
-        if (!pkgPtr->repoName.contains(SLACK_TESTING))
+        if (!SlackUtils::isTestingRepo(pkgPtr->repoName))
             filtered.append(pkgPtr);
     }
     return filtered;
@@ -773,13 +771,7 @@ PendingPkg RepositoryTab::createPendingPackage(const QString &pkg, const QString
  */
 PendingPkg RepositoryTab::resolveBestUpdate(const QString &pkg, const QList<const PkgInfo *> &list,
                                             const bool testing) const {
-    bool rowIsTestingOnly = !list.isEmpty();
-    for (const auto *p: list) {
-        if (!p->repoName.contains(SLACK_TESTING)) {
-            rowIsTestingOnly = false;
-            break;
-        }
-    }
+    const bool rowIsTestingOnly = RepositoryTabUtils::isTestingOnly(list);
 
     if (rowIsTestingOnly && !testing && !this->property("attachTesting").toBool())
         return PendingPkg{};
@@ -794,7 +786,7 @@ PendingPkg RepositoryTab::resolveBestUpdate(const QString &pkg, const QList<cons
         }
     }
 
-    if (!installedCandidate && this->property("repoName").toString().compare(SLACK_OFICIAL) == 0) {
+    if (!installedCandidate && SlackUtils::isOfficialBase(this->property("repoName").toString())) {
         if (globalByName) {
             if (const auto it = globalByName->find(pkg); it != globalByName->end()) {
                 for (const auto *p: it.value()) {
@@ -889,7 +881,7 @@ QList<PendingPkg> RepositoryTab::collectNewInstalls() const {
 
         for (const auto *pkg: pkgList) {
             if (pkg->isInstalled || !SlackUtils::isHierarchyRepo(pkg->repoName) ||
-                (!attachTestingEnabled && pkg->repoName.contains(SLACK_TESTING)) ||
+                (!attachTestingEnabled && SlackUtils::isTestingRepo(pkg->repoName)) ||
                 ruleStatuses.value({pkg->name, pkg->version, pkg->repoName},
                                    RuleSt::Normal) == RuleSt::Excluded)
                 continue;
@@ -966,7 +958,7 @@ void RepositoryTab::executeCommand(const ActionType cmd) {
             repo = currentRepoContext;
 
         if (cmd == ActionType::Lock) {
-            if (!rowData.actionSymbol.isEmpty()) {
+            if (rowData.pendingStatus != PkgStatus::Reset) {
                 PendingPkg unselectPending;
                 unselectPending.name = pkg;
                 unselectPending.version = !rowData.targetVersion.isEmpty() ? rowData.targetVersion : ver;
@@ -1005,17 +997,10 @@ void RepositoryTab::executeCommand(const ActionType cmd) {
 
         const bool isInstalled = rowData.isInstalled;
         const auto &pkgList = rowData.pkgList;
-
-        bool rowIsTestingOnly = !pkgList.isEmpty();
-        for (const auto *p: pkgList) {
-            if (!p->repoName.contains(SLACK_TESTING)) {
-                rowIsTestingOnly = false;
-                break;
-            }
-        }
+        const bool rowIsTestingOnly = RepositoryTabUtils::isTestingOnly(pkgList);
 
         if (cmd == ActionType::Unselect) {
-            if (rowData.actionSymbol.isEmpty())
+            if (rowData.pendingStatus == PkgStatus::Reset)
                 continue;
 
             PendingPkg pending;
@@ -1136,17 +1121,17 @@ void RepositoryTab::updatePackageStatusBatch(const QList<PendingPkg> &pkgs, cons
 
             if (!belongsToThisRow && isUpdateRelated) {
                 bool rowIsHierarchy = false;
-                bool rowIsTestingOnly = !pkgsInfo.isEmpty();
                 for (const auto *p: pkgsInfo) {
-                    if (SlackUtils::isHierarchyRepo(p->repoName))
+                    if (SlackUtils::isHierarchyRepo(p->repoName)) {
                         rowIsHierarchy = true;
-                    if (!p->repoName.contains(SLACK_TESTING))
-                        rowIsTestingOnly = false;
+                        break;
+                    }
                 }
 
                 if (rowIsHierarchy) {
-                    const bool pkgIsTesting = pkg.repoName.contains(SLACK_TESTING);
-                    const bool pkgIsPatches = pkg.repoName.contains(SLACK_PATCHES);
+                    const bool rowIsTestingOnly = RepositoryTabUtils::isTestingOnly(pkgsInfo);
+                    const bool pkgIsTesting = SlackUtils::isTestingRepo(pkg.repoName);
+                    const bool pkgIsPatches = SlackUtils::isPatchesRepo(pkg.repoName);
 
                     if (attachTestingEnabled) {
                         if (pkgIsPatches || pkgIsTesting)
@@ -1161,12 +1146,12 @@ void RepositoryTab::updatePackageStatusBatch(const QList<PendingPkg> &pkgs, cons
                 continue;
 
             if (st == PkgStatus::Reset) {
-                rowData.actionSymbol.clear();
+                rowData.pendingStatus = PkgStatus::Reset;
                 rowData.targetVersion.clear();
                 rowData.targetRepo.clear();
                 rowData.status = rowData.isInstalled ? PkgStatus::Installed : PkgStatus::Available;
             } else {
-                rowData.actionSymbol = QString::number(static_cast<int>(st));
+                rowData.pendingStatus = st;
                 rowData.targetVersion = pkg.version;
                 rowData.targetRepo = pkg.repoName;
                 rowData.status = st;
@@ -1200,7 +1185,7 @@ void RepositoryTab::refreshTable() {
         const RuleSt dStatus = statusOf(r.name, r.version, r.repoName);
         const bool isExcluded = (dStatus == RuleSt::Excluded);
 
-        if (r.actionSymbol.isEmpty()) {
+        if (r.pendingStatus == PkgStatus::Reset) {
             r.status = isExcluded ? PkgStatus::Excluded : r.isInstalled ? PkgStatus::Installed : PkgStatus::Available;
         } else if (isExcluded) {
             r.status = PkgStatus::Excluded;

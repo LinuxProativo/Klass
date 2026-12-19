@@ -27,7 +27,7 @@ void UpdateWorker::run() {
 
     QTimer timer;
     timer.setInterval(1000 * 3600); // 60 minutos
-    connect(&timer, &QTimer::timeout, this, &UpdateWorker::check);
+    connect(&timer, &QTimer::timeout, this, &UpdateWorker::check, Qt::DirectConnection);
     timer.start();
 
     exec();
@@ -43,7 +43,11 @@ void UpdateWorker::check() {
 
     emit checkStarted();
 
-    if (Mirrors::isUpdateRequired()) {
+    const auto cancelCheck = [this] {
+        return this->isInterruptionRequested();
+    };
+
+    if (Mirrors::isUpdateRequired(cancelCheck)) {
         updatePending.store(true, std::memory_order_relaxed);
         emit updateAvailable();
     }

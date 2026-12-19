@@ -19,19 +19,19 @@
  * @brief Memory-efficient contiguous representation of a package table row.
  */
 struct PackageRowData {
-    PkgStatus status{PkgStatus::Available};
-    bool isPrioritized{false};
-    bool hasUpdate{false};
     QString name{};
     QString version{};
     QString description{};
     QString category{};
     QString repoName{};
-    bool isInstalled{false};
-    QString actionSymbol{};
     QString targetVersion{};
     QString targetRepo{};
     QList<const PkgInfo *> pkgList{};
+    PkgStatus status{PkgStatus::Available};
+    PkgStatus pendingStatus{PkgStatus::Reset};
+    bool isPrioritized{false};
+    bool hasUpdate{false};
+    bool isInstalled{false};
 };
 
 Q_DECLARE_METATYPE(QList<const PkgInfo*>)

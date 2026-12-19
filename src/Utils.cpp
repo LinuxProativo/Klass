@@ -6,8 +6,6 @@
 #include <QDir>
 #include <QEventLoop>
 #include <QFile>
-#include <QNetworkAccessManager>
-#include <QTimer>
 
 #include <RepositoryTab.hpp>
 #include <Utils.hpp>
@@ -24,10 +22,12 @@ namespace Utils {
      * @param destinationPath Optional filesystem destination path to write streamed data directly.
      * @param range Optional HTTP Range header (e.g., "bytes=0-255").
      * @param cancelCheck Optional callback executed periodically to query whether to abort.
+     * @param sharedNam Optional QNetworkAccessManager to reuse connections/TLS across multiple downloads.
      * @return DownloadResult Containing execution status, HTTP status code, on-the-fly MD5, and payload.
      */
     DownloadResult download(const QUrl &url, const QString &destinationPath,
-                            const QByteArray &range, const std::function<bool()> &cancelCheck) {
+                            const QByteArray &range, const std::function<bool()> &cancelCheck,
+                            QNetworkAccessManager *sharedNam) {
         DownloadResult result;
         QNetworkRequest request(url);
         request.setMaximumRedirectsAllowed(20);
@@ -58,8 +58,9 @@ namespace Utils {
         }
 
         QEventLoop loop;
-        QNetworkAccessManager nam;
-        QNetworkReply *reply = nam.get(request);
+        QNetworkAccessManager localNam;
+        QNetworkAccessManager *nam = sharedNam ? sharedNam : &localNam;
+        QNetworkReply *reply = nam->get(request);
 
         QObject::connect(reply, &QNetworkReply::readyRead, [&] {
             const QByteArray chunk = reply->readAll();
@@ -151,6 +152,52 @@ namespace Utils {
     }
 
     /**
+     * @brief Streams a Gzip-compressed text file line by line without loading the entire buffer into RAM.
+     * @param filePath Path to the .gz file.
+     * @param lineCallback Callback invoked per line; returning false aborts reading early.
+     * @return True if the file was opened and streamed, false on open failure.
+     */
+    bool forEachGzipLine(const QString &filePath, const std::function<bool(const QString &)> &lineCallback) {
+        const gzFile file = gzopen(filePath.toLocal8Bit().constData(), "rb");
+        if (!file)
+            return false;
+
+        QByteArray leftover;
+        char buffer[32768];
+        int bytesRead = 0;
+        bool keepGoing = true;
+
+        while (keepGoing && (bytesRead = gzread(file, buffer, sizeof(buffer))) > 0) {
+            qsizetype start = 0;
+            for (qsizetype i = 0; i < bytesRead; ++i) {
+                if (buffer[i] == '\n') {
+                    QString line;
+                    if (leftover.isEmpty()) {
+                        line = QString::fromUtf8(buffer + start, i - start);
+                    } else {
+                        leftover.append(buffer + start, i - start);
+                        line = QString::fromUtf8(leftover);
+                        leftover.clear();
+                    }
+                    if (!lineCallback(line)) {
+                        keepGoing = false;
+                        break;
+                    }
+                    start = i + 1;
+                }
+            }
+            if (keepGoing && start < bytesRead)
+                leftover.append(buffer + start, bytesRead - start);
+        }
+
+        if (keepGoing && !leftover.isEmpty())
+            lineCallback(QString::fromUtf8(leftover));
+
+        gzclose(file);
+        return true;
+    }
+
+    /**
      * @brief Enables or disables the XDG autostart entry for the application.
      * @param enable True to create the autostart entry, false to remove it.
      */
@@ -232,8 +279,8 @@ namespace Utils {
      * @brief Forces the glibc allocator to release cached, unused heap memory back to the operating system kernel.
      */
     void releaseFreeMemory() {
-    #if defined(__linux__) && defined(__GLIBC__)
+#if defined(__linux__) && defined(__GLIBC__)
         malloc_trim(0);
-    #endif
+#endif
     }
 }

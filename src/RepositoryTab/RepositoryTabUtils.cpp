@@ -124,6 +124,22 @@ namespace RepositoryTabUtils {
     }
 
     /**
+     * @brief Returns true when every entry in @p pkgList originates from a testing repository.
+     * @param pkgList Candidate package list for a table row.
+     * @return True if non-empty and all entries belong to testing.
+     */
+    bool isTestingOnly(const QList<const PkgInfo *> &pkgList) {
+        if (pkgList.isEmpty())
+            return false;
+
+        for (const auto *p: pkgList) {
+            if (!SlackUtils::isTestingRepo(p->repoName))
+                return false;
+        }
+        return true;
+    }
+
+    /**
      * @brief Evaluates repository precedence priority based on testing status and attachment rules.
      * @param repo Repository identifier to test.
      * @param attachTesting Whether testing repository is attached to official repository.
@@ -131,11 +147,11 @@ namespace RepositoryTabUtils {
      * @return Integer priority rating (higher is prioritized).
      */
     int repoPriority(const QString &repo, const bool attachTesting, const bool rowIsTestingOnly) {
-        if ((attachTesting || rowIsTestingOnly) && repo.contains(SLACK_TESTING))
+        if ((attachTesting || rowIsTestingOnly) && SlackUtils::isTestingRepo(repo))
             return 3;
-        if (repo.contains(SLACK_PATCHES))
+        if (SlackUtils::isPatchesRepo(repo))
             return 2;
-        if (repo == SLACK_OFICIAL)
+        if (SlackUtils::isOfficialBase(repo))
             return 1;
         return 0;
     }
@@ -150,13 +166,7 @@ namespace RepositoryTabUtils {
         if (pkgList.size() <= 1)
             return false;
 
-        bool rowIsTestingOnly = true;
-        for (const auto *p: pkgList) {
-            if (!p->repoName.contains(SLACK_TESTING)) {
-                rowIsTestingOnly = false;
-                break;
-            }
-        }
+        const bool rowIsTestingOnly = isTestingOnly(pkgList);
 
         const PkgInfo *installedCandidate = nullptr;
         for (const auto *p: pkgList) {
@@ -173,7 +183,7 @@ namespace RepositoryTabUtils {
             if (p->isInstalled)
                 continue;
 
-            if (p->repoName.contains(SLACK_TESTING) && !attachTesting && !rowIsTestingOnly)
+            if (SlackUtils::isTestingRepo(p->repoName) && !attachTesting && !rowIsTestingOnly)
                 continue;
 
             if (const int priority = repoPriority(p->repoName, attachTesting, rowIsTestingOnly);

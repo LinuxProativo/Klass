@@ -32,9 +32,12 @@ struct DownloadResult {
  */
 namespace Utils {
     DownloadResult download(const QUrl &url, const QString &destinationPath = {},
-                            const QByteArray &range = {}, const std::function<bool()> &cancelCheck = nullptr);
+                            const QByteArray &range = {}, const std::function<bool()> &cancelCheck = nullptr,
+                            QNetworkAccessManager *sharedNam = nullptr);
 
     QString readGzipFile(const QString &filePath);
+
+    bool forEachGzipLine(const QString &filePath, const std::function<bool(const QString &)> &lineCallback);
 
     void setAutostart(bool enable);
 

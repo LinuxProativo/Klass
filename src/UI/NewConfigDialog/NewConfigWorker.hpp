@@ -6,11 +6,13 @@
 #ifndef NEWCONFIGWORKER_HPP
 #define NEWCONFIGWORKER_HPP
 
-#include <QList>
 #include <QObject>
 #include <QString>
 
 #include <DiffEngine.hpp>
+
+#include <atomic>
+#include <memory>
 
 /**
  * @class NewConfigWorker
@@ -20,7 +22,8 @@ class NewConfigWorker final : public QObject {
     Q_OBJECT
 
 public:
-    explicit NewConfigWorker(QObject *parent = nullptr);
+    explicit NewConfigWorker(std::shared_ptr<std::atomic<quint64> > latestRequestId = nullptr,
+                             QObject *parent = nullptr);
 
     ~NewConfigWorker() override = default;
 
@@ -33,6 +36,8 @@ signals:
 
 private:
     static QString readFileSafe(const QString &path, bool &denied);
+
+    std::shared_ptr<std::atomic<quint64> > m_latestRequestId{};
 };
 
 #endif

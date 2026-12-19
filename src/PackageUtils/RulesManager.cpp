@@ -174,7 +174,7 @@ QHash<PkgKey, RuleSt> RulesManager::resolveStatuses(const QList<const PkgInfo *>
     if (attachPatches || attachTesting) {
         officialCategories.reserve(allPkgs.size());
         for (const auto *pkg: allPkgs) {
-            if (pkg->repoName == SLACK_OFICIAL && !pkg->category.isEmpty())
+            if (SlackUtils::isOfficialBase(pkg->repoName) && !pkg->category.isEmpty())
                 officialCategories.insert(pkg->name, pkg->category);
         }
     }
@@ -183,8 +183,8 @@ QHash<PkgKey, RuleSt> RulesManager::resolveStatuses(const QList<const PkgInfo *>
         if (matchesCompiledRule(cRule, pkg->name, pkg->version, pkg->category, pkg->repoName))
             return true;
 
-        const bool isMergedPatch = attachPatches && pkg->repoName.contains(SLACK_PATCHES);
-        const bool isMergedTesting = attachTesting && pkg->repoName.contains(SLACK_TESTING);
+        const bool isMergedPatch = attachPatches && SlackUtils::isPatchesRepo(pkg->repoName);
+        const bool isMergedTesting = attachTesting && SlackUtils::isTestingRepo(pkg->repoName);
         if (!isMergedPatch && !isMergedTesting)
             return false;
 

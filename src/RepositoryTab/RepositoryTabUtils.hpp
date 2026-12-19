@@ -22,6 +22,8 @@ namespace RepositoryTabUtils {
 
     bool isVersionNewer(const QString &v1, const QString &v2);
 
+    bool isTestingOnly(const QList<const PkgInfo *> &pkgList);
+
     int repoPriority(const QString &repo, bool attachTesting, bool rowIsTestingOnly);
 
     bool computeHasUpdate(const QList<const PkgInfo*> &pkgList, bool attachTesting);

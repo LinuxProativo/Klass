@@ -4,16 +4,17 @@
  */
 
 #include <QFile>
-#include <QTextStream>
 
 #include <Debug.hpp>
 #include <NewConfigWorker.hpp>
 
 /**
  * @brief Constructs the NewConfigWorker instance.
+ * @param latestRequestId Shared atomic token used to skip obsolete queued requests immediately.
  * @param parent Optional parent QObject.
  */
-NewConfigWorker::NewConfigWorker(QObject *parent) : QObject(parent) {}
+NewConfigWorker::NewConfigWorker(std::shared_ptr<std::atomic<quint64> > latestRequestId, QObject *parent)
+    : QObject(parent), m_latestRequestId(std::move(latestRequestId)) {}
 
 /**
  * @brief Safely reads file content from disk and identifies permission issues.
@@ -47,11 +48,23 @@ QString NewConfigWorker::readFileSafe(const QString &path, bool &denied) {
  * @param newPath Absolute path to the incoming .new configuration file.
  */
 void NewConfigWorker::processDiff(const quint64 requestId, const QString &oldPath, const QString &newPath) {
+    auto isStale = [this, requestId] {
+        return m_latestRequestId && requestId != m_latestRequestId->load(std::memory_order_relaxed);
+    };
+
+    if (isStale())
+        return;
+
     bool permissionDenied = false;
 
     const bool oldExists = QFile::exists(oldPath);
     const QString oldContent = readFileSafe(oldPath, permissionDenied);
+    if (isStale())
+        return;
+
     const QString newContent = readFileSafe(newPath, permissionDenied);
+    if (isStale())
+        return;
 
     QList<DiffEngine::DiffLine> diff;
     if (!permissionDenied) {
@@ -61,6 +74,9 @@ void NewConfigWorker::processDiff(const quint64 requestId, const QString &oldPat
             diff = DiffEngine::computeDiff(QString{}, newContent);
         }
     }
+
+    if (isStale())
+        return;
 
     emit diffFinished(requestId, oldPath, newPath, diff, oldExists, permissionDenied);
 }

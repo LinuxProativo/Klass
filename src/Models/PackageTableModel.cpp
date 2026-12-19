@@ -70,7 +70,9 @@ QVariant PackageTableModel::data(const QModelIndex &index, const int role) const
         if (role == Qt::UserRole + 3)
             return row.isPrioritized;
         if (role == Qt::UserRole + 5)
-            return row.actionSymbol;
+            return row.pendingStatus != PkgStatus::Reset
+                       ? QString::number(static_cast<int>(row.pendingStatus))
+                       : QString{};
         if (role == Qt::UserRole + 6)
             return row.targetVersion;
         if (role == Qt::UserRole + 7)

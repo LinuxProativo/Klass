@@ -12,6 +12,8 @@
 #include <QObject>
 #include <QSet>
 
+#include <atomic>
+
 /**
  * @struct PkgInfo
  * @brief Holds metadata for a package available in remote repositories or installed locally.
@@ -69,9 +71,10 @@ class Packages : public QObject {
 public:
     explicit Packages(QObject *object = nullptr, bool autoLoad = true);
 
-    void loadPackages(bool withChecksums = true);
+    void loadPackages(bool withChecksums = true, const std::atomic<bool> *cancel = nullptr);
 
-    static QHash<QString, QHash<QString, ChecksumEntry> > loadAllChecksums(const QStringList &repoNames);
+    static QHash<QString, QHash<QString, ChecksumEntry> > loadAllChecksums(
+        const QStringList &repoNames, const std::atomic<bool> *cancel = nullptr);
 
     void setChecksumCache(QHash<QString, QHash<QString, ChecksumEntry> > cache) {
         checksumCache = std::move(cache);
@@ -93,9 +96,12 @@ public:
     static bool splitPackageParts(QStringView rawName, QString &outName, QString &outVersion);
 
 private:
-    static void parsePackagesContent(const QString &content, QList<PkgInfo> &packageList);
+    static void parseRepoPackages(const QString &repoPath, const QString &repoName,
+                                  const QHash<QString, QString> &localPkgVersions, QSet<QString> &packagesFoundInRepos,
+                                  QList<PkgInfo> &packageList, bool &outHasCats, const std::atomic<bool> *cancel);
 
-    static QHash<QString, ChecksumEntry> parseRepoChecksums(const QString &repoPath);
+    static QHash<QString, ChecksumEntry> parseRepoChecksums(const QString &repoPath,
+                                                            const std::atomic<bool> *cancel = nullptr);
 
     QHash<QString, QHash<QString, ChecksumEntry> > checksumCache{};
     QMap<QString, RepoData> availableCache{};
