@@ -5,6 +5,7 @@
 
 #include <QHeaderView>
 
+#include <HelperProtocol.hpp>
 #include <NewConfigDialog.hpp>
 #include <SlackwareUtils.hpp>
 
