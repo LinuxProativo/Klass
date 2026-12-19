@@ -6,8 +6,6 @@
 #ifndef REPOSITORYTABUTILS_HPP
 #define REPOSITORYTABUTILS_HPP
 
-#include <QString>
-
 #include <Packages.hpp>
 #include <SlackwareDefines.hpp>
 
@@ -17,10 +15,6 @@
  */
 namespace RepositoryTabUtils {
     constexpr int PackageStatusRole = Qt::UserRole + 8;
-
-    inline bool isHierarchyRepo(const QString &r) {
-        return r.compare(SLACK_OFICIAL) == 0 || r.contains(SLACK_PATCHES) || r.contains(SLACK_TESTING);
-    }
 
     int compareVersionSegment(QStringView a, QStringView b);
 

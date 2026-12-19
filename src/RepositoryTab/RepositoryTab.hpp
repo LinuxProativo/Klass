@@ -11,7 +11,6 @@
 #include <QSplitter>
 #include <QStandardItemModel>
 #include <QStringListModel>
-#include <QTabWidget>
 #include <QTimer>
 #include <QVBoxLayout>
 #include <QWidget>
@@ -175,9 +174,7 @@ private:
     QMultiHash<QString, int> nameRowIndex{};
     QTextBlockFormat depMidFormat{}, depLastFormat{}, descFormat{}, fieldFormat{};
     QTextCharFormat boldFormat{}, normalFormat{};
-    bool batchFirstChunk{true};
-    bool showCategories{false};
-    bool selectedPkgInstalled{false};
+    bool batchFirstChunk{true}, showCategories{false}, selectedPkgInstalled{false};
     int pendingOffset{0};
 };
 

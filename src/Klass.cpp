@@ -303,11 +303,11 @@ void Klass::onSelectUpdates() {
     for (int i = 0; i < tabWidget->count(); ++i) {
         if (const auto *tab = qobject_cast<RepositoryTab *>(tabWidget->widget(i))) {
             const QString repoName = tab->property("repoName").toString();
-            if (officialOnly && repoName != ALL_REPOSITORIES && !Utils::isOfficialRepo(repoName))
+            if (officialOnly && repoName != ALL_REPOSITORIES && !SlackUtils::isOfficialRepo(repoName))
                 continue;
 
             for (const auto &update: tab->collectAvailableUpdates()) {
-                if (officialOnly && !Utils::isOfficialRepo(update.repoName))
+                if (officialOnly && !SlackUtils::isOfficialRepo(update.repoName))
                     continue;
 
                 if (!seenUpdates.contains(update.name)) {
@@ -316,7 +316,7 @@ void Klass::onSelectUpdates() {
                 }
             }
             for (const auto &install: tab->collectNewInstalls()) {
-                if (officialOnly && !Utils::isOfficialRepo(install.repoName))
+                if (officialOnly && !SlackUtils::isOfficialRepo(install.repoName))
                     continue;
 
                 if (!seenInstalls.contains(install.name)) {

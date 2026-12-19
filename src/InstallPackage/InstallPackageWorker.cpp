@@ -55,7 +55,7 @@ void InstallPackageWorker::resolveDependenciesDownloadInfo(QList<DependencyResol
 
     for (auto it = depsByRepo.constBegin(); it != depsByRepo.constEnd(); ++it) {
         const QString &repo = it.key();
-        QString baseMirror = Utils::isOfficialRepo(repo)
+        QString baseMirror = SlackUtils::isOfficialRepo(repo)
                                  ? Mirrors::branchUrl(official.url, repo)
                                  : thirdMirrorMap.value(repo);
         if (!baseMirror.isEmpty() && !baseMirror.endsWith(u'/'))
@@ -285,7 +285,7 @@ void InstallPackageWorker::analyze(const QString &packageFilePath) {
         bool foundInPrimary = false;
         QStringList dbDeps = findPackageDepsInRepo(primaryRepo, meta.name, meta.version, &foundInPrimary);
 
-        if (dbDeps.isEmpty() && (!foundInPrimary || Utils::isOfficialRepo(primaryRepo))) {
+        if (dbDeps.isEmpty() && (!foundInPrimary || SlackUtils::isOfficialRepo(primaryRepo))) {
             for (const QString &repoCandidate: repoSearchOrder) {
                 if (repoCandidate == primaryRepo)
                     continue;
@@ -589,7 +589,7 @@ QString InstallPackageWorker::resolveRepositoryForPackage(const QString &package
         if (repoHasTag && tagMatchedRepo.isEmpty())
             tagMatchedRepo = repoName;
 
-        if (repoHasPackageName && nameMatchedOfficialRepo.isEmpty() && Utils::isOfficialRepo(repoName))
+        if (repoHasPackageName && nameMatchedOfficialRepo.isEmpty() && SlackUtils::isOfficialRepo(repoName))
             nameMatchedOfficialRepo = repoName;
     }
 

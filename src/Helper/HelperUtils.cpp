@@ -25,6 +25,10 @@ void HelperUtils::performUpdate(QLocalSocket *socket) {
     socket->write(OUTPUT + QByteArray("Starting Update DataBase...") + SEP);
     (void) QDir().mkpath(KLASS_DATABASE);
 
+    //const QStringList globalFilesToDownload = {"CHECKSUMS.md5.gz.asc", "CHECKSUMS.md5.gz", "ChangeLog.txt"};
+    //const QStringList packageFilesToDownload = {"GPG-KEY", "PACKAGES.TXT.gz"};
+    //const QStringList slackwareFilesToDownload = {"SLACKBUILDS.TXT.gz"};
+
     const QStringList filesToDownload = {
         "CHECKSUMS.md5.gz.asc", "CHECKSUMS.md5.gz", "ChangeLog.txt", "GPG-KEY", "PACKAGES.TXT.gz"
     }; // FILELIST.TXT não vi vantagem

@@ -693,7 +693,7 @@ QList<const PkgInfo *> RepositoryTab::resolveCand(const QString &pkg, const QLis
                                                   const bool testing) const {
     bool rowIsHierarchy = false;
     for (const auto *pkgPtr: fallback) {
-        if (RepositoryTabUtils::isHierarchyRepo(pkgPtr->repoName)) {
+        if (SlackUtils::isHierarchyRepo(pkgPtr->repoName)) {
             rowIsHierarchy = true;
             break;
         }
@@ -714,7 +714,7 @@ QList<const PkgInfo *> RepositoryTab::resolveCand(const QString &pkg, const QLis
     QList<const PkgInfo *> hierarchyOnly;
     hierarchyOnly.reserve(global.size());
     for (const auto *pkgPtr: global) {
-        if (RepositoryTabUtils::isHierarchyRepo(pkgPtr->repoName))
+        if (SlackUtils::isHierarchyRepo(pkgPtr->repoName))
             hierarchyOnly.append(pkgPtr);
     }
 
@@ -798,7 +798,7 @@ PendingPkg RepositoryTab::resolveBestUpdate(const QString &pkg, const QList<cons
         if (globalByName) {
             if (const auto it = globalByName->find(pkg); it != globalByName->end()) {
                 for (const auto *p: it.value()) {
-                    if (!p->isInstalled || RepositoryTabUtils::isHierarchyRepo(p->repoName))
+                    if (!p->isInstalled || SlackUtils::isHierarchyRepo(p->repoName))
                         continue;
 
                     const RuleSt status = ruleStatuses.value({p->name, p->version, p->repoName}, RuleSt::Normal);
@@ -888,7 +888,7 @@ QList<PendingPkg> RepositoryTab::collectNewInstalls() const {
         int maxPriority = -1;
 
         for (const auto *pkg: pkgList) {
-            if (pkg->isInstalled || !RepositoryTabUtils::isHierarchyRepo(pkg->repoName) ||
+            if (pkg->isInstalled || !SlackUtils::isHierarchyRepo(pkg->repoName) ||
                 (!attachTestingEnabled && pkg->repoName.contains(SLACK_TESTING)) ||
                 ruleStatuses.value({pkg->name, pkg->version, pkg->repoName},
                                    RuleSt::Normal) == RuleSt::Excluded)
@@ -1138,7 +1138,7 @@ void RepositoryTab::updatePackageStatusBatch(const QList<PendingPkg> &pkgs, cons
                 bool rowIsHierarchy = false;
                 bool rowIsTestingOnly = !pkgsInfo.isEmpty();
                 for (const auto *p: pkgsInfo) {
-                    if (RepositoryTabUtils::isHierarchyRepo(p->repoName))
+                    if (SlackUtils::isHierarchyRepo(p->repoName))
                         rowIsHierarchy = true;
                     if (!p->repoName.contains(SLACK_TESTING))
                         rowIsTestingOnly = false;

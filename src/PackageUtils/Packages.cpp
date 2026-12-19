@@ -284,7 +284,7 @@ void Packages::loadPackages(const bool withChecksums) {
             }
 
             QString resolvedUrl;
-            if (Utils::isOfficialRepo(repoName))
+            if (SlackUtils::isOfficialRepo(repoName))
                 resolvedUrl = Mirrors::branchUrl(official.url, repoName);
             else
                 resolvedUrl = thirdPartyMap.value(repoName, QString{});

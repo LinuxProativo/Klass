@@ -135,7 +135,7 @@ namespace RepositoryTabUtils {
             return 3;
         if (repo.contains(SLACK_PATCHES))
             return 2;
-        if (repo.compare(SLACK_OFICIAL) == 0)
+        if (repo == SLACK_OFICIAL)
             return 1;
         return 0;
     }

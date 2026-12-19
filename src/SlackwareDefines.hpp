@@ -28,6 +28,8 @@ inline constexpr int INPUT_SIZE = 6;
 // Locals
 inline const auto KLASS_DATABASE = QStringLiteral("/var/lib/klass/database/");
 inline const auto KLASS_PACKAGES = QStringLiteral("/var/lib/klass/packages/");
+inline const auto KLASS_SLACKBUILDS_DB = QStringLiteral("/var/lib/klass/slackbuilds_database/");
+inline const auto KLASS_SLACKBUILDS = QStringLiteral("/var/lib/klass/slackbuilds/");
 inline const auto SLACK_PACKAGES = QStringLiteral("/var/lib/pkgtools/packages/");
 inline const auto SLACKPKG_MIRRORS = QStringLiteral("/etc/slackpkg/mirrors");
 inline const auto CONFIG_PATH = QStringLiteral("/etc/klass/klass.conf");
@@ -45,11 +47,25 @@ inline const auto SLACK_OTHERS = QStringLiteral("Uncategorized");
 inline const auto ALL_REPOSITORIES = QStringLiteral("Multiple");
 
 //Colors
-inline constexpr auto COLOR_PURPLE = QColor(134,67,194);
-inline constexpr auto COLOR_BLUE = QColor(61,174,233);
-inline constexpr auto COLOR_GREEN = QColor(46,204,113);
-inline constexpr auto COLOR_YELLOW = QColor(253,188,75);
-inline constexpr auto COLOR_ORANGE = QColor(246,116,0);
-inline constexpr auto COLOR_RED = QColor(218,68,83);
+inline constexpr auto COLOR_PURPLE = QColor(134, 67, 194);
+inline constexpr auto COLOR_BLUE = QColor(61, 174, 233);
+inline constexpr auto COLOR_GREEN = QColor(46, 204, 113);
+inline constexpr auto COLOR_YELLOW = QColor(253, 188, 75);
+inline constexpr auto COLOR_ORANGE = QColor(246, 116, 0);
+inline constexpr auto COLOR_RED = QColor(218, 68, 83);
+
+namespace SlackUtils {
+    inline bool isOfficialRepo(const QString &r) {
+        return r == SLACK_OFICIAL || r == SLACK_PATCHES || r == SLACK_EXTRA || r == SLACK_TESTING || r == SLACK_PASTURE;
+    }
+
+    inline bool isHierarchyRepo(const QString &r) {
+        return r == SLACK_OFICIAL || r.contains(SLACK_PATCHES) || r.contains(SLACK_TESTING);
+    }
+
+    inline bool isOfficialBase(const QString &r) { return r == SLACK_OFICIAL; }
+    inline bool isPatchesRepo(const QString &r) { return r.contains(SLACK_PATCHES); }
+    inline bool isTestingRepo(const QString &r) { return r.contains(SLACK_TESTING); }
+}
 
 #endif

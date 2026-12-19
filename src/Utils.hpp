@@ -49,11 +49,6 @@ namespace Utils {
     QString serializePendingList(const QList<PendingPkg> &list);
 
     void releaseFreeMemory();
-
-    inline bool isOfficialRepo(const QString &r) {
-        return r == SLACK_OFICIAL || r == SLACK_PATCHES || r == SLACK_EXTRA ||
-               r == SLACK_TESTING || r == SLACK_PASTURE;
-    }
 };
 
 #endif
