@@ -6,7 +6,7 @@
 #include <QPainter>
 
 #include <Icon.hpp>
-#include <SlackwareDefines.hpp>
+#include <SlackwareUtils.hpp>
 #include <StatusBar.hpp>
 
 /**

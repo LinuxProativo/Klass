@@ -5,7 +5,7 @@
 
 #include <RepoUtils.hpp>
 #include <RulesManager.hpp>
-#include <SlackwareDefines.hpp>
+#include <SlackwareUtils.hpp>
 
 /**
  * @brief Checks if a package, version, repository, and category match a compiled rule.

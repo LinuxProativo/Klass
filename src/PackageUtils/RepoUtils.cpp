@@ -9,7 +9,7 @@
 #include <QTextStream>
 
 #include <RepoUtils.hpp>
-#include <SlackwareDefines.hpp>
+#include <SlackwareUtils.hpp>
 
 namespace RepoUtils {
     /**

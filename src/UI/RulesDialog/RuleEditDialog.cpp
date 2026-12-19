@@ -8,7 +8,7 @@
 
 #include <RuleEditDialog.hpp>
 #include <RuleUtils.hpp>
-#include <SlackwareDefines.hpp>
+#include <SlackwareUtils.hpp>
 
 /**
  * @brief Builds the edit form for the given rule, adapting fields to @p mode.

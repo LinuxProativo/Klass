@@ -3,11 +3,9 @@
  * @brief Implementation of RuleUtils helper functions.
  */
 
-#include <QObject>
-
 #include <RulesManager.hpp>
 #include <RuleUtils.hpp>
-#include <SlackwareDefines.hpp>
+#include <SlackwareUtils.hpp>
 
 namespace RuleUtils {
     /**
