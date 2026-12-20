@@ -11,6 +11,7 @@
 
 inline const auto OFFICIAL_HEADER = QStringLiteral("# Official Repo");
 inline const auto THIRD_HEADER = QStringLiteral("# Third Mirrors");
+inline const auto SLACKBUILD_HEADER = QStringLiteral("# SlackBuilds");
 inline const auto VERIFICATION_HEADER = QStringLiteral("# Verifications");
 inline const auto PRIORITY_HEADER = QStringLiteral("# Priorities");
 inline const auto EXCEPTION_HEADER = QStringLiteral("# Exceptions");
