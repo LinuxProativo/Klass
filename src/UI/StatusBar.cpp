@@ -135,7 +135,7 @@ StatusBar::StatusBar(QWidget *parent) : QWidget(parent) {
  * @param newConfigCount Number of pending .new files (used in NewConfigAvailable and PackagesAndNewConfigAvailable).
  */
 void StatusBar::setStatus(const StatusState state, const int count, const int newConfigCount) {
-    if (state == StatusState::Checking) {
+    if (state == StatusState::Checking || state == StatusState::Updating) {
         if (!spinnerTimer->isActive()) {
             const Icon::IconManager icon(22);
             baseCheckingPixmap = icon.getIcon(Icon::Id::Update).pixmap(22, 22);
@@ -143,7 +143,8 @@ void StatusBar::setStatus(const StatusState state, const int count, const int ne
             iconLabel->setPixmap(baseCheckingPixmap);
             spinnerTimer->start();
         }
-        textLabel->setText(tr("Checking for updates") + QStringLiteral("..."));
+        textLabel->setText((state == StatusState::Updating ? tr("Updating database") : tr("Checking for updates")) +
+                           QStringLiteral("..."));
         countLabel->clear();
         suffixLabel->clear();
         configContainer->setVisible(false);
@@ -161,6 +162,11 @@ void StatusBar::setStatus(const StatusState state, const int count, const int ne
     configContainer->setVisible(false);
 
     switch (state) {
+        case StatusState::UpdateError: {
+            iconPixmap = icon.getIcon(Icon::Id::Update, COLOR_RED).pixmap(22, 22);
+            textLabel->setText(tr("Database update failed."));
+            break;
+        }
         case StatusState::DatabaseUpdateRequired: {
             iconPixmap = icon.getIcon(Icon::Id::Update, COLOR_YELLOW).pixmap(22, 22);
             textLabel->setText(tr("Repositories changed. Database update required."));

@@ -6,8 +6,6 @@
 #ifndef STATUSBAR_HPP
 #define STATUSBAR_HPP
 
-#include <QFrame>
-#include <QHBoxLayout>
 #include <QLabel>
 #include <QPixmap>
 #include <QTimer>
@@ -21,8 +19,10 @@
 enum class StatusState {
     UpToDate,
     Checking,
+    Updating,
     DatabaseAvailable,
     DatabaseUpdateRequired,
+    UpdateError,
     PackagesAvailable,
     NewConfigAvailable,
     PackagesAndNewConfigAvailable
