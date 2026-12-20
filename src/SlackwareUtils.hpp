@@ -27,6 +27,7 @@ inline const auto SLACK_PATCHES = QStringLiteral("Slackware-Patches");
 inline const auto SLACK_PASTURE = QStringLiteral("Slackware-Pasture");
 inline const auto SLACK_TESTING = QStringLiteral("Slackware-Testing");
 inline const auto SLACK_EXTRA = QStringLiteral("Slackware-Extra");
+inline const auto SLACKBUILD_OFFICIAL = QStringLiteral("SlackBuild");
 inline const auto SLACK_OTHERS = QStringLiteral("Uncategorized");
 inline const auto ALL_REPOSITORIES = QStringLiteral("Multiple");
 
@@ -40,12 +41,12 @@ inline constexpr auto COLOR_RED = QColor(218, 68, 83);
 
 /**
  * @namespace SlackUtils
- * @brief todo
+ * @brief Utility helpers for identifying and building Slackware repository lists.
  */
 namespace SlackUtils {
     /**
      * @struct BranchTarget
-     * @brief todo
+     * @brief Associates an official sub-branch config key with its enabled state and folder name.
      */
     struct BranchTarget {
         QString key;
