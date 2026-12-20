@@ -1,5 +1,5 @@
 /**
-* @file HelperController.hpp
+ * @file HelperController.hpp
  * @brief Header for privileged helper process control.
  */
 
@@ -9,18 +9,21 @@
 #include <QLocalSocket>
 #include <QObject>
 
-#include <Debug.hpp>
 #include <Process.hpp>
 #include <Terminal.hpp>
 
 enum class PendingAction {
     None,
     Update,
+    UpdateResume,
     SetMirror,
     SetOfficialBranches,
     SetRepoVerification,
     EnableRepo,
     DisableRepo,
+    SetSlackBuildMirror,
+    EnableSlackBuildRepo,
+    DisableSlackBuildRepo,
     AddRule,
     AddRules,
     DeleteRule,
@@ -57,6 +60,10 @@ signals:
 
     void updateFinished();
 
+    void updateFailed(const QString &reason);
+
+    void updateCancelled();
+
     void updateRules();
 
     void mirrorUpdated();
@@ -65,6 +72,12 @@ signals:
 
     void reposDisabled();
 
+    void slackBuildMirrorUpdated();
+
+    void slackBuildReposEnabled();
+
+    void slackBuildReposDisabled();
+
     void officialBranchesUpdated();
 
     void repoVerificationSaved();
@@ -72,6 +85,12 @@ signals:
     void adminConfigSaved();
 
     void transactionFinished();
+
+    void transactionFailed(const QString &reason);
+
+    void transactionCancelled();
+
+    void verificationAlert(const QString &alertType, const QString &repo, const QString &detail);
 
     void newConfigFinished();
 
