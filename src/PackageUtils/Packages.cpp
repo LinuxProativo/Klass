@@ -57,8 +57,7 @@ bool Packages::splitPackageParts(const QStringView rawName, QString &outName, QS
  * @param cancel Optional atomic cancellation flag.
  * @return A QHash mapping relative package filenames to their ChecksumEntry records.
  */
-QHash<QString, ChecksumEntry> Packages::parseRepoChecksums(const QString &repoPath,
-                                                            const std::atomic<bool> *cancel) {
+QHash<QString, ChecksumEntry> Packages::parseRepoChecksums(const QString &repoPath, const std::atomic<bool> *cancel) {
     const QString gzPath = repoPath + QStringLiteral("CHECKSUMS.md5.gz");
     const QString txtPath = repoPath + QStringLiteral("CHECKSUMS.md5");
     const bool hasGz = QFile::exists(gzPath);
@@ -97,7 +96,7 @@ QHash<QString, ChecksumEntry> Packages::parseRepoChecksums(const QString &repoPa
             return true;
 
         const int lastSlash = static_cast<int>(pathView.lastIndexOf(u'/'));
-        const QStringView keyView = (lastSlash != -1) ? pathView.mid(lastSlash + 1) : pathView;
+        const QStringView keyView = lastSlash != -1 ? pathView.mid(lastSlash + 1) : pathView;
 
         result.insert(keyView.toString(), {trimmed.left(32).toString(), pathView.toString()});
         return true;
@@ -251,15 +250,10 @@ void Packages::loadPackages(const bool withChecksums, const std::atomic<bool> *c
 
         QSet<QString> activeRepos;
         if (!official.url.isEmpty()) {
-            activeRepos.insert(SLACK_OFICIAL);
-            activeRepos.insert(SLACK_PATCHES);
-            if (branches.extra)
-                activeRepos.insert(SLACK_EXTRA);
-            if (branches.testing)
-                activeRepos.insert(SLACK_TESTING);
-            if (branches.pasture)
-                activeRepos.insert(SLACK_PASTURE);
+            const auto officialList = SlackUtils::officialRepos(branches.pasture, branches.testing, branches.extra);
+            activeRepos.unite(QSet(officialList.begin(), officialList.end()));
         }
+
         for (const auto &entry: thirdPartyList)
             activeRepos.insert(entry.name);
 
