@@ -1,5 +1,5 @@
 /**
- * @file InstallPackage.hpp
+* @file InstallPackage.hpp
  * @brief Header for inspecting and installing local Slackware package archives with dependency resolution.
  */
 
@@ -39,8 +39,6 @@ private:
     void onAnalysisFinished(const PackageMetadata &meta, bool installed, const QString &installedVer,
                             const QList<DependencyResolution> &toInstallDeps, const QStringList &unresolvableDeps);
 
-    void handleVerificationAlert(const QString &alertType, const QString &repo, const QString &detail);
-
     void ensureHelper();
 
     void onActionClicked();
@@ -62,7 +60,7 @@ private:
     QThread workerThread{};
     PackageMetadata metadata{};
 
-    bool isInstalled{false}, pendingShowTerminal{true};
+    bool isInstalled{false};
     QList<DependencyResolution> dependenciesToInstall{};
     QByteArray pendingPayload{}, lastTransactionPayload{};
     QString currentPackagePath{}, pendingTerminalTitle{}, lastTerminalTitle{}, installedVersion{};

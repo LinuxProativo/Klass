@@ -4,13 +4,9 @@
  */
 
 #include <QFileInfo>
-#include <QMessageBox>
 
-#include <AdminConfigManager.hpp>
 #include <HelperProtocol.hpp>
 #include <InstallPackage.hpp>
-#include <Mirrors.hpp>
-#include <RepoVerificationManager.hpp>
 #include <RepositoryTabUtils.hpp>
 #include <SlackwareUtils.hpp>
 
@@ -142,7 +138,6 @@ void InstallPackage::ensureHelper() {
         if (lastTransactionPayload.isEmpty())
             return;
 
-        pendingShowTerminal = true;
         pendingPayload = lastTransactionPayload;
         pendingTerminalTitle = lastTerminalTitle;
         helper->setupHelper(PendingAction::None);
@@ -152,15 +147,12 @@ void InstallPackage::ensureHelper() {
         if (pendingPayload.isEmpty())
             return;
 
-        if (pendingShowTerminal) {
-            terminalDialog->setWindowTitle(pendingTerminalTitle);
-            terminalDialog->setOperationRequest(true);
-            terminalDialog->show();
-        }
+        terminalDialog->setWindowTitle(pendingTerminalTitle);
+        terminalDialog->setOperationRequest(true);
+        terminalDialog->show();
 
         helper->socket()->write(pendingPayload + Protocol::SEP);
         pendingPayload.clear();
-        pendingShowTerminal = true;
     });
 
     connect(helper, &HelperController::transactionFinished, this, [this] {
@@ -175,116 +167,6 @@ void InstallPackage::ensureHelper() {
 
     connect(helper, &HelperController::transactionCancelled, this, [this] {
         emit requestAnalysis(currentPackagePath);
-    });
-
-    connect(helper, &HelperController::verificationAlert, this, &InstallPackage::handleVerificationAlert);
-}
-
-/**
- * @brief Prompts the user when package verification fails or checksum/signature files are missing,
- *        offering in a single dialog to disable verification, remove the failing repository, or cancel.
- * @param alertType Alert identifier (MISSING_PKG_ASC, MISSING_PKG_CHECKSUM, PKG_SIG_ERROR).
- * @param repo Repository associated with the package.
- * @param detail File name associated with the alert.
- */
-void InstallPackage::handleVerificationAlert(const QString &alertType, const QString &repo, const QString &detail) {
-    QTimer::singleShot(0, this, [this, alertType, repo, detail] {
-        QWidget *dlgParent = (terminalDialog && terminalDialog->isVisible())
-                                 ? static_cast<QWidget *>(terminalDialog)
-                                 : static_cast<QWidget *>(this);
-
-        QString message;
-        if (alertType == QLatin1String("MISSING_PKG_ASC")) {
-            message = tr("No OpenPGP signature (.asc) was found for package '%1' in repository '%2'.\n\n"
-                         "Choose what you want to do:")
-                      .arg(detail, repo);
-        } else if (alertType == QLatin1String("MISSING_PKG_CHECKSUM")) {
-            message = tr("No checksum was found for package '%1' in repository '%2'.\n\n"
-                         "If you still want to use this package anyway, you can disable verification or remove the repository:")
-                      .arg(detail, repo);
-        } else if (alertType == QLatin1String("PKG_SIG_ERROR")) {
-            message = tr("OpenPGP signature verification failed for package '%1' in repository '%2'.\n\n"
-                         "Choose what you want to do:")
-                      .arg(detail, repo);
-        } else {
-            return;
-        }
-
-        const bool isOfficialBase = SlackUtils::isOfficialBase(repo) || SlackUtils::isPatchesRepo(repo);
-        const bool canRemoveRepo = !repo.isEmpty() && !isOfficialBase;
-
-        QMessageBox msgBox(QMessageBox::Warning, tr("Verification Alert"), message, QMessageBox::NoButton, dlgParent);
-        QPushButton *disableBtn = msgBox.addButton(tr("Disable Verification"), QMessageBox::AcceptRole);
-        QPushButton *removeBtn = canRemoveRepo
-                                     ? msgBox.addButton(tr("Remove Repository"), QMessageBox::DestructiveRole)
-                                     : nullptr;
-        QPushButton *cancelBtn = msgBox.addButton(tr("Cancel"), QMessageBox::RejectRole);
-        msgBox.setDefaultButton(disableBtn);
-        msgBox.exec();
-
-        const QAbstractButton *clicked = msgBox.clickedButton();
-        if (!clicked || clicked == cancelBtn)
-            return;
-
-        if (clicked == removeBtn) {
-            pendingShowTerminal = false;
-            if (repo == SLACKBUILD_OFFICIAL) {
-                pendingPayload = Protocol::SET_SLACKBUILD_MIRROR;
-            } else if (SlackUtils::isOfficialSubBranch(repo)) {
-                Mirrors::OfficialBranches branches = Mirrors::loadOfficialBranches();
-                if (SlackUtils::isPastureRepo(repo)) branches.pasture = false;
-                else if (SlackUtils::isTestingRepo(repo)) branches.testing = false;
-                else if (SlackUtils::isExtraRepo(repo)) branches.extra = false;
-                pendingPayload = Protocol::SET_OFFICIAL_BRANCHES +
-                                 QStringLiteral("pasture=%1;testing=%2;extra=%3")
-                                 .arg(branches.pasture ? QStringLiteral("true") : QStringLiteral("false"),
-                                      branches.testing ? QStringLiteral("true") : QStringLiteral("false"),
-                                      branches.extra ? QStringLiteral("true") : QStringLiteral("false"))
-                                 .toUtf8();
-            } else {
-                bool isThirdPartySlackBuild = false;
-                for (const auto &sb: Mirrors::listActiveSlackBuilds()) {
-                    if (sb.name == repo) {
-                        isThirdPartySlackBuild = true;
-                        break;
-                    }
-                }
-                pendingPayload = (isThirdPartySlackBuild ? Protocol::DISABLE_SLACKBUILD_REPOS : Protocol::DISABLE_REPOS) +
-                                 repo.toUtf8();
-            }
-            helper->setupHelper(PendingAction::None);
-            emit requestAnalysis(currentPackagePath);
-            return;
-        }
-
-        if (!SlackUtils::isOfficialRepo(repo) && !repo.isEmpty()) {
-            RepoVerificationEntry entry = RepoVerificationManager::getVerification(repo);
-            if (alertType == QLatin1String("MISSING_PKG_ASC") || alertType == QLatin1String("PKG_SIG_ERROR"))
-                entry.verifySig = false;
-            else if (alertType == QLatin1String("MISSING_PKG_CHECKSUM"))
-                entry.verifyChecksum = false;
-
-            pendingShowTerminal = false;
-            pendingPayload = Protocol::SET_REPO_VERIFICATION +
-                             QStringLiteral("%1,%2,%3,%4,%5")
-                             .arg(entry.repo,
-                                  entry.verifySig ? QStringLiteral("true") : QStringLiteral("false"),
-                                  entry.verifyChecksumSig ? QStringLiteral("true") : QStringLiteral("false"),
-                                  entry.verifyChecksum ? QStringLiteral("true") : QStringLiteral("false"),
-                                  entry.preferredChecksum)
-                             .toUtf8();
-            helper->setupHelper(PendingAction::None);
-        } else {
-            AdminConfigManager cfg;
-            if (alertType == QLatin1String("MISSING_PKG_ASC") || alertType == QLatin1String("PKG_SIG_ERROR"))
-                cfg.setVerifySignature(false);
-            else if (alertType == QLatin1String("MISSING_PKG_CHECKSUM"))
-                cfg.setVerifyChecksum(false);
-
-            pendingShowTerminal = false;
-            pendingPayload = Protocol::SET_ADMIN_CONFIG + cfg.serializePayload().toUtf8();
-            helper->setupHelper(PendingAction::None);
-        }
     });
 }
 
@@ -319,7 +201,6 @@ void InstallPackage::onActionClicked() {
     if (!reinstallEntry.isEmpty())
         payload += QByteArray("REINSTALL=") + reinstallEntry.toUtf8() + ';';
 
-    pendingShowTerminal = true;
     pendingPayload = payload;
     lastTransactionPayload = payload;
     pendingTerminalTitle = btnAction->text() + QStringLiteral(": ") + metadata.name;
@@ -336,7 +217,6 @@ void InstallPackage::onRemoveClicked() {
     const QString entry = QStringLiteral("%1|%2|%3|||||")
             .arg(metadata.name, installedVersion, metadata.mappedRepository);
 
-    pendingShowTerminal = true;
     pendingPayload = Protocol::TRANSACTION + QStringLiteral("REMOVE=%1;").arg(entry).toUtf8();
     lastTransactionPayload = pendingPayload;
     pendingTerminalTitle = tr("Remove") + QStringLiteral(": ") + metadata.name;
