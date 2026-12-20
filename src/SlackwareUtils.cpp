@@ -58,7 +58,7 @@ namespace SlackUtils {
 
         return list;
     }
-    
+
     /**
      * @brief Resolves the target branch URL by appending the corresponding branch subfolder.
      * @param baseUrl Base official mirror URL.
@@ -92,5 +92,20 @@ namespace SlackUtils {
         }
 
         return baseUrl;
+    }
+
+    /**
+     * @brief Maps official sub-branch flags to their configuration keys and directory identifiers.
+     * @param pasture True if Pasture is enabled.
+     * @param testing True if Testing is enabled.
+     * @param extra True if Extra is enabled.
+     * @return Array of BranchTarget structs holding key name, enabled flag, and database subfolder.
+     */
+    std::array<BranchTarget, 3> officialBranchTargets(const bool pasture, const bool testing, const bool extra) {
+        return {{
+            {QStringLiteral("OFFICIAL_PASTURE"), pasture, SLACK_PASTURE},
+            {QStringLiteral("OFFICIAL_TESTING"), testing, SLACK_TESTING},
+            {QStringLiteral("OFFICIAL_EXTRA"),   extra,   SLACK_EXTRA}
+        }};
     }
 }

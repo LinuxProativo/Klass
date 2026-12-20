@@ -38,7 +38,21 @@ inline constexpr auto COLOR_YELLOW = QColor(253, 188, 75);
 inline constexpr auto COLOR_ORANGE = QColor(246, 116, 0);
 inline constexpr auto COLOR_RED = QColor(218, 68, 83);
 
+/**
+ * @namespace SlackUtils
+ * @brief todo
+ */
 namespace SlackUtils {
+    /**
+     * @struct BranchTarget
+     * @brief todo
+     */
+    struct BranchTarget {
+        QString key;
+        bool enabled;
+        QString dirName;
+    };
+
     inline bool isOfficialRepo(const QString &r) {
         return r == SLACK_OFICIAL || r == SLACK_PATCHES || r == SLACK_EXTRA || r == SLACK_TESTING || r == SLACK_PASTURE;
     }
@@ -62,6 +76,8 @@ namespace SlackUtils {
     QStringList activeOfficialBranches(bool pasture, bool testing, bool extra, bool patchesFirst = false);
 
     QString branchUrl(const QString &baseUrl, const QString &branchName);
+
+    std::array<BranchTarget, 3> officialBranchTargets(bool pasture, bool testing, bool extra);
 }
 
 #endif
