@@ -45,6 +45,14 @@ namespace RepoUtils {
 
     bool writeLines(const QString &path, const QStringList &lines);
 
+    int findSectionHeader(const QStringList &lines, const QString &sectionHeader);
+
+    int ensureSectionHeader(QStringList &lines, const QString &sectionHeader);
+
+    void ensureAllHeaders(QStringList &lines);
+
+    void insertUnderSection(QStringList &lines, const QString &sectionHeader, const QString &newLine);
+
     QString readConfigValue(const QString &keyPrefix);
 
     bool setConfigValue(const QString &sectionHeader, const QString &keyPrefix, const QString &newLine);

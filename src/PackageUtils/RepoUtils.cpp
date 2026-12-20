@@ -8,6 +8,8 @@
 #include <QSaveFile>
 #include <QTextStream>
 
+#include <array>
+
 #include <RepoUtils.hpp>
 #include <SlackwareUtils.hpp>
 
@@ -135,21 +137,101 @@ namespace RepoUtils {
     }
 
     /**
-     * @brief Searches for all ChangeLog.txt files within the database directory structure.
+     * @brief Searches for all ChangeLog.txt files within the binary and SlackBuild database directories.
      * @return A QStringList containing the absolute paths to all found ChangeLog files.
      */
     QStringList fetchChangeLogs() {
-        const QDir rootDir(KLASS_DATABASE);
         QStringList foundFiles;
 
-        for (const QString &repo: rootDir.entryList(QDir::Dirs | QDir::NoDotAndDotDot)) {
-            if (const QString path = KLASS_DATABASE + repo + QStringLiteral("/ChangeLog.txt");
-                QFileInfo::exists(path)) {
-                foundFiles << path;
+        for (const QString &dbRoot: {KLASS_DATABASE, KLASS_SLACKBUILDS_DB}) {
+            const QDir rootDir(dbRoot);
+            if (!rootDir.exists())
+                continue;
+
+            for (const QString &repo: rootDir.entryList(QDir::Dirs | QDir::NoDotAndDotDot)) {
+                if (const QString path = dbRoot + repo + QStringLiteral("/ChangeLog.txt");
+                    QFileInfo::exists(path)) {
+                    foundFiles << path;
+                }
             }
         }
 
         return foundFiles;
+    }
+
+    /**
+     * @brief Locates a section header index in @p lines (case-insensitive, trimmed).
+     * @param lines Configuration file lines.
+     * @param sectionHeader Target section header string.
+     * @return Zero-based index if found, or -1 otherwise.
+     */
+    int findSectionHeader(const QStringList &lines, const QString &sectionHeader) {
+        for (int i = 0; i < lines.size(); ++i) {
+            if (lines.at(i).trimmed().compare(sectionHeader, Qt::CaseInsensitive) == 0)
+                return i;
+        }
+        return -1;
+    }
+
+    /**
+     * @brief Guarantees that @p sectionHeader exists in @p lines, inserting it cleanly if absent.
+     * @param lines Configuration file lines to inspect and update in place.
+     * @param sectionHeader Target section header string.
+     * @return Index of @p sectionHeader inside @p lines.
+     */
+    int ensureSectionHeader(QStringList &lines, const QString &sectionHeader) {
+        if (const int idx = findSectionHeader(lines, sectionHeader); idx != -1)
+            return idx;
+
+        const int adminIdx = sectionHeader.compare(ADMIN_HEADER, Qt::CaseInsensitive) != 0
+                                 ? findSectionHeader(lines, ADMIN_HEADER)
+                                 : -1;
+
+        if (adminIdx != -1) {
+            int insertPos = adminIdx;
+            if (insertPos > 0 && !lines.at(insertPos - 1).trimmed().isEmpty()) {
+                lines.insert(insertPos, EMPTY);
+                ++insertPos;
+            }
+            lines.insert(insertPos, sectionHeader);
+            lines.insert(insertPos + 1, EMPTY);
+            return insertPos;
+        }
+
+        if (!lines.isEmpty() && !lines.last().trimmed().isEmpty())
+            lines.append(EMPTY);
+        lines.append(sectionHeader);
+        return static_cast<int>(lines.size()) - 1;
+    }
+
+    /**
+     * @brief Ensures all standard configuration headers exist in @p lines.
+     * @param lines Configuration file lines to normalize in place.
+     */
+    void ensureAllHeaders(QStringList &lines) {
+        constexpr std::array headers = {
+            &OFFICIAL_HEADER,
+            &THIRD_HEADER,
+            &SLACKBUILD_HEADER,
+            &VERIFICATION_HEADER,
+            &EXCEPTION_HEADER,
+            &PRIORITY_HEADER,
+            &ADMIN_HEADER
+        };
+
+        for (const QString *header: headers)
+            ensureSectionHeader(lines, *header);
+    }
+
+    /**
+     * @brief Inserts @p newLine directly under @p sectionHeader, creating the header if missing.
+     * @param lines Configuration file lines to update in place.
+     * @param sectionHeader Target section header string.
+     * @param newLine Configuration line to insert.
+     */
+    void insertUnderSection(QStringList &lines, const QString &sectionHeader, const QString &newLine) {
+        const int idx = ensureSectionHeader(lines, sectionHeader);
+        lines.insert(idx + 1, newLine);
     }
 
     /**
@@ -163,6 +245,7 @@ namespace RepoUtils {
             QStringList defaultTemplate = {
                 OFFICIAL_HEADER, EMPTY,
                 THIRD_HEADER, EMPTY,
+                SLACKBUILD_HEADER, EMPTY,
                 VERIFICATION_HEADER, EMPTY,
                 EXCEPTION_HEADER, EMPTY,
                 PRIORITY_HEADER, EMPTY,
@@ -186,13 +269,15 @@ namespace RepoUtils {
     }
 
     /**
-     * @brief Writes the provided list of lines to the repository configuration file.
+     * @brief Writes the provided list of lines to the repository configuration file, ensuring all section headers exist.
      * @param lines A QStringList containing the lines to be saved to the file.
      * @return True if the file was written successfully, false otherwise.
      */
     bool writeConf(const QStringList &lines) {
         (void) QDir().mkpath(QFileInfo(CONFIG_PATH).path());
-        return writeLines(CONFIG_PATH, lines);
+        QStringList normalized = lines;
+        ensureAllHeaders(normalized);
+        return writeLines(CONFIG_PATH, normalized);
     }
 
     /**
@@ -227,13 +312,8 @@ namespace RepoUtils {
             }
         }
 
-        if (!updated) {
-            if (const int idx = static_cast<int>(lines.indexOf(sectionHeader)); idx != -1) {
-                lines.insert(idx + 1, newLine);
-            } else {
-                lines.append(newLine);
-            }
-        }
+        if (!updated)
+            insertUnderSection(lines, sectionHeader, newLine);
 
         return writeConf(lines);
     }
@@ -290,12 +370,7 @@ namespace RepoUtils {
                 return true;
         }
 
-        if (const int idx = static_cast<int>(lines.indexOf(sectionHeader)); idx != -1) {
-            lines.insert(idx + 1, newLine);
-        } else {
-            lines.append(newLine);
-        }
-
+        insertUnderSection(lines, sectionHeader, newLine);
         return writeConf(lines);
     }
 
@@ -328,29 +403,26 @@ namespace RepoUtils {
      */
     bool replaceConfigSection(const QString &sectionHeader, const QStringList &newSectionLines) {
         QStringList lines = readConf();
-        int sectionStart = -1;
+        const int sectionStart = findSectionHeader(lines, sectionHeader);
         int sectionEnd = static_cast<int>(lines.size());
 
-        for (int i = 0; i < lines.size(); ++i) {
-            if (lines.at(i).trimmed().compare(sectionHeader, Qt::CaseInsensitive) == 0) {
-                sectionStart = i;
-                for (int j = i + 1; j < lines.size(); ++j) {
-                    if (lines.at(j).trimmed().startsWith(u'#')) {
-                        sectionEnd = j;
-                        break;
-                    }
+        if (sectionStart != -1) {
+            for (int j = sectionStart + 1; j < lines.size(); ++j) {
+                if (lines.at(j).trimmed().startsWith(u'#')) {
+                    sectionEnd = j;
+                    break;
                 }
-                break;
             }
+            lines.remove(sectionStart, sectionEnd - sectionStart);
         }
 
-        if (sectionStart != -1)
-            lines.remove(sectionStart, sectionEnd - sectionStart);
+        if (!lines.isEmpty() && !lines.last().trimmed().isEmpty())
+            lines.append(EMPTY);
 
         QStringList block;
         block << sectionHeader;
         block.append(newSectionLines);
-        block << QStringLiteral("");
+        block << EMPTY;
 
         lines.append(block);
         return writeConf(lines);
