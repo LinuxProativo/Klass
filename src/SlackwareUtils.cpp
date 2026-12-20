@@ -108,4 +108,27 @@ namespace SlackUtils {
             {QStringLiteral("OFFICIAL_EXTRA"),   extra,   SLACK_EXTRA}
         }};
     }
+
+    /**
+     * @brief Canonical sorting of repository names (Official hierarchy first, third-party repos alphabetically after).
+     * @param repos Repository name list to be sorted in-place.
+     */
+    void sortRepositoryNames(QStringList &repos) {
+        auto repoRank = [](const QString &repo) -> int {
+            if (repo == SLACK_OFICIAL) return 0;
+            if (repo == SLACK_PATCHES) return 1;
+            if (repo == SLACK_TESTING) return 2;
+            if (repo == SLACK_PASTURE) return 3;
+            if (repo == SLACK_EXTRA)   return 4;
+            return 5;
+        };
+
+        std::ranges::sort(repos, [&](const QString &a, const QString &b) {
+            const int rankA = repoRank(a);
+            const int rankB = repoRank(b);
+            if (rankA != rankB)
+                return rankA < rankB;
+            return a.compare(b, Qt::CaseInsensitive) < 0;
+        });
+    }
 }

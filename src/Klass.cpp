@@ -660,17 +660,7 @@ void Klass::loadRepositoryTabs(const bool reloadPackages) {
             }
 
             QStringList sortedRepos = repoMap.keys();
-            sortedRepos.removeOne(SLACK_OFICIAL);
-            sortedRepos.removeOne(SLACK_PATCHES);
-            sortedRepos.removeOne(SLACK_TESTING);
-            sortedRepos.removeOne(SLACK_PASTURE);
-            sortedRepos.removeOne(SLACK_EXTRA);
-            sortedRepos.sort();
-            sortedRepos.prepend(SLACK_EXTRA);
-            sortedRepos.prepend(SLACK_PASTURE);
-            sortedRepos.prepend(SLACK_TESTING);
-            sortedRepos.prepend(SLACK_PATCHES);
-            sortedRepos.prepend(SLACK_OFICIAL);
+            SlackUtils::sortRepositoryNames(sortedRepos);
 
             QSet<QString> mergedIntoSlackware;
             for (const QString &repoName: std::as_const(sortedRepos)) {

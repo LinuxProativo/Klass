@@ -78,6 +78,8 @@ namespace SlackUtils {
     QString branchUrl(const QString &baseUrl, const QString &branchName);
 
     std::array<BranchTarget, 3> officialBranchTargets(bool pasture, bool testing, bool extra);
+
+    void sortRepositoryNames(QStringList &repos);
 }
 
 #endif
