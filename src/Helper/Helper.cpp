@@ -66,26 +66,47 @@ Helper::Helper(QObject *parent) : QObject(parent) {
                     helperUtils->setOperationCancelled(true);
                 } else if (raw == Protocol::UPDATE) {
                     helperUtils->setOperationCancelled(false);
-                    helperUtils->performUpdate(clientSocket);
+                    helperUtils->performUpdate(clientSocket, false);
+                } else if (raw == Protocol::UPDATE_RESUME) {
+                    helperUtils->setOperationCancelled(false);
+                    helperUtils->performUpdate(clientSocket, true);
                 } else if (Protocol::matchPrefix(raw, Protocol::SET_MIRROR, payload)) {
                     if (Mirrors::setActive(QString::fromUtf8(payload).trimmed()))
                         clientSocket->write(Protocol::MIRROR_UPDATED + Protocol::SEP);
                     else
                         clientSocket->write(Protocol::ERROR + "Failed to update mirror" + Protocol::SEP);
                 } else if (Protocol::matchPrefix(raw, Protocol::ENABLE_REPOS, payload)) {
-                    bool allOk = true;
                     bool anyOk = false;
                     for (const QString &part: QString::fromUtf8(payload).trimmed().split(';', Qt::SkipEmptyParts)) {
                         const int sep = static_cast<int>(part.indexOf('='));
-                        if (Mirrors::enable({part.left(sep), part.mid(sep + 1)}))
+                        if (sep > 0 && Mirrors::enable({part.left(sep), part.mid(sep + 1)}))
                             anyOk = true;
-                        else
-                            allOk = false;
                     }
-                    if (anyOk)
-                        clientSocket->write(Protocol::REPOS_ENABLED + Protocol::SEP);
-                    if (!allOk)
-                        clientSocket->write(Protocol::ERROR + "Failed to enable repo" + Protocol::SEP);
+                    if (anyOk) clientSocket->write(Protocol::REPOS_ENABLED + Protocol::SEP);
+                    else clientSocket->write(Protocol::ERROR + "Failed to enable repo" + Protocol::SEP);
+                } else if (Protocol::matchPrefix(raw, Protocol::SET_SLACKBUILD_MIRROR, payload)) {
+                    if (Mirrors::setActiveSlackBuild(QString::fromUtf8(payload).trimmed()))
+                        clientSocket->write(Protocol::SLACKBUILD_MIRROR_UPDATED + Protocol::SEP);
+                    else
+                        clientSocket->write(Protocol::ERROR + "Failed to update SlackBuild mirror" + Protocol::SEP);
+                } else if (Protocol::matchPrefix(raw, Protocol::ENABLE_SLACKBUILD_REPOS, payload)) {
+                    bool anyOk = false;
+                    for (const QString &part: QString::fromUtf8(payload).trimmed().split(';', Qt::SkipEmptyParts)) {
+                        const int sep = static_cast<int>(part.indexOf('='));
+                        if (sep > 0 && Mirrors::enableSlackBuild({part.left(sep), part.mid(sep + 1)}))
+                            anyOk = true;
+                    }
+                    if (anyOk) clientSocket->write(Protocol::SLACKBUILD_REPOS_ENABLED + Protocol::SEP);
+                    else clientSocket->write(Protocol::ERROR + "Failed to enable SlackBuild repo" + Protocol::SEP);
+                } else if (Protocol::matchPrefix(raw, Protocol::DISABLE_SLACKBUILD_REPOS, payload)) {
+                    bool anyOk = false;
+                    for (const QString &name: QString::fromUtf8(payload).trimmed().split(';', Qt::SkipEmptyParts)) {
+                        RepoVerificationManager::removeVerification(name);
+                        if (Mirrors::disableSlackBuild(name))
+                            anyOk = true;
+                    }
+                    if (anyOk) clientSocket->write(Protocol::SLACKBUILD_REPOS_DISABLED + Protocol::SEP);
+                    else clientSocket->write(Protocol::ERROR + "Failed to disable SlackBuild repo" + Protocol::SEP);
                 } else if (Protocol::matchPrefix(raw, Protocol::SET_OFFICIAL_BRANCHES, payload)) {
                     Mirrors::OfficialBranches branches;
                     for (const QString &part: QString::fromUtf8(payload).trimmed().split(';', Qt::SkipEmptyParts)) {
@@ -114,19 +135,14 @@ Helper::Helper(QObject *parent) : QObject(parent) {
                     else
                         clientSocket->write(Protocol::ERROR + "Failed to update repo verification" + Protocol::SEP);
                 } else if (Protocol::matchPrefix(raw, Protocol::DISABLE_REPOS, payload)) {
-                    bool allOk = true;
                     bool anyOk = false;
                     for (const QString &name: QString::fromUtf8(payload).trimmed().split(';', Qt::SkipEmptyParts)) {
                         RepoVerificationManager::removeVerification(name);
                         if (Mirrors::disable(name))
                             anyOk = true;
-                        else
-                            allOk = false;
                     }
-                    if (anyOk)
-                        clientSocket->write(Protocol::REPOS_DISABLED + Protocol::SEP);
-                    if (!allOk)
-                        clientSocket->write(Protocol::ERROR + "Failed to disable repo" + Protocol::SEP);
+                    if (anyOk) clientSocket->write(Protocol::REPOS_DISABLED + Protocol::SEP);
+                    else clientSocket->write(Protocol::ERROR + "Failed to disable repo" + Protocol::SEP);
                 } else if (Protocol::matchPrefix(raw, Protocol::ADD_RULE, payload)) {
                     const QStringList parts = QString::fromUtf8(payload).trimmed().split(',');
                     if (!RulesManager::addRule({parts[0], parts[1], parts[2], parts[3]}))
