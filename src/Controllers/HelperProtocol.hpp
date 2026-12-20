@@ -36,14 +36,22 @@ namespace Protocol {
     inline const auto QUIT = QByteArrayLiteral("QUIT");
     /// Command requesting cancellation of ongoing downloads or database/transaction loops.
     inline const auto CANCEL_OPERATION = QByteArrayLiteral("CANCEL_OPERATION");
-    /// Command to start synchronizing repository databases and ChangeLogs.
+    /// Command to start synchronizing repository databases and ChangeLogs from scratch.
     inline const auto UPDATE = QByteArrayLiteral("UPDATE");
+    /// Command to resume synchronizing repository databases skipping already completed repositories.
+    inline const auto UPDATE_RESUME = QByteArrayLiteral("UPDATE_RESUME");
     /// Command prefix to set the active official Slackware mirror URL.
     inline const auto SET_MIRROR = QByteArrayLiteral("SETMIRROR:");
     /// Command prefix to enable one or more third-party repositories.
     inline const auto ENABLE_REPOS = QByteArrayLiteral("ENABLEREPOS:");
     /// Command prefix to disable and purge one or more third-party repositories.
     inline const auto DISABLE_REPOS = QByteArrayLiteral("DISABLEREPOS:");
+    /// Command prefix to set the official SlackBuild repository URL.
+    inline const auto SET_SLACKBUILD_MIRROR = QByteArrayLiteral("SETSBMIRROR:");
+    /// Command prefix to enable one or more third-party SlackBuild repositories.
+    inline const auto ENABLE_SLACKBUILD_REPOS = QByteArrayLiteral("ENABLESBREPOS:");
+    /// Command prefix to disable and purge one or more third-party SlackBuild repositories.
+    inline const auto DISABLE_SLACKBUILD_REPOS = QByteArrayLiteral("DISABLESBREPOS:");
     /// Command prefix to toggle official Slackware sub-branches (pasture, testing, extra).
     inline const auto SET_OFFICIAL_BRANCHES = QByteArrayLiteral("SETOFFICIALBRANCHES:");
     /// Command prefix to save signature and checksum verification rules for a repository.
@@ -65,8 +73,12 @@ namespace Protocol {
     /// Command prefix to read protected /etc configuration files as root for diff inspection.
     inline const auto READ_CONFIG_FILES = QByteArrayLiteral("READ_CONFIG_FILES:");
 
-    /// Event emitted when the database update process completes.
+    /// Event emitted when the database update process completes successfully.
     inline const auto UPDATE_DONE = QByteArrayLiteral("UPDATE_DONE");
+    /// Event emitted when the database update fails due to network, index, or verification error.
+    inline const auto UPDATE_FAILED = QByteArrayLiteral("UPDATE_FAILED:");
+    /// Event emitted when the database update is cancelled by the user.
+    inline const auto UPDATE_CANCELLED = QByteArrayLiteral("UPDATE_CANCELLED");
     /// Event emitted after rules are added, edited, or removed.
     inline const auto UPDATE_RULES = QByteArrayLiteral("UPDATE_RULES");
     /// Event emitted when the active official mirror has been updated.
@@ -75,14 +87,26 @@ namespace Protocol {
     inline const auto REPOS_ENABLED = QByteArrayLiteral("REPOS_ENABLED");
     /// Event emitted when third-party repositories have been disabled.
     inline const auto REPOS_DISABLED = QByteArrayLiteral("REPOS_DISABLED");
+    /// Event emitted when the official SlackBuild repository URL has been updated.
+    inline const auto SLACKBUILD_MIRROR_UPDATED = QByteArrayLiteral("SB_MIRROR_UPDATED");
+    /// Event emitted when third-party SlackBuild repositories have been enabled.
+    inline const auto SLACKBUILD_REPOS_ENABLED = QByteArrayLiteral("SB_REPOS_ENABLED");
+    /// Event emitted when third-party SlackBuild repositories have been disabled.
+    inline const auto SLACKBUILD_REPOS_DISABLED = QByteArrayLiteral("SB_REPOS_DISABLED");
     /// Event emitted when official branch toggles have been persisted.
     inline const auto OFFICIAL_BRANCHES_UPDATED = QByteArrayLiteral("OFFICIAL_BRANCHES_UPDATED");
     /// Event emitted when per-repository verification settings have been saved.
     inline const auto REPO_VERIFICATION_SAVED = QByteArrayLiteral("REPO_VERIFICATION_SAVED");
     /// Event emitted when administrative configuration has been saved.
     inline const auto ADMIN_CONFIG_SAVED = QByteArrayLiteral("ADMIN_CONFIG_SAVED");
-    /// Event emitted when a package transaction finishes.
+    /// Event emitted when a package transaction finishes successfully.
     inline const auto TRANSACTION_DONE = QByteArrayLiteral("TRANSACTION_DONE");
+    /// Event emitted when a package transaction fails due to download or verification error.
+    inline const auto TRANSACTION_FAILED = QByteArrayLiteral("TRANSACTION_FAILED:");
+    /// Event emitted when a package transaction is cancelled by the user.
+    inline const auto TRANSACTION_CANCELLED = QByteArrayLiteral("TRANSACTION_CANCELLED");
+    /// Event emitted to prompt a user verification alert: VERIFY_ALERT:<type>|<repo>|<detail>.
+    inline const auto VERIFY_ALERT = QByteArrayLiteral("VERIFY_ALERT:");
     /// Event emitted when .new configuration file resolution completes.
     inline const auto RESOLVE_NEW_CONFIG_DONE = QByteArrayLiteral("RESOLVE_NEW_CONFIG_DONE");
     /// Response prefix carrying Base64-encoded old/new config contents read as root.
