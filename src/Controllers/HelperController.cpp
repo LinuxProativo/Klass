@@ -7,6 +7,7 @@
 #include <QMessageBox>
 #include <QTextStream>
 
+#include <Debug.hpp>
 #include <HelperController.hpp>
 #include <HelperProtocol.hpp>
 #include <SlackwareUtils.hpp>
@@ -27,6 +28,13 @@ HelperController::HelperController(Terminal *dialog, QObject *parent)
     connect(helperSocket, &QLocalSocket::errorOccurred, this, &HelperController::onHelperSocketError);
     connect(helperSocket, &QLocalSocket::connected, this, &HelperController::onHelperConnected);
     connect(helperSocket, &QLocalSocket::readyRead, this, &HelperController::onHelperReadyRead);
+    connect(helperSocket, &QLocalSocket::disconnected, this, [this] {
+        if (!helperShutdownRequested && terminalDialog && terminalDialog->isVisible() &&
+            !terminalDialog->isFinished()) {
+            terminalDialog->setFailed(true);
+            emit helperFailed();
+        }
+    });
 
     connect(dialog, &Terminal::inputEntered, this, [this](const QByteArray &text) {
         helperSocket->write(Protocol::INPUT + text + Protocol::SEP);
@@ -192,6 +200,12 @@ void HelperController::onHelperReadyRead() {
         } else if (line == Protocol::UPDATE_DONE) {
             emit updateFinished();
             terminalDialog->setFinished(true);
+        } else if (Protocol::matchPrefix(line, Protocol::UPDATE_FAILED, payload)) {
+            emit updateFailed(QString::fromUtf8(payload));
+            terminalDialog->setFailed(true);
+        } else if (line == Protocol::UPDATE_CANCELLED) {
+            emit updateCancelled();
+            terminalDialog->setFinished(true);
         } else if (line == Protocol::UPDATE_RULES) {
             emit updateRules();
         } else if (line == Protocol::MIRROR_UPDATED) {
@@ -200,6 +214,12 @@ void HelperController::onHelperReadyRead() {
             emit reposEnabled();
         } else if (line == Protocol::REPOS_DISABLED) {
             emit reposDisabled();
+        } else if (line == Protocol::SLACKBUILD_MIRROR_UPDATED) {
+            emit slackBuildMirrorUpdated();
+        } else if (line == Protocol::SLACKBUILD_REPOS_ENABLED) {
+            emit slackBuildReposEnabled();
+        } else if (line == Protocol::SLACKBUILD_REPOS_DISABLED) {
+            emit slackBuildReposDisabled();
         } else if (line == Protocol::OFFICIAL_BRANCHES_UPDATED) {
             emit officialBranchesUpdated();
         } else if (line == Protocol::REPO_VERIFICATION_SAVED) {
@@ -209,6 +229,18 @@ void HelperController::onHelperReadyRead() {
         } else if (line == Protocol::TRANSACTION_DONE) {
             emit transactionFinished();
             terminalDialog->setFinished(true);
+        } else if (Protocol::matchPrefix(line, Protocol::TRANSACTION_FAILED, payload)) {
+            emit transactionFailed(QString::fromUtf8(payload));
+            terminalDialog->setFailed(true);
+        } else if (line == Protocol::TRANSACTION_CANCELLED) {
+            emit transactionCancelled();
+            terminalDialog->setFinished(true);
+        } else if (Protocol::matchPrefix(line, Protocol::VERIFY_ALERT, payload)) {
+            if (const QByteArrayList parts = payload.split('|'); parts.size() >= 3) {
+                emit verificationAlert(QString::fromUtf8(parts[0]),
+                                       QString::fromUtf8(parts[1]),
+                                       QString::fromUtf8(parts.mid(2).join('|')));
+            }
         } else if (line == Protocol::RESOLVE_NEW_CONFIG_DONE) {
             emit newConfigFinished();
         } else if (Protocol::matchPrefix(line, Protocol::ROOT_CONFIG_DATA, payload)) {
