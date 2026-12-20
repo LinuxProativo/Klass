@@ -1,14 +1,25 @@
 /**
  * @file Utils.cpp
- * @brief Implementation of general utility helper functions.
+ * @brief Implementation of general utility helper functions and high-performance gzip decompression.
  */
 
+#include <QCryptographicHash>
 #include <QDir>
 #include <QEventLoop>
 #include <QFile>
+#include <QFileInfo>
+#include <QTextStream>
+#include <QTimer>
 
 #include <RepositoryTab.hpp>
+#include <SlackwareUtils.hpp>
 #include <Utils.hpp>
+
+#include <cstring>
+#include <fcntl.h>
+#include <sys/mman.h>
+#include <sys/stat.h>
+#include <unistd.h>
 #include <zlib.h>
 
 #if defined(__linux__) && defined(__GLIBC__)
@@ -128,73 +139,86 @@ namespace Utils {
     }
 
     /**
-     * @brief Decompresses a targeted Gzip archive data stream directly into a memory buffer.
-     * @param filePath The exact source target address pointing to the archived tracking manifest on disk.
-     * @return The fully inflated plain text document string, or a null-initialized fallback container.
+     * @brief Ultra-fast in-memory Gzip decompression using kernel mmap and raw zlib inflate.
+     * @param filePath Absolute path to the .gz archive.
+     * @return Decompressed raw byte payload inside a single contiguous QByteArray, or empty on failure.
      */
-    QString readGzipFile(const QString &filePath) {
-        const auto file = gzopen(filePath.toLocal8Bit().constData(), "rb");
-        if (!file)
+    QByteArray decompressGzip(const QString &filePath) {
+        const QByteArray localPath = filePath.toLocal8Bit();
+        const int fd = open(localPath.constData(), O_RDONLY);
+        if (fd < 0)
             return {};
 
-        QByteArray uncompressedData;
-        char buffer[16384];
-        int bytesRead = 0;
-
-        if (const QFile f(filePath); f.exists())
-            uncompressedData.reserve(static_cast<int>(f.size() * 5));
-
-        while ((bytesRead = gzread(file, buffer, sizeof(buffer))) > 0)
-            uncompressedData.append(buffer, bytesRead);
-
-        gzclose(file);
-        return QString::fromUtf8(uncompressedData);
-    }
-
-    /**
-     * @brief Streams a Gzip-compressed text file line by line without loading the entire buffer into RAM.
-     * @param filePath Path to the .gz file.
-     * @param lineCallback Callback invoked per line; returning false aborts reading early.
-     * @return True if the file was opened and streamed, false on open failure.
-     */
-    bool forEachGzipLine(const QString &filePath, const std::function<bool(const QString &)> &lineCallback) {
-        const gzFile file = gzopen(filePath.toLocal8Bit().constData(), "rb");
-        if (!file)
-            return false;
-
-        QByteArray leftover;
-        char buffer[32768];
-        int bytesRead = 0;
-        bool keepGoing = true;
-
-        while (keepGoing && (bytesRead = gzread(file, buffer, sizeof(buffer))) > 0) {
-            qsizetype start = 0;
-            for (qsizetype i = 0; i < bytesRead; ++i) {
-                if (buffer[i] == '\n') {
-                    QString line;
-                    if (leftover.isEmpty()) {
-                        line = QString::fromUtf8(buffer + start, i - start);
-                    } else {
-                        leftover.append(buffer + start, i - start);
-                        line = QString::fromUtf8(leftover);
-                        leftover.clear();
-                    }
-                    if (!lineCallback(line)) {
-                        keepGoing = false;
-                        break;
-                    }
-                    start = i + 1;
-                }
-            }
-            if (keepGoing && start < bytesRead)
-                leftover.append(buffer + start, bytesRead - start);
+        struct stat st{};
+        if (fstat(fd, &st) != 0 || st.st_size < 18) {
+            close(fd);
+            return {};
         }
 
-        if (keepGoing && !leftover.isEmpty())
-            lineCallback(QString::fromUtf8(leftover));
+        const auto fileSize = static_cast<size_t>(st.st_size);
 
-        gzclose(file);
-        return true;
+        void *map = mmap(nullptr, fileSize, PROT_READ, MAP_SHARED, fd, 0);
+        close(fd);
+
+        if (map == MAP_FAILED)
+            return {};
+
+        madvise(map, fileSize, MADV_WILLNEED | MADV_SEQUENTIAL);
+
+        const auto *srcBytes = static_cast<const uint8_t *>(map);
+
+        if (srcBytes[0] != 0x1f || srcBytes[1] != 0x8b) {
+            munmap(map, fileSize);
+            return {};
+        }
+
+        uint32_t expectedSize = 0;
+        std::memcpy(&expectedSize, srcBytes + fileSize - 4, sizeof(uint32_t));
+
+        QByteArray output;
+        if (expectedSize > 0 && expectedSize <= 512 * 1024 * 1024) {
+            output.resize(expectedSize);
+        } else {
+            output.resize(static_cast<qsizetype>(fileSize) * 4);
+        }
+
+        z_stream strm{};
+        strm.next_in = const_cast<Bytef *>(srcBytes);
+        strm.avail_in = static_cast<uInt>(fileSize);
+
+        if (inflateInit2(&strm, 16 + MAX_WBITS) != Z_OK) {
+            munmap(map, fileSize);
+            return {};
+        }
+
+        strm.next_out = reinterpret_cast<Bytef *>(output.data());
+        strm.avail_out = static_cast<uInt>(output.size());
+
+        int ret = inflate(&strm, Z_FINISH);
+
+        if (ret == Z_STREAM_END) {
+            output.resize(static_cast<qsizetype>(strm.total_out));
+            inflateEnd(&strm);
+            munmap(map, fileSize);
+            return output;
+        }
+
+        while (ret == Z_OK || ret == Z_BUF_ERROR) {
+            constexpr size_t CHUNK = 262144;
+            const auto oldSize = static_cast<qsizetype>(strm.total_out);
+            output.resize(oldSize + static_cast<qsizetype>(CHUNK));
+
+            strm.next_out = reinterpret_cast<Bytef *>(output.data() + oldSize);
+            strm.avail_out = static_cast<uInt>(CHUNK);
+
+            ret = inflate(&strm, Z_FINISH);
+        }
+
+        output.resize(static_cast<qsizetype>(strm.total_out));
+        inflateEnd(&strm);
+        munmap(map, fileSize);
+
+        return ret == Z_STREAM_END ? output : QByteArray{};
     }
 
     /**
@@ -243,7 +267,7 @@ namespace Utils {
      */
     QString extractBuildTag(const QStringView version) {
         const int buildPos = static_cast<int>(version.lastIndexOf(u'-'));
-        const QStringView build = (buildPos >= 0) ? version.mid(buildPos + 1) : version;
+        const QStringView build = buildPos >= 0 ? version.mid(buildPos + 1) : version;
 
         int tagPos = 0;
         while (tagPos < build.length() && build.at(tagPos).isDigit())

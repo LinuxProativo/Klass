@@ -1,6 +1,6 @@
 /**
  * @file Utils.hpp
- * @brief Header for general network utilities and helper functions.
+ * @brief Header for general network utilities, high-performance gzip decompression, and helper functions.
  */
 
 #ifndef UTILS_HPP
@@ -28,16 +28,14 @@ struct DownloadResult {
 
 /**
  * @namespace Utils
- * @brief Utility class providing static network and application helper methods.
+ * @brief Utility class providing static network, decompression, and application helper methods.
  */
 namespace Utils {
     DownloadResult download(const QUrl &url, const QString &destinationPath = {},
                             const QByteArray &range = {}, const std::function<bool()> &cancelCheck = nullptr,
                             QNetworkAccessManager *sharedNam = nullptr);
 
-    QString readGzipFile(const QString &filePath);
-
-    bool forEachGzipLine(const QString &filePath, const std::function<bool(const QString &)> &lineCallback);
+    QByteArray decompressGzip(const QString &filePath);
 
     void setAutostart(bool enable);
 
@@ -46,6 +44,6 @@ namespace Utils {
     QString serializePendingList(const QList<PendingPkg> &list);
 
     void releaseFreeMemory();
-};
+}
 
 #endif
