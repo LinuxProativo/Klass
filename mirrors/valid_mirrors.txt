@@ -1,3 +1,9 @@
+AlienBOB : http://www.slackware.com/~alien/sbrepos/15.0/armv7hl/
+AlienBOB : http://www.slackware.com/~alien/sbrepos/15.0/x86/
+AlienBOB : http://www.slackware.com/~alien/sbrepos/15.0/x86_64/
+AlienBOB : http://www.slackware.com/~alien/sbrepos/current/armv7hl/
+AlienBOB : http://www.slackware.com/~alien/sbrepos/current/x86/
+AlienBOB : http://www.slackware.com/~alien/sbrepos/current/x86_64/
 AlienBOB : https://slackware.uk/people/alien/sbrepos/15.0/armv7hl/
 AlienBOB : https://slackware.uk/people/alien/sbrepos/15.0/x86/
 AlienBOB : https://slackware.uk/people/alien/sbrepos/15.0/x86_64/
@@ -10,6 +16,8 @@ AlienBOB : https://slackware.nl/people/alien/sbrepos/15.0/x86_64/
 AlienBOB : https://slackware.nl/people/alien/sbrepos/current/armv7hl/
 AlienBOB : https://slackware.nl/people/alien/sbrepos/current/x86/
 AlienBOB : https://slackware.nl/people/alien/sbrepos/current/x86_64/
+AlienBOB-Multilib : http://www.slackware.com/~alien/multilib/15.0/
+AlienBOB-Multilib : http://www.slackware.com/~alien/multilib/current/
 AlienBOB-Multilib : https://slackware.uk/people/alien/multilib/15.0/
 AlienBOB-Multilib : https://slackware.uk/people/alien/multilib/current/
 AlienBOB-Multilib : https://slackware.nl/people/alien/multilib/15.0/

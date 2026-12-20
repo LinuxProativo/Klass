@@ -3,6 +3,9 @@
  * @brief Implementation of Slackware repository utility functions.
  */
 
+#include <array>
+#include <utility>
+
 #include <SlackwareUtils.hpp>
 
 /**
@@ -18,13 +21,76 @@ namespace SlackUtils {
      * @return Ordered list of enabled official repository identifiers.
      */
     QStringList officialRepos(const bool pasture, const bool testing, const bool extra) {
-        QStringList repos{SLACK_OFICIAL, SLACK_PATCHES};
-        if (pasture)
-            repos.append(SLACK_PASTURE);
-        if (extra)
-            repos.append(SLACK_EXTRA);
-        if (testing)
-            repos.append(SLACK_TESTING);
-        return repos;
+        return activeOfficialBranches(pasture, testing, extra, false);
+    }
+
+    /**
+     * @brief Builds the list of official repositories including optional branches without branching logic.
+     * @param pasture True if Pasture is enabled.
+     * @param testing True if Testing is enabled.
+     * @param extra True if Extra is enabled.
+     * @param patchesFirst When true, places Patches ahead of official base (for search order preference).
+     * @return Formatted list of official repository identifiers.
+     */
+    QStringList activeOfficialBranches(const bool pasture, const bool testing, const bool extra,
+                                       const bool patchesFirst) {
+        QStringList list;
+        list.reserve(5);
+
+        if (patchesFirst) {
+            list << SLACK_PATCHES << SLACK_OFICIAL;
+        } else {
+            list << SLACK_OFICIAL << SLACK_PATCHES;
+        }
+
+        const std::array<std::pair<bool, const QString *>, 3> optionalBranches = {{
+            {extra,   &SLACK_EXTRA},
+            {testing, &SLACK_TESTING},
+            {pasture, &SLACK_PASTURE}
+        }};
+
+        for (const auto &[enabled, repo]: optionalBranches) {
+            while (enabled && list.size() < 5) {
+                list.append(*repo);
+                break;
+            }
+        }
+
+        return list;
+    }
+    
+    /**
+     * @brief Resolves the target branch URL by appending the corresponding branch subfolder.
+     * @param baseUrl Base official mirror URL.
+     * @param branchName Identifier of the branch repository.
+     * @return Resolved branch URL with trailing slash.
+     */
+    QString branchUrl(const QString &baseUrl, const QString &branchName) {
+        if (isOfficialBase(branchName))
+            return baseUrl;
+
+        struct BranchMapping {
+            const QString &name;
+            QStringView subfolder;
+        };
+
+        static constexpr std::array<BranchMapping, 4> branchTable = {{
+            {SLACK_PATCHES, u"patches/"},
+            {SLACK_EXTRA,   u"extra/"},
+            {SLACK_TESTING, u"testing/"},
+            {SLACK_PASTURE, u"pasture/"}
+        }};
+
+        for (const auto &[name, subfolder]: branchTable) {
+            if (branchName == name) {
+                QString res = baseUrl;
+                if (!res.endsWith(u'/'))
+                    res += u'/';
+                res += subfolder;
+                return res;
+            }
+        }
+
+        return baseUrl;
     }
 }

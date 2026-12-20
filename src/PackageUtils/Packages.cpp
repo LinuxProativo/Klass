@@ -295,7 +295,7 @@ void Packages::loadPackages(const bool withChecksums, const std::atomic<bool> *c
                 continue;
 
             const QString resolvedUrl = SlackUtils::isOfficialRepo(repoName)
-                                            ? Mirrors::branchUrl(official.url, repoName)
+                                            ? SlackUtils::branchUrl(official.url, repoName)
                                             : thirdPartyMap.value(repoName, QString{});
 
             availableCache.insert(repoName, {hasCats, resolvedUrl, std::move(packageList)});

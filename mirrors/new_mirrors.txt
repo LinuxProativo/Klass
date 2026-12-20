@@ -1,5 +1,7 @@
+AlienBOB http://www.slackware.com/~alien/sbrepos/
 AlienBOB https://slackware.uk/people/alien/sbrepos/
 AlienBOB https://slackware.nl/people/alien/sbrepos/
+AlienBOB-Multilib http://www.slackware.com/~alien/multilib/
 AlienBOB-Multilib https://slackware.uk/people/alien/multilib/
 AlienBOB-Multilib https://slackware.nl/people/alien/multilib/
 AlienBOB-Restricted https://slackware.uk/people/alien/restricted_sbrepos/

@@ -16,30 +16,6 @@
 #include <Utils.hpp>
 
 /**
- * @brief Appends appropriate branch path modifiers to the official base URL.
- * @param baseUrl Official base repository URL.
- * @param branchName Branch identifier (e.g. SLACK_PATCHES, SLACK_EXTRA, etc.).
- * @return Resolved URL with trailing slash.
- */
-QString Mirrors::branchUrl(const QString &baseUrl, const QString &branchName) {
-    if (SlackUtils::isOfficialBase(branchName))
-        return baseUrl;
-
-    const QString base = baseUrl.endsWith(u'/') ? baseUrl : baseUrl + u'/';
-
-    if (branchName == SLACK_PATCHES)
-        return base + QStringLiteral("patches/");
-    if (branchName == SLACK_EXTRA)
-        return base + QStringLiteral("extra/");
-    if (branchName == SLACK_TESTING)
-        return base + QStringLiteral("testing/");
-    if (branchName == SLACK_PASTURE)
-        return base + QStringLiteral("pasture/");
-
-    return baseUrl;
-}
-
-/**
  * @brief Parses a line from the mirrors file.
  * @param raw Raw line read from the file.
  * @param outUrl URL extracted from the line.
@@ -264,7 +240,7 @@ bool Mirrors::isUpdateRequired(const std::function<bool()> &cancelCheck) {
     QList<MirrorPlusEntry> repos;
 
     if (const auto [url, country] = activeOne(); !url.isEmpty())
-        repos.append({SLACK_OFICIAL, url});
+        repos.append({SLACK_OFICIAL, url}); //TODO
 
     if (const SettingsManager sm; !sm.checkOnlyOfficialUpdates())
         repos.append(listActive());

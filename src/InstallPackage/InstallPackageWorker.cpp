@@ -66,7 +66,7 @@ void InstallPackageWorker::resolveDependenciesDownloadInfo(QList<DependencyResol
     for (auto it = depsByRepo.constBegin(); it != depsByRepo.constEnd(); ++it) {
         const QString &repo = it.key();
         QString baseMirror = SlackUtils::isOfficialRepo(repo)
-                                 ? Mirrors::branchUrl(official.url, repo)
+                                 ? SlackUtils::branchUrl(official.url, repo)
                                  : thirdMirrorMap.value(repo);
         if (!baseMirror.isEmpty() && !baseMirror.endsWith(u'/'))
             baseMirror += u'/';
@@ -278,14 +278,8 @@ void InstallPackageWorker::analyze(const QString &packageFilePath) {
     QStringList repoSearchOrder;
 
     if (const auto [officialUrl, country] = Mirrors::activeOne(); !officialUrl.isEmpty()) {
-        repoSearchOrder << SLACK_PATCHES << SLACK_OFICIAL;
-        const auto branches = Mirrors::loadOfficialBranches();
-        if (branches.extra)
-            repoSearchOrder << SLACK_EXTRA;
-        if (branches.testing)
-            repoSearchOrder << SLACK_TESTING;
-        if (branches.pasture)
-            repoSearchOrder << SLACK_PASTURE;
+        const auto [pasture, testing, extra] = Mirrors::loadOfficialBranches();
+        repoSearchOrder.append(SlackUtils::activeOfficialBranches(pasture, testing, extra, true));
     }
 
     if (!primaryRepo.isEmpty() && !repoSearchOrder.contains(primaryRepo))
@@ -549,15 +543,8 @@ QString InstallPackageWorker::resolveRepositoryForPackage(const QString &package
 
     QStringList activeRepos;
     if (const auto [officialUrl, country] = Mirrors::activeOne(); !officialUrl.isEmpty()) {
-        activeRepos << SLACK_OFICIAL << SLACK_PATCHES;
-        const auto branches = Mirrors::loadOfficialBranches();
-
-        if (branches.extra)
-            activeRepos << SLACK_EXTRA;
-        if (branches.testing)
-            activeRepos << SLACK_TESTING;
-        if (branches.pasture)
-            activeRepos << SLACK_PASTURE;
+        const auto [pasture, testing, extra] = Mirrors::loadOfficialBranches();
+        activeRepos.append(SlackUtils::activeOfficialBranches(pasture, testing, extra, false));
     }
 
     for (const auto &entry: Mirrors::listActive())

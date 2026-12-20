@@ -74,8 +74,6 @@ public:
 
     static bool setOfficialBranches(const OfficialBranches &branches);
 
-    static QString branchUrl(const QString &baseUrl, const QString &branchName);
-
 private:
     static Channel detectChannel();
 

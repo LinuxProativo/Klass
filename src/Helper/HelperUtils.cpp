@@ -39,7 +39,7 @@ void HelperUtils::performUpdate(QLocalSocket *socket) {
     if (const auto [url, country] = Mirrors::activeOne(); !url.isEmpty()) {
         const auto branches = Mirrors::loadOfficialBranches();
         for (const QString &name: SlackUtils::officialRepos(branches.pasture, branches.testing, branches.extra))
-            repos.append({name, Mirrors::branchUrl(url, name)});
+            repos.append({name, SlackUtils::branchUrl(url, name)});
     }
     repos.append(Mirrors::listActive());
 

@@ -58,6 +58,10 @@ namespace SlackUtils {
     }
 
     QStringList officialRepos(bool pasture, bool testing, bool extra);
+
+    QStringList activeOfficialBranches(bool pasture, bool testing, bool extra, bool patchesFirst = false);
+
+    QString branchUrl(const QString &baseUrl, const QString &branchName);
 }
 
 #endif
