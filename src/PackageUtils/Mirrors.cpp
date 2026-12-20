@@ -335,22 +335,39 @@ Mirrors::OfficialBranches Mirrors::loadOfficialBranches() {
  * @return True on success.
  */
 bool Mirrors::setOfficialBranches(const OfficialBranches &branches) {
-    auto saveBranch = [](const QString &key, const bool enabled, const QString &dirName) -> bool {
-        const QString targetLine = key + u'=' + (enabled ? QStringLiteral("true") : QStringLiteral("false"));
-        const bool ok = RepoUtils::setConfigValue(OFFICIAL_HEADER, key + u'=', targetLine);
+    const auto targets = SlackUtils::officialBranchTargets(branches.pasture, branches.testing, branches.extra);
 
+    for (const auto &[key, enabled, dirName]: targets) {
         if (!enabled) {
             if (QDir dir(KLASS_DATABASE + dirName); dir.exists())
                 dir.removeRecursively();
         }
-        return ok;
-    };
+    }
 
-    bool ok = saveBranch(QStringLiteral("OFFICIAL_PASTURE"), branches.pasture, SLACK_PASTURE);
-    ok = saveBranch(QStringLiteral("OFFICIAL_TESTING"), branches.testing, SLACK_TESTING) && ok;
-    ok = saveBranch(QStringLiteral("OFFICIAL_EXTRA"), branches.extra, SLACK_EXTRA) && ok;
+    QStringList lines = RepoUtils::readConf();
 
-    return ok;
+    for (const auto &[key, enabled, dirName]: targets) {
+        const QString keyPrefix = key + u'=';
+        const QString newLine = keyPrefix + (enabled ? QStringLiteral("true") : QStringLiteral("false"));
+        bool updated = false;
+
+        for (QString &line: lines) {
+            if (line.trimmed().startsWith(keyPrefix)) {
+                line = newLine;
+                updated = true;
+                break;
+            }
+        }
+
+        if (!updated) {
+            if (const int idx = static_cast<int>(lines.indexOf(OFFICIAL_HEADER)); idx != -1)
+                lines.insert(idx + 1, newLine);
+            else
+                lines.append(newLine);
+        }
+    }
+
+    return RepoUtils::writeConf(lines);
 }
 
 /**
