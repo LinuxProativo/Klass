@@ -39,6 +39,8 @@ private:
     void onAnalysisFinished(const PackageMetadata &meta, bool installed, const QString &installedVer,
                             const QList<DependencyResolution> &toInstallDeps, const QStringList &unresolvableDeps);
 
+    void handleVerificationAlert(const QString &alertType, const QString &repo, const QString &detail);
+
     void ensureHelper();
 
     void onActionClicked();
@@ -60,10 +62,10 @@ private:
     QThread workerThread{};
     PackageMetadata metadata{};
 
-    bool isInstalled{false};
+    bool isInstalled{false}, pendingShowTerminal{true};
     QList<DependencyResolution> dependenciesToInstall{};
-    QByteArray pendingPayload{};
-    QString currentPackagePath{}, pendingTerminalTitle{}, installedVersion{};
+    QByteArray pendingPayload{}, lastTransactionPayload{};
+    QString currentPackagePath{}, pendingTerminalTitle{}, lastTerminalTitle{}, installedVersion{};
 };
 
 #endif
