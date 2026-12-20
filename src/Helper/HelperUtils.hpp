@@ -6,6 +6,7 @@
 #ifndef HELPERUTILS_HPP
 #define HELPERUTILS_HPP
 
+#include <QSet>
 #include <TaskManager.hpp>
 
 #include <gpgme.h>
@@ -36,7 +37,7 @@ class HelperUtils : QObject {
 public:
     explicit HelperUtils(QObject *parent = nullptr) : QObject(parent) {}
 
-    void performUpdate(QLocalSocket *socket);
+    void performUpdate(QLocalSocket *socket, bool resume = false);
 
     void processTransaction(QLocalSocket *socket, TaskManager *task, const QList<TransactionPkg> &pkgs);
 
@@ -53,6 +54,7 @@ private:
 
     static bool verifyGpgSignature(const QString &ascPath, const QString &pkgPath, const QString &repoName);
 
+    QSet<QString> completedUpdateRepos{};
     bool operationCancelled{false};
 };
 
