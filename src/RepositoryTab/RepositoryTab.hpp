@@ -11,7 +11,6 @@
 #include <QSplitter>
 #include <QStandardItemModel>
 #include <QStringListModel>
-#include <QTimer>
 #include <QVBoxLayout>
 #include <QWidget>
 
@@ -57,6 +56,17 @@ struct PendingPkg {
 };
 
 /**
+ * @struct PreparedTabResult
+ * @brief Holds tab table rows, lookup index, and category list prepared asynchronously off the GUI thread.
+ */
+struct PreparedTabResult {
+    quint64 generation{0};
+    QList<PackageRowData> rows{};
+    QMultiHash<QString, int> nameRowIndex{};
+    QStringList sortedCategories{};
+};
+
+/**
  * @class RepositoryTab
  * @brief Manages the display of package repositories, providing a categorized view and package inspection interface.
  */
@@ -82,7 +92,7 @@ public:
 
     void updatePackageStatusBatch(const QList<PendingPkg> &pkgs, PkgStatus st) const;
 
-    void refreshTable();
+    void refreshTable() const;
 
     void setGlobalPackages(const QHash<QString, QList<const PkgInfo *> > *all) { globalByName = all; }
 
@@ -101,7 +111,7 @@ signals:
     void batchLoadingFinished();
 
 private:
-    void processNextBatch();
+    void onAsyncDataReady();
 
     void executeCommand(ActionType cmd);
 
@@ -156,7 +166,7 @@ private:
     QStandardItemModel *catModel{};
     QStringListModel *fileModel{};
     QVBoxLayout *layout{};
-    QTimer *batchTimer{};
+    QFutureWatcher<PreparedTabResult> *loadWatcher{};
 
     CategoryFilterProxyModel *proxyModel{};
     Packages *packagesManager{};
@@ -169,13 +179,12 @@ private:
     QString activeFileSignature{}, selectedPkgName{}, selectedPkgVersion{};
     QHash<PkgKey, RuleSt> ruleStatuses{};
     const QHash<QString, QList<const PkgInfo *> > *globalByName{nullptr};
-    QList<PackageRowData> pendingRows{};
     QMap<QString, QString> mirrorMap{};
     QMultiHash<QString, int> nameRowIndex{};
     QTextBlockFormat depMidFormat{}, depLastFormat{}, descFormat{}, fieldFormat{};
     QTextCharFormat boldFormat{}, normalFormat{};
-    bool batchFirstChunk{true}, showCategories{false}, selectedPkgInstalled{false};
-    int pendingOffset{0};
+    quint64 loadGeneration{0};
+    bool columnsNeedResize{true}, showCategories{false}, selectedPkgInstalled{false};
 };
 
 #endif

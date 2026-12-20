@@ -4,6 +4,7 @@
  */
 
 #include <QHeaderView>
+#include <QtConcurrent>
 
 #include <CenterDelegate.hpp>
 #include <ContextMenu.hpp>
@@ -102,7 +103,7 @@ RepositoryTab::RepositoryTab(QWidget *parent, const bool isvisible, Packages *pa
 
     auto *infoTextW = new QWidget();
     auto *infoTextL = new QHBoxLayout(infoTextW);
-    infoTextL->setContentsMargins(5,4,5,5);
+    infoTextL->setContentsMargins(5, 4, 5, 5);
     infoTextL->addWidget(infoText);
 
     fileModel = new QStringListModel(this);
@@ -117,7 +118,7 @@ RepositoryTab::RepositoryTab(QWidget *parent, const bool isvisible, Packages *pa
 
     auto *filelistW = new QWidget();
     auto *filelistL = new QHBoxLayout(filelistW);
-    filelistL->setContentsMargins(5,4,5,5);
+    filelistL->setContentsMargins(5, 4, 5, 5);
     filelistL->addWidget(fileList);
 
     detailsTab = new QTabWidget();
@@ -149,20 +150,19 @@ RepositoryTab::RepositoryTab(QWidget *parent, const bool isvisible, Packages *pa
     boldFormat.setFontWeight(QFont::Bold);
     normalFormat.setFontWeight(QFont::Normal);
 
-    batchTimer = new QTimer(this);
-    batchTimer->setSingleShot(true);
-    batchTimer->setInterval(0);
-    connect(batchTimer, &QTimer::timeout, this, &RepositoryTab::processNextBatch);
+    loadWatcher = new QFutureWatcher<PreparedTabResult>(this);
+    connect(loadWatcher, &QFutureWatcher<PreparedTabResult>::finished, this, &RepositoryTab::onAsyncDataReady);
 }
 
 /**
- * @brief Destructor releasing internal model structures immediately.
+ * @brief Destructor ensuring any pending background preparation completes safely before tearing down.
  */
 RepositoryTab::~RepositoryTab() {
-    if (batchTimer)
-        batchTimer->stop();
-    pendingRows.clear();
-    pendingRows.squeeze();
+    ++loadGeneration;
+    if (loadWatcher) {
+        if (loadWatcher->isRunning())
+            loadWatcher->waitForFinished();
+    }
     nameRowIndex.clear();
 }
 
@@ -249,6 +249,11 @@ void RepositoryTab::onVersionChanged(const QModelIndex &pIndex, const int vIndex
         rowData.repoName = targetRepoName;
 
         packageModel->notifyRowChanged(row);
+
+        const int neededWidth = packageTable->fontMetrics().horizontalAdvance(nPkg->version) + 52;
+        if (neededWidth > packageTable->columnWidth(2))
+            packageTable->resizeColumnToContents(2);
+
         Debug::msg("Package version changed to", "RepositoryTab", {DColor::Cyan, nPkg->version});
     }
 
@@ -479,7 +484,7 @@ void RepositoryTab::appendDependencyField(QTextCursor cursor, const QString &lab
  * @param attachTestingEnabled Whether testing branch is attached to official.
  * @param ruleStatuses Pre-resolved rule statuses map.
  * @param outSortedCategories Optional output list receiving sorted category names.
- * @return Pre-sorted list of PackageRowData ready for incremental model insertion.
+ * @return Pre-sorted list of PackageRowData ready for model swap.
  */
 QList<PackageRowData> RepositoryTab::buildTableRows(const QList<const PkgInfo *> &pkgs,
                                                     const QString &repoContext,
@@ -582,91 +587,76 @@ QList<PackageRowData> RepositoryTab::buildTableRows(const QList<const PkgInfo *>
 }
 
 /**
- * @brief Populates the package table asynchronously in batches from pre-built rows.
+ * @brief Prepares lookup index and payload asynchronously on a worker thread before swapping into the model once.
  * @param rows Pre-built and pre-sorted list of package rows.
  * @param sortedCategories Sorted list of category names for the navigation tree.
  */
 void RepositoryTab::fillTableAsync(QList<PackageRowData> rows, const QStringList &sortedCategories) {
-    if (batchTimer)
-        batchTimer->stop();
+    const quint64 gen = ++loadGeneration;
+    columnsNeedResize = true;
+
+    const bool buildCats = showCategories;
+    auto future = QtConcurrent::run(
+        [gen, rows = std::move(rows), sortedCategories, buildCats]() mutable -> PreparedTabResult {
+            PreparedTabResult res;
+            res.generation = gen;
+
+            res.nameRowIndex.reserve(static_cast<int>(rows.size()));
+            for (int i = 0; i < rows.size(); ++i)
+                res.nameRowIndex.insert(rows.at(i).name, i);
+
+            res.rows = std::move(rows);
+            if (buildCats)
+                res.sortedCategories = sortedCategories;
+
+            return res;
+        });
+
+    loadWatcher->setFuture(future);
+}
+
+/**
+ * @brief Commits asynchronously prepared rows into the model in one atomic swap and resizes columns once if needed.
+ */
+void RepositoryTab::onAsyncDataReady() {
+    PreparedTabResult res = loadWatcher->result();
+    if (res.generation != loadGeneration)
+        return;
 
     if (showCategories) {
+        catList->setUpdatesEnabled(false);
         catModel->clear();
         catModel->setHorizontalHeaderLabels({tr("Categories")});
 
-        auto *root = new QStandardItem(tr("Overview")); //NOLINT
-        for (const QString &cat: sortedCategories)
+        auto *root = new QStandardItem(tr("Overview")); // NOLINT
+        for (const QString &cat: std::as_const(res.sortedCategories))
             root->appendRow(new QStandardItem(cat));
         catModel->appendRow(root);
         catList->expandAll();
+        catList->setUpdatesEnabled(true);
     }
 
+    packageTable->block();
     proxyModel->setDynamicSortFilter(false);
     packageTable->setSortingEnabled(false);
     packageTable->horizontalHeader()->setSortIndicator(1, Qt::AscendingOrder);
 
-    packageModel->clear();
-    packageModel->reserveRows(static_cast<int>(rows.size()));
-
-    nameRowIndex.clear();
-    nameRowIndex.reserve(static_cast<int>(rows.size()));
-
-    pendingRows = std::move(rows);
-    pendingOffset = 0;
-    batchFirstChunk = true;
-
-    processNextBatch();
-}
-
-/**
- * @brief Appends one batch of rows to the table model and schedules the next tick until finished.
- */
-void RepositoryTab::processNextBatch() {
-    const int total = static_cast<int>(pendingRows.size());
-    if (pendingOffset < total) {
-        constexpr int firstBatchSize = 100;
-        constexpr int nextBatchSize = 500;
-        const int chunkSize = batchFirstChunk ? firstBatchSize : nextBatchSize;
-        const int end = qMin(pendingOffset + chunkSize, total);
-
-        QList<PackageRowData> batch;
-        batch.reserve(end - pendingOffset);
-        for (int i = pendingOffset; i < end; ++i)
-            batch.append(std::move(pendingRows[i]));
-
-        const int startRow = packageModel->rowCount();
-        for (int i = 0; i < batch.size(); ++i)
-            nameRowIndex.insert(batch.at(i).name, startRow + i);
-
-        packageModel->appendRows(std::move(batch));
-        pendingOffset = end;
-
-        if (batchFirstChunk) {
-            batchFirstChunk = false;
-            packageTable->resizeColumnToContents(0);
-            packageTable->resizeColumnToContents(1);
-            packageTable->resizeColumnToContents(2);
-        }
-    }
-
-    if (pendingOffset < total) {
-        batchTimer->start();
-        return;
-    }
-
-    pendingRows.clear();
-    pendingRows.squeeze();
-    pendingOffset = 0;
+    packageModel->setRows(std::move(res.rows));
+    nameRowIndex = std::move(res.nameRowIndex);
 
     proxyModel->setDynamicSortFilter(true);
     proxyModel->setSkipNextSort(true);
     packageTable->setSortingEnabled(true);
     proxyModel->setSkipNextSort(false);
 
-    packageTable->resizeColumnToContents(0);
-    packageTable->resizeColumnToContents(1);
-    packageTable->resizeColumnToContents(2);
+    if (columnsNeedResize && proxyModel->rowCount() > 0) {
+        packageTable->resizeColumnToContents(0);
+        packageTable->resizeColumnToContents(1);
+        packageTable->resizeColumnToContents(2);
+        columnsNeedResize = false;
+    }
 
+    packageTable->ublock();
     emit batchLoadingFinished();
 }
 
@@ -843,6 +833,7 @@ PendingPkg RepositoryTab::resolveBestUpdate(const QString &pkg, const QList<cons
 
 /**
  * @brief Scans every row currently in this tab and resolves an available update, if any, for each.
+ * @return List of PendingPkg update entries resolved for this tab.
  */
 QList<PendingPkg> RepositoryTab::collectAvailableUpdates() const {
     QList<PendingPkg> updates;
@@ -863,6 +854,7 @@ QList<PendingPkg> RepositoryTab::collectAvailableUpdates() const {
 
 /**
  * @brief Lists every package available in the official hierarchy (Slackware/Patches always, Testing only if merged).
+ * @return List of PendingPkg entries representing not-yet-installed official packages.
  */
 QList<PendingPkg> RepositoryTab::collectNewInstalls() const {
     QList<PendingPkg> installs;
@@ -1165,14 +1157,18 @@ void RepositoryTab::updatePackageStatusBatch(const QList<PendingPkg> &pkgs, cons
 }
 
 /**
- * @brief Re-renders the table using the current package list and any queued batch rows.
+ * @brief Re-evaluates exception and priority rules across all loaded rows in place.
  */
-void RepositoryTab::refreshTable() {
+void RepositoryTab::refreshTable() const {
     auto statusOf = [&](const QString &name, const QString &ver, const QString &repo) -> RuleSt {
         return ruleStatuses.value({name, ver, repo}, RuleSt::Normal);
     };
 
-    auto applyRuleToRow = [&](PackageRowData &r) {
+    const int count = packageModel->rowCount();
+    packageTable->block();
+
+    for (int row = 0; row < count; ++row) {
+        auto &r = packageModel->rowAt(row);
         bool rowHasPriorityWinner = false;
 
         for (const auto *pkg: r.pkgList) {
@@ -1192,16 +1188,10 @@ void RepositoryTab::refreshTable() {
         }
 
         r.isPrioritized = rowHasPriorityWinner;
-    };
-
-    const int count = packageModel->rowCount();
-    for (int row = 0; row < count; ++row) {
-        applyRuleToRow(packageModel->rowAt(row));
         packageModel->notifyRowChanged(row);
     }
 
-    for (int i = pendingOffset; i < pendingRows.size(); ++i)
-        applyRuleToRow(pendingRows[i]);
+    packageTable->ublock();
 }
 
 /**
