@@ -111,6 +111,16 @@ QVariant PackageTableModel::data(const QModelIndex &index, const int role) const
 }
 
 /**
+ * @brief Replaces all model rows atomically in a single model reset.
+ * @param rows Complete list of package row entries to display.
+ */
+void PackageTableModel::setRows(QList<PackageRowData> rows) {
+    beginResetModel();
+    m_rows = std::move(rows);
+    endResetModel();
+}
+
+/**
  * @brief Pre-allocates internal row storage to avoid reallocations during batch loading.
  * @param count Total expected row count.
  */

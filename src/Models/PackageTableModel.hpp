@@ -54,6 +54,8 @@ public:
 
     [[nodiscard]] QVariant data(const QModelIndex &index, int role = Qt::DisplayRole) const override;
 
+    void setRows(QList<PackageRowData> rows);
+
     void reserveRows(int count);
 
     void appendRows(QList<PackageRowData> rows);
