@@ -30,6 +30,7 @@ set(CMAKE_OPTIMIZE_DEPENDENCIES TRUE)
 configure_file("${CMAKE_SOURCE_DIR}/src/Version.hpp.in" "${CMAKE_SOURCE_DIR}/src/Version.hpp" @ONLY)
 
 find_package(Qt6 REQUIRED COMPONENTS
+        Concurrent
         Core
         Gui
         Network
@@ -112,6 +113,7 @@ else ()
 endif ()
 
 target_link_libraries(${PRG_NAME} PRIVATE
+        Qt6::Concurrent
         Qt6::Core
         Qt6::Gui
         Qt6::Network

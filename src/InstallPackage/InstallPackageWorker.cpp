@@ -35,7 +35,7 @@ QString InstallPackageWorker::readRepoPackagesText(const QString &repoName, QHas
     QString content;
     const QString dbDir = KLASS_DATABASE + repoName + u'/';
     if (const QString gzPath = dbDir + QStringLiteral("PACKAGES.TXT.gz"); QFile::exists(gzPath)) {
-        content = Utils::readGzipFile(gzPath);
+        content = Utils::decompressGzip(gzPath);
     } else if (QFile f(dbDir + QStringLiteral("PACKAGES.TXT")); f.open(QIODevice::ReadOnly)) {
         content = QString::fromUtf8(f.readAll());
     }
@@ -81,60 +81,70 @@ void InstallPackageWorker::resolveDependenciesDownloadInfo(QList<DependencyResol
         const QString gzPath = repoPath + QStringLiteral("CHECKSUMS.md5.gz");
         const QString txtPath = repoPath + QStringLiteral("CHECKSUMS.md5");
 
+        QByteArray content;
+        if (QFile::exists(gzPath)) {
+            content = Utils::decompressGzip(gzPath);
+        } else if (QFile f(txtPath); f.open(QIODevice::ReadOnly)) {
+            content = f.readAll();
+        }
+
+        if (content.isEmpty())
+            continue;
+
         int remainingMatches = static_cast<int>(targetByBaseKey.size()) * 2;
 
-        auto processLine = [&](const QString &line) -> bool {
-            const QStringView trimmed = QStringView(line).trimmed();
-            if (trimmed.size() < 35 || trimmed.at(32) != u' ')
-                return true;
+        qsizetype start = 0;
+        const qsizetype totalSize = content.size();
+
+        while (start < totalSize) {
+            qsizetype end = content.indexOf('\n', start);
+            if (end == -1)
+                end = totalSize;
+
+            QByteArrayView lineView(content.constData() + start, end - start);
+            lineView = lineView.trimmed();
+            start = end + 1;
+
+            if (lineView.size() < 35 || lineView.at(32) != ' ')
+                continue;
 
             qsizetype pathStart = 33;
-            while (pathStart < trimmed.size() && trimmed.at(pathStart) == u' ')
+            while (pathStart < lineView.size() && lineView.at(pathStart) == ' ')
                 ++pathStart;
 
-            if (pathStart >= trimmed.size())
-                return true;
+            if (pathStart >= lineView.size())
+                continue;
 
-            QStringView pathView = trimmed.mid(pathStart);
-            if (pathView.startsWith(QLatin1String("./")))
+            QByteArrayView pathView = lineView.mid(pathStart);
+            if (pathView.startsWith("./"))
                 pathView = pathView.mid(2);
 
-            const bool isAsc = pathView.endsWith(u".asc");
-            const QStringView withoutAsc = isAsc ? pathView.chopped(4) : pathView;
+            const QString pathStr = QString::fromUtf8(pathView.constData(), pathView.size());
+            const bool isAsc = pathStr.endsWith(u".asc");
+            const QString withoutAsc = isAsc ? pathStr.chopped(4) : pathStr;
             if (!RepoUtils::isPackageArchive(withoutAsc))
-                return true;
+                continue;
 
             const int lastSlash = static_cast<int>(withoutAsc.lastIndexOf(u'/'));
             const QStringView fileBase = RepoUtils::stripPackageExtension(
-                lastSlash != -1 ? withoutAsc.mid(lastSlash + 1) : withoutAsc);
+                lastSlash != -1 ? QStringView(withoutAsc).mid(lastSlash + 1) : QStringView(withoutAsc));
 
             if (const auto matchIt = targetByBaseKey.constFind(fileBase.toString());
                 matchIt != targetByBaseKey.constEnd()) {
                 DependencyResolution &dep = deps[matchIt.value()];
-                const QString md5 = trimmed.left(32).toString();
-                const QString relPath = pathView.toString();
+                const QString md5 = QString::fromLatin1(lineView.first(32).constData(), 32);
 
                 if (isAsc) {
                     dep.ascMd5 = md5;
-                    dep.ascUrl = baseMirror + relPath;
+                    dep.ascUrl = baseMirror + pathStr;
                 } else {
                     dep.md5 = md5;
-                    dep.downloadUrl = baseMirror + relPath;
-                    const int firstSlash = static_cast<int>(pathView.indexOf(u'/'));
-                    dep.category = firstSlash != -1 ? pathView.left(firstSlash).toString() : QStringLiteral("Others");
+                    dep.downloadUrl = baseMirror + pathStr;
+                    const int firstSlash = static_cast<int>(pathStr.indexOf(u'/'));
+                    dep.category = firstSlash != -1 ? pathStr.left(firstSlash) : QStringLiteral("Others");
                 }
 
                 if (--remainingMatches == 0)
-                    return false;
-            }
-            return true;
-        };
-
-        if (QFile::exists(gzPath)) {
-            Utils::forEachGzipLine(gzPath, processLine);
-        } else if (QFile f(txtPath); f.open(QIODevice::ReadOnly)) {
-            while (!f.atEnd()) {
-                if (!processLine(QString::fromUtf8(f.readLine())))
                     break;
             }
         }
@@ -278,8 +288,9 @@ void InstallPackageWorker::analyze(const QString &packageFilePath) {
     QStringList repoSearchOrder;
 
     if (const auto [officialUrl, country] = Mirrors::activeOne(); !officialUrl.isEmpty()) {
-        const auto [pasture, testing, extra] = Mirrors::loadOfficialBranches();
-        repoSearchOrder.append(SlackUtils::activeOfficialBranches(pasture, testing, extra, true));
+        const auto branches = Mirrors::loadOfficialBranches();
+        repoSearchOrder.append(
+            SlackUtils::activeOfficialBranches(branches.pasture, branches.testing, branches.extra, true));
     }
 
     if (!primaryRepo.isEmpty() && !repoSearchOrder.contains(primaryRepo))
@@ -543,8 +554,9 @@ QString InstallPackageWorker::resolveRepositoryForPackage(const QString &package
 
     QStringList activeRepos;
     if (const auto [officialUrl, country] = Mirrors::activeOne(); !officialUrl.isEmpty()) {
-        const auto [pasture, testing, extra] = Mirrors::loadOfficialBranches();
-        activeRepos.append(SlackUtils::activeOfficialBranches(pasture, testing, extra, false));
+        const auto branches = Mirrors::loadOfficialBranches();
+        activeRepos.append(
+            SlackUtils::activeOfficialBranches(branches.pasture, branches.testing, branches.extra, false));
     }
 
     for (const auto &entry: Mirrors::listActive())

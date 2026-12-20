@@ -7,6 +7,7 @@
 #define REPOSITORYTAB_HPP
 
 #include <QAction>
+#include <QFutureWatcher>
 #include <QHash>
 #include <QSplitter>
 #include <QStandardItemModel>

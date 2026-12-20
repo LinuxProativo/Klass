@@ -3,10 +3,7 @@
  * @brief Implementation of the Packages class for managing remote and local Slackware packages.
  */
 
-#include <QDirIterator>
-#include <QFile>
-#include <QFileInfo>
-#include <QStringView>
+#include <QtConcurrent>
 
 #include <Debug.hpp>
 #include <Mirrors.hpp>
@@ -14,6 +11,120 @@
 #include <RepoUtils.hpp>
 #include <SlackwareUtils.hpp>
 #include <Utils.hpp>
+
+namespace {
+    /**
+     * @brief Parses an isolated slice of the in-memory PACKAGES.TXT buffer concurrently.
+     * @param data Pointer to the beginning of the contiguous buffer.
+     * @param start Zero-based start offset of this slice.
+     * @param end Zero-based end offset of this slice.
+     * @param repoName Name of the repository assigned to parsed packages.
+     * @param localPkgVersions Map of locally installed package names to their versions.
+     * @param outHasCats Output boolean flag set to true if a category is detected.
+     * @param cancel Optional atomic cancellation flag.
+     * @return List of parsed PkgInfo instances belonging to this chunk.
+     */
+    QList<PkgInfo> parseChunk(const char *data, const qsizetype start, const qsizetype end,
+                              const QString &repoName,
+                              const QHash<QString, QString> &localPkgVersions,
+                              bool &outHasCats,
+                              const std::atomic<bool> *cancel) {
+        QList<PkgInfo> list;
+        list.reserve(1024);
+
+        PkgInfo currentPkg;
+        QString currentDescPrefix;
+        bool processPackage = false;
+        bool captureDesc = false;
+
+        auto finalizeCurrent = [&] {
+            if (!processPackage) return;
+            if (!currentPkg.detailedDesc.isEmpty())
+                currentPkg.detailedDesc = currentPkg.detailedDesc.trimmed();
+            if (currentPkg.category.isEmpty())
+                currentPkg.category = QStringLiteral("Packages");
+            else
+                outHasCats = true;
+
+            currentPkg.repoName = repoName;
+            if (localPkgVersions.value(currentPkg.name) == currentPkg.version)
+                currentPkg.isInstalled = true;
+
+            list.append(std::move(currentPkg));
+        };
+
+        qsizetype pos = start;
+        while (pos < end) {
+            if (cancel && cancel->load(std::memory_order_relaxed))
+                return {};
+
+            const char *lineStart = data + pos;
+            const auto *newLine = static_cast<const char *>(std::memchr(lineStart, '\n', end - pos));
+            const qsizetype lineLen = newLine ? static_cast<qsizetype>(newLine - lineStart) : (end - pos);
+            pos += lineLen + 1;
+
+            QByteArrayView lineView(lineStart, lineLen);
+            lineView = lineView.trimmed();
+
+            if (lineView.startsWith("PACKAGE NAME:")) {
+                finalizeCurrent();
+                currentPkg = PkgInfo();
+                captureDesc = false;
+
+                const QByteArrayView rawNameBytes = lineView.mid(13).trimmed();
+                const QString rawNameStr = QString::fromUtf8(rawNameBytes.constData(), rawNameBytes.size());
+                const QStringView rawName = RepoUtils::stripPackageExtension(rawNameStr);
+
+                processPackage = Packages::splitPackageParts(rawName, currentPkg.name, currentPkg.version);
+                if (processPackage)
+                    currentDescPrefix = currentPkg.name + u':';
+                continue;
+            }
+
+            if (!processPackage)
+                continue;
+
+            if (lineView.startsWith("PACKAGE LOCATION:")) {
+                const QByteArrayView locBytes = lineView.mid(17).trimmed();
+                QString loc = QString::fromUtf8(locBytes.constData(), locBytes.size());
+                while (loc.endsWith(u'/'))
+                    loc = loc.chopped(1);
+
+                const int lastSlash = static_cast<int>(loc.lastIndexOf(u'/'));
+                const QString cat = lastSlash != -1 ? loc.mid(lastSlash + 1) : loc;
+                currentPkg.category = cat.isEmpty() || cat == u"." || cat == u".."
+                                          ? QStringLiteral("Packages")
+                                          : cat;
+            } else if (lineView.startsWith("PACKAGE SIZE (compressed):")) {
+                const QByteArrayView sz = lineView.mid(26).trimmed();
+                currentPkg.compressedSize = QString::fromUtf8(sz.constData(), sz.size());
+            } else if (lineView.startsWith("PACKAGE SIZE (uncompressed):")) {
+                const QByteArrayView sz = lineView.mid(28).trimmed();
+                currentPkg.uncompressedSize = QString::fromUtf8(sz.constData(), sz.size());
+            } else if (lineView.startsWith("PACKAGE REQUIRED:")) {
+                const QByteArrayView req = lineView.mid(17).trimmed();
+                currentPkg.required = QString::fromUtf8(req.constData(), req.size());
+            } else if (lineView.startsWith("PACKAGE CONFLICTS:")) {
+                const QByteArrayView conf = lineView.mid(18).trimmed();
+                currentPkg.conflicts = QString::fromUtf8(conf.constData(), conf.size());
+            } else if (lineView.startsWith("PACKAGE SUGGESTS:")) {
+                const QByteArrayView sug = lineView.mid(17).trimmed();
+                currentPkg.suggests = QString::fromUtf8(sug.constData(), sug.size());
+            } else {
+                const QString lineStr = QString::fromUtf8(lineView.constData(), lineView.size());
+                if (lineStr.startsWith(currentDescPrefix, Qt::CaseInsensitive)) {
+                    RepoUtils::appendPkgDesc(lineStr, currentDescPrefix, currentPkg.description, currentPkg.detailedDesc);
+                    captureDesc = true;
+                } else if (captureDesc && lineView.isEmpty()) {
+                    captureDesc = false;
+                }
+            }
+        }
+
+        finalizeCurrent();
+        return list;
+    }
+}
 
 /**
  * @brief Constructs the Packages manager and optionally triggers initial catalog load.
@@ -52,63 +163,70 @@ bool Packages::splitPackageParts(const QStringView rawName, QString &outName, QS
 }
 
 /**
- * @brief Streams and parses compressed or plain CHECKSUMS.md5 files without holding the full buffer in RAM.
+ * @brief Parses compressed or plain CHECKSUMS.md5 files using in-memory byte views.
  * @param repoPath Absolute filesystem path of the repository containing checksum files.
  * @param cancel Optional atomic cancellation flag.
  * @return A QHash mapping relative package filenames to their ChecksumEntry records.
  */
-QHash<QString, ChecksumEntry> Packages::parseRepoChecksums(const QString &repoPath, const std::atomic<bool> *cancel) {
+QHash<QString, ChecksumEntry> Packages::parseRepoChecksums(const QString &repoPath,
+                                                           const std::atomic<bool> *cancel) {
     const QString gzPath = repoPath + QStringLiteral("CHECKSUMS.md5.gz");
     const QString txtPath = repoPath + QStringLiteral("CHECKSUMS.md5");
-    const bool hasGz = QFile::exists(gzPath);
-    const bool hasTxt = !hasGz && QFile::exists(txtPath);
 
-    if (!hasGz && !hasTxt)
+    QByteArray content;
+    if (QFile::exists(gzPath)) {
+        content = Utils::decompressGzip(gzPath);
+    } else if (QFile file(txtPath); file.open(QIODevice::ReadOnly)) {
+        content = file.readAll();
+    }
+
+    if (content.isEmpty())
         return {};
 
-    const qint64 estimatedBytes = hasGz ? QFileInfo(gzPath).size() * 6 : QFileInfo(txtPath).size();
     QHash<QString, ChecksumEntry> result;
-    result.reserve(qBound(64, static_cast<int>(estimatedBytes / 80), 16000));
+    result.reserve(qBound(64, static_cast<int>(content.size() / 80), 16000));
 
-    auto processLine = [&](const QString &line) -> bool {
+    qsizetype start = 0;
+    const qsizetype totalSize = content.size();
+
+    while (start < totalSize) {
         if (cancel && cancel->load(std::memory_order_relaxed))
-            return false;
+            return {};
 
-        const QStringView trimmed = QStringView(line).trimmed();
-        if (trimmed.size() < 35 || trimmed.at(32) != u' ')
-            return true;
+        qsizetype end = content.indexOf('\n', start);
+        if (end == -1)
+            end = totalSize;
+
+        QByteArrayView lineView(content.constData() + start, end - start);
+        lineView = lineView.trimmed();
+        start = end + 1;
+
+        if (lineView.size() < 35 || lineView.at(32) != ' ')
+            continue;
 
         qsizetype pathStart = 33;
-        while (pathStart < trimmed.size() && trimmed.at(pathStart) == u' ')
+        while (pathStart < lineView.size() && lineView.at(pathStart) == ' ')
             ++pathStart;
 
-        if (pathStart >= trimmed.size())
-            return true;
+        if (pathStart >= lineView.size())
+            continue;
 
-        QStringView pathView = trimmed.mid(pathStart);
-        if (pathView.startsWith(QLatin1String("./")))
+        QByteArrayView pathView = lineView.mid(pathStart);
+        if (pathView.startsWith("./"))
             pathView = pathView.mid(2);
 
-        const bool isPkg = RepoUtils::isPackageArchive(pathView);
-        const bool isAsc = pathView.endsWith(u".asc");
+        const QString pathStr = QString::fromUtf8(pathView.constData(), pathView.size());
+        const bool isPkg = RepoUtils::isPackageArchive(pathStr);
+        const bool isAsc = pathStr.endsWith(u".asc");
 
         if (!isPkg && !isAsc)
-            return true;
+            continue;
 
-        const int lastSlash = static_cast<int>(pathView.lastIndexOf(u'/'));
-        const QStringView keyView = lastSlash != -1 ? pathView.mid(lastSlash + 1) : pathView;
+        const int lastSlash = static_cast<int>(pathStr.lastIndexOf(u'/'));
+        const QString key = (lastSlash != -1) ? pathStr.mid(lastSlash + 1) : pathStr;
 
-        result.insert(keyView.toString(), {trimmed.left(32).toString(), pathView.toString()});
-        return true;
-    };
-
-    if (hasGz) {
-        Utils::forEachGzipLine(gzPath, processLine);
-    } else if (QFile file(txtPath); file.open(QIODevice::ReadOnly)) {
-        while (!file.atEnd()) {
-            if (!processLine(QString::fromUtf8(file.readLine())))
-                break;
-        }
+        const QString md5 = QString::fromLatin1(lineView.first(32).constData(), 32);
+        result.insert(key, {md5, pathStr});
     }
 
     if (cancel && cancel->load(std::memory_order_relaxed))
@@ -202,7 +320,7 @@ QHash<QString, QHash<QString, ChecksumEntry> > Packages::loadAllChecksums(
 
         const QString repoPath = KLASS_DATABASE + repoName + u'/';
         if (auto checksums = parseRepoChecksums(repoPath, cancel); !checksums.isEmpty())
-            result.insert(repoName, std::move(checksums));
+            result.insert(repoName, checksums);
     }
     return result;
 }
@@ -251,9 +369,8 @@ void Packages::loadPackages(const bool withChecksums, const std::atomic<bool> *c
         QSet<QString> activeRepos;
         if (!official.url.isEmpty()) {
             const auto officialList = SlackUtils::officialRepos(branches.pasture, branches.testing, branches.extra);
-            activeRepos.unite(QSet(officialList.begin(), officialList.end()));
+            activeRepos.unite(QSet<QString>(officialList.begin(), officialList.end()));
         }
-
         for (const auto &entry: thirdPartyList)
             activeRepos.insert(entry.name);
 
@@ -271,7 +388,7 @@ void Packages::loadPackages(const bool withChecksums, const std::atomic<bool> *c
             const QString repoPath = itRepo.filePath() + u'/';
             if (withChecksums) {
                 if (auto checksums = parseRepoChecksums(repoPath, cancel); !checksums.isEmpty())
-                    checksumCache.insert(repoName, std::move(checksums));
+                    checksumCache.insert(repoName, checksums);
             }
 
             if (cancel && cancel->load(std::memory_order_relaxed))
@@ -393,8 +510,8 @@ QStringList Packages::listPackageFiles(const QString &name, const QString &versi
 }
 
 /**
- * @brief Streams and parses PACKAGES.TXT(.gz) directly into PkgInfo records without holding the raw file in RAM.
- * @param repoPath Absolute filesystem path to the repository directory (ending with '/').
+ * @brief Concurrent Map-Reduce parser that partitions PACKAGES.TXT into chunk boundaries across CPU cores.
+ * @param repoPath Absolute filesystem path to the repository directory.
  * @param repoName Repository identifier assigned to each parsed package.
  * @param localPkgVersions Map of locally installed package names to their version strings.
  * @param packagesFoundInRepos Output set populated with names of installed packages matched in the repository.
@@ -407,106 +524,93 @@ void Packages::parseRepoPackages(const QString &repoPath, const QString &repoNam
                                  QSet<QString> &packagesFoundInRepos,
                                  QList<PkgInfo> &packageList, bool &outHasCats,
                                  const std::atomic<bool> *cancel) {
-    const QString txtPath = repoPath + QStringLiteral("PACKAGES.TXT");
     const QString gzPath = repoPath + QStringLiteral("PACKAGES.TXT.gz");
-    const bool hasGz = QFile::exists(gzPath);
-    const bool hasTxt = !hasGz && QFile::exists(txtPath);
+    const QString txtPath = repoPath + QStringLiteral("PACKAGES.TXT");
 
     outHasCats = false;
-    if (!hasGz && !hasTxt)
+    QByteArray content;
+
+    if (QFile::exists(gzPath)) {
+        content = Utils::decompressGzip(gzPath);
+    } else if (QFile file(txtPath); file.open(QIODevice::ReadOnly)) {
+        content = file.readAll();
+    }
+
+    if (content.isEmpty())
         return;
 
-    const qint64 estimatedBytes = hasGz ? QFileInfo(gzPath).size() * 6 : QFileInfo(txtPath).size();
-    packageList.reserve(qBound(32, static_cast<int>(estimatedBytes / 450), 8000));
+    const qsizetype totalSize = content.size();
+    const int threadCount = qMax(1, QThread::idealThreadCount());
 
-    PkgInfo currentPkg;
-    QString currentDescPrefix;
-    bool processPackage = false, captureDesc = false;
+    if (threadCount <= 1 || totalSize < 65536) {
+        packageList = parseChunk(content.constData(), 0, totalSize, repoName,
+                                 localPkgVersions, outHasCats, cancel);
+        for (const auto &pkg: packageList) {
+            if (pkg.isInstalled)
+                packagesFoundInRepos.insert(pkg.name);
+        }
+        return;
+    }
 
-    auto finalizeCurrent = [&] {
-        if (!processPackage)
-            return;
-        if (!currentPkg.detailedDesc.isEmpty())
-            currentPkg.detailedDesc = currentPkg.detailedDesc.trimmed();
-        if (currentPkg.category.isEmpty())
-            currentPkg.category = QStringLiteral("Packages");
-        else
+    struct ChunkBoundary {
+        qsizetype start{0};
+        qsizetype end{0};
+    };
+
+    QVector<ChunkBoundary> boundaries;
+    boundaries.reserve(threadCount);
+
+    const qsizetype step = totalSize / threadCount;
+    qsizetype currentStart = 0;
+
+    for (int i = 0; i < threadCount; ++i) {
+        if (i == threadCount - 1) {
+            boundaries.append({currentStart, totalSize});
+            break;
+        }
+
+        const qsizetype targetEnd = currentStart + step;
+        const qsizetype found = content.indexOf("\nPACKAGE NAME:", targetEnd);
+        if (found == -1 || found >= totalSize) {
+            boundaries.append({currentStart, totalSize});
+            break;
+        }
+
+        const qsizetype alignedEnd = found + 1;
+        boundaries.append({currentStart, alignedEnd});
+        currentStart = alignedEnd;
+    }
+
+    struct WorkerResult {
+        QList<PkgInfo> pkgs;
+        bool hasCats{false};
+    };
+
+    QList<QFuture<WorkerResult>> futures;
+    futures.reserve(boundaries.size());
+
+    const char *rawBuf = content.constData();
+
+    for (const auto &b: boundaries) {
+        futures.append(QtConcurrent::run([=, &localPkgVersions, &repoName]() -> WorkerResult {
+            WorkerResult res;
+            res.pkgs = parseChunk(rawBuf, b.start, b.end, repoName, localPkgVersions, res.hasCats, cancel);
+            return res;
+        }));
+    }
+
+    packageList.reserve(qBound(64, static_cast<int>(totalSize / 450), 12000));
+
+    for (auto &f: futures) {
+        WorkerResult res = f.result();
+        if (res.hasCats)
             outHasCats = true;
 
-        currentPkg.repoName = repoName;
-        if (localPkgVersions.value(currentPkg.name) == currentPkg.version) {
-            currentPkg.isInstalled = true;
-            packagesFoundInRepos.insert(currentPkg.name);
+        for (const auto &pkg: res.pkgs) {
+            if (pkg.isInstalled)
+                packagesFoundInRepos.insert(pkg.name);
         }
 
-        packageList.append(std::move(currentPkg));
-    };
-
-    auto feedLine = [&](const QString &line) -> bool {
-        if (cancel && cancel->load(std::memory_order_relaxed))
-            return false;
-
-        const QStringView trimmedLine = QStringView(line).trimmed();
-
-        if (trimmedLine.startsWith(u"PACKAGE NAME:")) {
-            finalizeCurrent();
-            currentPkg = PkgInfo();
-            captureDesc = false;
-
-            const QStringView rawName = RepoUtils::stripPackageExtension(trimmedLine.mid(13).trimmed());
-            processPackage = splitPackageParts(rawName, currentPkg.name, currentPkg.version);
-            if (processPackage)
-                currentDescPrefix = currentPkg.name + u':';
-            return true;
-        }
-
-        if (!processPackage)
-            return true;
-
-        if (trimmedLine.startsWith(u"PACKAGE LOCATION:")) {
-            QStringView loc = trimmedLine.mid(17).trimmed();
-            while (loc.endsWith(u'/'))
-                loc = loc.chopped(1);
-
-            const int lastSlash = static_cast<int>(loc.lastIndexOf(u'/'));
-            const QStringView cat = lastSlash != -1 ? loc.mid(lastSlash + 1) : loc;
-            currentPkg.category = cat.isEmpty() || cat == u"." || cat == u".."
-                                      ? QStringLiteral("Packages")
-                                      : cat.toString();
-        } else if (trimmedLine.startsWith(u"PACKAGE SIZE (compressed):")) {
-            currentPkg.compressedSize = trimmedLine.mid(26).trimmed().toString();
-        } else if (trimmedLine.startsWith(u"PACKAGE SIZE (uncompressed):")) {
-            currentPkg.uncompressedSize = trimmedLine.mid(28).trimmed().toString();
-        } else if (trimmedLine.startsWith(u"PACKAGE REQUIRED:")) {
-            currentPkg.required = trimmedLine.mid(17).trimmed().toString();
-        } else if (trimmedLine.startsWith(u"PACKAGE CONFLICTS:")) {
-            currentPkg.conflicts = trimmedLine.mid(18).trimmed().toString();
-        } else if (trimmedLine.startsWith(u"PACKAGE SUGGESTS:")) {
-            currentPkg.suggests = trimmedLine.mid(17).trimmed().toString();
-        } else if (line.startsWith(currentDescPrefix, Qt::CaseInsensitive)) {
-            RepoUtils::appendPkgDesc(line, currentDescPrefix, currentPkg.description, currentPkg.detailedDesc);
-            captureDesc = true;
-        } else if (captureDesc && trimmedLine.isEmpty()) {
-            captureDesc = false;
-        }
-
-        return true;
-    };
-
-    if (hasGz) {
-        Utils::forEachGzipLine(gzPath, feedLine);
-    } else if (QFile file(txtPath); file.open(QIODevice::ReadOnly)) {
-        while (!file.atEnd()) {
-            if (!feedLine(QString::fromUtf8(file.readLine())))
-                break;
-        }
+        packageList.append(std::move(res.pkgs));
     }
-
-    if (cancel && cancel->load(std::memory_order_relaxed)) {
-        packageList.clear();
-        return;
-    }
-
-    finalizeCurrent();
-    packageList.squeeze();
 }
