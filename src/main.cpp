@@ -25,6 +25,7 @@
 #include <cstring>
 #include <unistd.h>
 
+#include <Debug.hpp>
 #include <DefaultPath.hpp>
 #include <Fonts.hpp>
 #include <Helper.hpp>
