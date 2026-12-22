@@ -101,6 +101,80 @@ bool Mirrors::setActive(const QString &url) {
 }
 
 /**
+ * @brief Returns the active official SlackBuild repository URL from klass.conf.
+ * @return Configured SlackBuild URL, or empty if unset.
+ */
+QString Mirrors::activeSlackBuild() {
+    return RepoUtils::readConfigValue(QStringLiteral("SLACKBUILD_MIRROR="));
+}
+
+/**
+ * @brief Sets or clears the official SlackBuild repository URL under '# SlackBuilds' in klass.conf.
+ * @param url Full repository URL, or empty string to remove it and purge its database cache.
+ * @return True on success, false on I/O error.
+ */
+bool Mirrors::setActiveSlackBuild(const QString &url) {
+    const QString trimmed = url.trimmed();
+    if (trimmed.isEmpty()) {
+        if (!RepoUtils::removeConfigValue(QStringLiteral("SLACKBUILD_MIRROR=")))
+            return false;
+
+        if (QDir sbDir(KLASS_SLACKBUILDS_DB + SLACKBUILD_OFFICIAL); sbDir.exists())
+            return sbDir.removeRecursively();
+
+        return true;
+    }
+
+    const QString targetLine = QStringLiteral("SLACKBUILD_MIRROR=") + trimmed;
+    return RepoUtils::setConfigValue(SLACKBUILD_HEADER, QStringLiteral("SLACKBUILD_MIRROR="), targetLine);
+}
+
+/**
+ * @brief Returns all active third-party SlackBuild repository entries from klass.conf.
+ * @return List of active third-party SlackBuild repositories.
+ */
+QList<Mirrors::MirrorPlusEntry> Mirrors::listActiveSlackBuilds() {
+    const QStringList lines = RepoUtils::readConf();
+    QList<MirrorPlusEntry> result;
+
+    static const QRegularExpression re(R"(^SLACKBUILD_THIRD\['([^']+)'\]\s*=\s*(.+)$)");
+
+    for (const QString &line: lines) {
+        if (const QRegularExpressionMatch m = re.match(line.trimmed()); m.hasMatch())
+            result.append({m.captured(1), m.captured(2).trimmed()});
+    }
+
+    return result;
+}
+
+/**
+ * @brief Enables or updates a third-party SlackBuild repository entry under '# SlackBuilds' in klass.conf.
+ * @param entry Repository name and URL to persist.
+ * @return True on success.
+ */
+bool Mirrors::enableSlackBuild(const MirrorPlusEntry &entry) {
+    const QString targetKey = QStringLiteral("SLACKBUILD_THIRD['") + entry.name + QStringLiteral("']");
+    const QString activeLine = targetKey + QLatin1Char('=') + entry.url;
+    return RepoUtils::setConfigValue(SLACKBUILD_HEADER, targetKey, activeLine);
+}
+
+/**
+ * @brief Disables a third-party SlackBuild repository, removing it from klass.conf and purging its database cache.
+ * @param name Repository name to remove.
+ * @return True on success.
+ */
+bool Mirrors::disableSlackBuild(const QString &name) {
+    const QString targetKey = QStringLiteral("SLACKBUILD_THIRD['") + name + QStringLiteral("']");
+    if (!RepoUtils::removeConfigValue(targetKey))
+        return false;
+
+    if (QDir repoDir(KLASS_SLACKBUILDS_DB + name); repoDir.exists())
+        return repoDir.removeRecursively();
+
+    return true;
+}
+
+/**
  * @brief Validates if a repository URL is compatible with the local system.
  * @param url The fully-resolved repository URL string to evaluate.
  * @return True if the URL matches the machine environment specifications, false otherwise.
@@ -232,22 +306,39 @@ Mirrors::Channel Mirrors::detectChannel() {
 }
 
 /**
- * @brief Checks online if any active repository has metadata updates available.
+ * @brief Checks online if any active repository or SlackBuild repository has metadata updates available.
  * @param cancelCheck Optional callback to abort network polling promptly.
  * @return True if any remote repository log is newer than the local cache, false otherwise.
  */
 bool Mirrors::isUpdateRequired(const std::function<bool()> &cancelCheck) {
-    QList<MirrorPlusEntry> repos;
+    struct CheckTarget {
+        QString name;
+        QString url;
+        QString dbRoot;
+    };
+
+    QList<CheckTarget> repos;
+    const SettingsManager sm;
 
     if (const auto [url, country] = activeOne(); !url.isEmpty())
-        repos.append({SLACK_OFICIAL, url}); //TODO
+        repos.append({SLACK_OFICIAL, url, KLASS_DATABASE});
 
-    if (const SettingsManager sm; !sm.checkOnlyOfficialUpdates())
-        repos.append(listActive());
+    if (!sm.checkOnlyOfficialUpdates()) {
+        for (const auto &entry: listActive())
+            repos.append({entry.name, entry.url, KLASS_DATABASE});
+    }
+
+    if (const QString sbUrl = activeSlackBuild(); !sbUrl.isEmpty())
+        repos.append({SLACKBUILD_OFFICIAL, sbUrl, KLASS_SLACKBUILDS_DB});
+
+    if (!sm.checkOnlyOfficialUpdates()) {
+        for (const auto &entry: listActiveSlackBuilds())
+            repos.append({entry.name, entry.url, KLASS_SLACKBUILDS_DB});
+    }
 
     QNetworkAccessManager nam;
 
-    for (const auto &[name, url]: repos) {
+    for (const auto &[name, url, dbRoot]: repos) {
         if (cancelCheck && cancelCheck())
             return false;
 
@@ -269,7 +360,7 @@ bool Mirrors::isUpdateRequired(const std::function<bool()> &cancelCheck) {
         if (remoteTimestamp.isEmpty())
             continue;
 
-        QFile local(KLASS_DATABASE + name + QStringLiteral("/ChangeLog.txt"));
+        QFile local(dbRoot + name + QStringLiteral("/ChangeLog.txt"));
         if (!local.open(QIODevice::ReadOnly | QIODevice::Text))
             return true;
 

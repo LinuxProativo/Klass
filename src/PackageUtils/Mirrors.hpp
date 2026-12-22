@@ -60,6 +60,16 @@ public:
 
     static bool setActive(const QString &url);
 
+    static QString activeSlackBuild();
+
+    static bool setActiveSlackBuild(const QString &url);
+
+    static QList<MirrorPlusEntry> listActiveSlackBuilds();
+
+    static bool enableSlackBuild(const MirrorPlusEntry &entry);
+
+    static bool disableSlackBuild(const QString &name);
+
     static QList<MirrorPlusEntry> catalogue();
 
     static QList<MirrorPlusEntry> listActive();
