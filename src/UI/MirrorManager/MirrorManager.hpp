@@ -1,6 +1,6 @@
 /**
  * @file MirrorManager.hpp
- * @brief Header for configure mirrors using MirrorManager class.
+ * @brief Header for configure mirrors and SlackBuilds using MirrorManager class.
  */
 
 #ifndef MIRRORMANAGER_HPP
@@ -12,6 +12,7 @@
 #include <QLineEdit>
 #include <QPushButton>
 #include <QStandardItemModel>
+#include <QTabWidget>
 #include <QVBoxLayout>
 
 #include <Dialog.hpp>
@@ -21,7 +22,7 @@
 
 /**
  * @class MirrorManager
- * @brief Provides a dialog for managing the official Slackware mirror and third-party repositories.
+ * @brief Provides a tabbed dialog for managing binary repositories and SlackBuild repositories.
  */
 class MirrorManager final : public Dialog {
     Q_OBJECT
@@ -50,6 +51,12 @@ signals:
 
     void reposRemoved(const QStringList &names);
 
+    void slackBuildMirrorChangeRequested(const QString &url);
+
+    void slackBuildReposEnable(const QList<Mirrors::MirrorPlusEntry> &entries);
+
+    void slackBuildReposRemoved(const QStringList &names);
+
     void officialBranchesChanged(const Mirrors::OfficialBranches &branches);
 
     void repoVerificationChanged(const RepoVerificationEntry &entry);
@@ -74,17 +81,28 @@ private:
 
     void onVerificationClicked();
 
+    void onChangeSlackBuildClicked();
+
+    void onAddSlackBuildClicked();
+
+    void onRemoveSlackBuildClicked();
+
     void updateSelectionButtons() const;
 
+    QTabWidget *tabWidget{};
+    QWidget *repositoriesTab{}, *slackBuildsTab{};
     QHBoxLayout *officialLayout{}, *officialBranchesLayout{}, *repositoryLayout{};
-    QLineEdit *officialMirror{};
+    QHBoxLayout *sbOfficialLayout{}, *sbRepositoryLayout{};
+    QLineEdit *officialMirror{}, *officialSlackBuild{};
     QCheckBox *checkPasture{}, *checkTesting{}, *checkExtra{};
     QPushButton *btnChange{}, *btnAddCustomOfficial{};
+    QPushButton *btnChangeSlackBuild{}, *btnAddSlackBuild{}, *btnRemoveSlackBuild{};
     QPushButton *btnAdd{}, *btnAddCustomThird{}, *btnRemove{}, *btnVerification{};
-    QStandardItemModel *model{};
-    QVBoxLayout *buttonLayout{}, *mainLayout{};
+    QStandardItemModel *model{}, *sbModel{};
+    QVBoxLayout *buttonLayout{}, *repoTabLayout{}, *mainLayout{};
+    QVBoxLayout *sbButtonLayout{}, *sbTabLayout{};
 
-    TableView *repositoryList{};
+    TableView *repositoryList{}, *slackBuildList{};
     bool pending_update{false};
 };
 

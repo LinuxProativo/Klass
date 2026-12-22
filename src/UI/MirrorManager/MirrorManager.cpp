@@ -1,6 +1,6 @@
 /**
  * @file MirrorManager.cpp
- * @brief Provides a dialog for managing the official Slackware mirror and third-party repositories.
+ * @brief Provides a dialog for managing the official Slackware mirror, third-party repositories, and SlackBuilds.
  */
 
 #include <QHeaderView>
@@ -20,12 +20,15 @@ MirrorManager::MirrorManager(QWidget *parent) : Dialog(parent) {
     this->setMinimumSize(800, 450);
     this->fixed();
 
-    officialMirror = new QLineEdit(this);
+    tabWidget = new QTabWidget(this);
+    repositoriesTab = new QWidget(tabWidget);
+
+    officialMirror = new QLineEdit(repositoriesTab);
     officialMirror->setReadOnly(true);
     officialMirror->setPlaceholderText(tr("No official mirror configured."));
 
-    btnChange = new QPushButton(tr("Change") + "...", this);
-    btnAddCustomOfficial = new QPushButton(tr("Add Custom"), this);
+    btnChange = new QPushButton(tr("Change") + "...", repositoriesTab);
+    btnAddCustomOfficial = new QPushButton(tr("Add Custom"), repositoriesTab);
 
     connect(btnChange, &QPushButton::clicked, this, &MirrorManager::onChangeClicked);
     connect(btnAddCustomOfficial, &QPushButton::clicked, this, &MirrorManager::onAddCustomOfficialClicked);
@@ -35,9 +38,9 @@ MirrorManager::MirrorManager(QWidget *parent) : Dialog(parent) {
     officialLayout->addWidget(btnChange);
     officialLayout->addWidget(btnAddCustomOfficial);
 
-    checkPasture = new QCheckBox(tr("Enable Pasture"), this);
-    checkTesting = new QCheckBox(tr("Enable Testing"), this);
-    checkExtra = new QCheckBox(tr("Enable Extra"), this);
+    checkPasture = new QCheckBox(tr("Enable Pasture"), repositoriesTab);
+    checkTesting = new QCheckBox(tr("Enable Testing"), repositoriesTab);
+    checkExtra = new QCheckBox(tr("Enable Extra"), repositoriesTab);
 
     auto handleBranchToggle = [this](QCheckBox *cb, const bool isPasture, const bool isTesting, const bool isExtra) {
         const bool desired = cb->isChecked();
@@ -69,10 +72,10 @@ MirrorManager::MirrorManager(QWidget *parent) : Dialog(parent) {
     officialBranchesLayout->addWidget(checkExtra);
     officialBranchesLayout->addStretch();
 
-    btnAdd = new QPushButton(tr("Add") + "...", this);
-    btnAddCustomThird = new QPushButton(tr("Add Custom"), this);
-    btnRemove = new QPushButton(tr("Remove"), this);
-    btnVerification = new QPushButton(tr("Verifications") + "...", this);
+    btnAdd = new QPushButton(tr("Add") + "...", repositoriesTab);
+    btnAddCustomThird = new QPushButton(tr("Add Custom"), repositoriesTab);
+    btnRemove = new QPushButton(tr("Remove"), repositoriesTab);
+    btnVerification = new QPushButton(tr("Verifications") + "...", repositoriesTab);
 
     btnRemove->setEnabled(false);
     btnVerification->setEnabled(false);
@@ -85,7 +88,7 @@ MirrorManager::MirrorManager(QWidget *parent) : Dialog(parent) {
     model = new QStandardItemModel(this);
     model->setHorizontalHeaderLabels({tr("Repository"), tr("URL")});
 
-    repositoryList = new TableView(this);
+    repositoryList = new TableView(repositoriesTab);
     repositoryList->setModel(model);
     repositoryList->horizontalHeader()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
     connect(repositoryList->selectionModel(), &QItemSelectionModel::selectionChanged, this,
@@ -102,14 +105,66 @@ MirrorManager::MirrorManager(QWidget *parent) : Dialog(parent) {
     repositoryLayout->addWidget(repositoryList);
     repositoryLayout->addLayout(buttonLayout);
 
+    repoTabLayout = new QVBoxLayout(repositoriesTab);
+    repoTabLayout->setSpacing(5);
+    repoTabLayout->addWidget(new QLabel(tr("Official Slackware Mirror"), repositoriesTab));
+    repoTabLayout->addLayout(officialLayout);
+    repoTabLayout->addLayout(officialBranchesLayout);
+    repoTabLayout->addSpacing(10);
+    repoTabLayout->addWidget(new QLabel(tr("Third-party Repositories"), repositoriesTab));
+    repoTabLayout->addLayout(repositoryLayout);
+
+    slackBuildsTab = new QWidget(tabWidget);
+    officialSlackBuild = new QLineEdit(slackBuildsTab);
+    officialSlackBuild->setReadOnly(true);
+    officialSlackBuild->setPlaceholderText(tr("No official SlackBuild repository configured."));
+
+    btnChangeSlackBuild = new QPushButton(tr("Change") + "...", slackBuildsTab);
+    connect(btnChangeSlackBuild, &QPushButton::clicked, this, &MirrorManager::onChangeSlackBuildClicked);
+
+    sbOfficialLayout = new QHBoxLayout();
+    sbOfficialLayout->addWidget(officialSlackBuild);
+    sbOfficialLayout->addWidget(btnChangeSlackBuild);
+
+    btnAddSlackBuild = new QPushButton(tr("Add") + "...", slackBuildsTab);
+    btnRemoveSlackBuild = new QPushButton(tr("Remove"), slackBuildsTab);
+    btnRemoveSlackBuild->setEnabled(false);
+
+    connect(btnAddSlackBuild, &QPushButton::clicked, this, &MirrorManager::onAddSlackBuildClicked);
+    connect(btnRemoveSlackBuild, &QPushButton::clicked, this, &MirrorManager::onRemoveSlackBuildClicked);
+
+    sbModel = new QStandardItemModel(this);
+    sbModel->setHorizontalHeaderLabels({tr("Repository"), tr("URL")});
+
+    slackBuildList = new TableView(slackBuildsTab);
+    slackBuildList->setModel(sbModel);
+    slackBuildList->horizontalHeader()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
+    connect(slackBuildList->selectionModel(), &QItemSelectionModel::selectionChanged, this,
+            &MirrorManager::updateSelectionButtons);
+
+    sbButtonLayout = new QVBoxLayout();
+    sbButtonLayout->addWidget(btnAddSlackBuild);
+    sbButtonLayout->addWidget(btnRemoveSlackBuild);
+    sbButtonLayout->addStretch();
+
+    sbRepositoryLayout = new QHBoxLayout();
+    sbRepositoryLayout->addWidget(slackBuildList);
+    sbRepositoryLayout->addLayout(sbButtonLayout);
+
+    sbTabLayout = new QVBoxLayout(slackBuildsTab);
+    sbTabLayout->setSpacing(5);
+    sbTabLayout->addWidget(new QLabel(tr("Official SlackBuild Repository (SlackBuild)"), slackBuildsTab));
+    sbTabLayout->addLayout(sbOfficialLayout);
+    sbTabLayout->addSpacing(10);
+    sbTabLayout->addWidget(new QLabel(tr("Third-party SlackBuild Repositories"), slackBuildsTab));
+    sbTabLayout->addLayout(sbRepositoryLayout);
+
+    tabWidget->addTab(repositoriesTab, tr("Repositories"));
+    tabWidget->addTab(slackBuildsTab, tr("SlackBuilds"));
+
     mainLayout = new QVBoxLayout(this);
-    mainLayout->setSpacing(5);
-    mainLayout->addWidget(new QLabel(tr("Official Slackware Mirror")));
-    mainLayout->addLayout(officialLayout);
-    mainLayout->addLayout(officialBranchesLayout);
-    mainLayout->addSpacing(10);
-    mainLayout->addWidget(new QLabel(tr("Third-party Repositories")));
-    mainLayout->addLayout(repositoryLayout);
+    mainLayout->addWidget(tabWidget);
+
     populate();
 }
 
@@ -119,15 +174,20 @@ MirrorManager::MirrorManager(QWidget *parent) : Dialog(parent) {
 MirrorManager::~MirrorManager() {
     if (model)
         model->clear();
+    if (sbModel)
+        sbModel->clear();
 }
 
 /**
- * @brief Updates the enabled state of action buttons based on table selection.
+ * @brief Updates the enabled state of action buttons based on table selections.
  */
 void MirrorManager::updateSelectionButtons() const {
-    const bool hasSelection = !repositoryList->selectionModel()->selectedRows().isEmpty();
-    btnRemove->setEnabled(hasSelection);
-    btnVerification->setEnabled(hasSelection);
+    const bool hasRepoSelection = !repositoryList->selectionModel()->selectedRows().isEmpty();
+    btnRemove->setEnabled(hasRepoSelection);
+    btnVerification->setEnabled(hasRepoSelection);
+
+    const bool hasSbSelection = !slackBuildList->selectionModel()->selectedRows().isEmpty();
+    btnRemoveSlackBuild->setEnabled(hasSbSelection);
 }
 
 /**
@@ -159,7 +219,7 @@ void MirrorManager::thirdMirrorUpdate(const QStringList &names) {
 }
 
 /**
- * @brief Populates the dialog with the current mirror configuration.
+ * @brief Populates both tabs with the current mirror and SlackBuild configuration.
  */
 void MirrorManager::populate() const {
     const auto [url, country] = Mirrors::activeOne();
@@ -177,6 +237,12 @@ void MirrorManager::populate() const {
     checkPasture->setChecked(branches.pasture);
     checkTesting->setChecked(branches.testing);
     checkExtra->setChecked(branches.extra);
+
+    officialSlackBuild->setText(Mirrors::activeSlackBuild());
+
+    sbModel->setRowCount(0);
+    for (const Mirrors::MirrorPlusEntry &entry: Mirrors::listActiveSlackBuilds())
+        sbModel->appendRow({new QStandardItem(entry.name), new QStandardItem(entry.url)});
 }
 
 /**
@@ -251,6 +317,38 @@ void MirrorManager::onVerificationClicked() {
 
         emit repoVerificationChanged(entry);
     }
+}
+
+/**
+ * @brief Opens a dialog to manually set or change the official SlackBuild repository URL.
+ */
+void MirrorManager::onChangeSlackBuildClicked() {
+    CustomRepoDialog dialog(Mode::OfficialSlackBuild, this);
+    dialog.setUrl(officialSlackBuild->text());
+    if (dialog.exec() == Accepted)
+        emit slackBuildMirrorChangeRequested(dialog.url());
+}
+
+/**
+ * @brief Opens a dialog to manually add a third-party SlackBuild repository (name and URL).
+ */
+void MirrorManager::onAddSlackBuildClicked() {
+    if (CustomRepoDialog dialog(Mode::ThirdPartySlackBuild, this); dialog.exec() == Accepted)
+        emit slackBuildReposEnable({{dialog.name(), dialog.url()}});
+}
+
+/**
+ * @brief Collects selected third-party SlackBuild repositories and requests their removal.
+ */
+void MirrorManager::onRemoveSlackBuildClicked() {
+    const QModelIndexList selected = slackBuildList->selectionModel()->selectedRows(0);
+    if (selected.isEmpty()) return;
+
+    QStringList names;
+    for (const QModelIndex &idx: selected)
+        names << sbModel->item(idx.row(), 0)->text();
+
+    emit slackBuildReposRemoved(names);
 }
 
 /**
