@@ -19,12 +19,14 @@
  */
 enum class Mode {
     OfficialMirror,
-    ThirdPartyRepo
+    ThirdPartyRepo,
+    OfficialSlackBuild,
+    ThirdPartySlackBuild
 };
 
 /**
  * @class CustomRepoDialog
- * @brief Dialog for manually entering mirror or third-party repository details.
+ * @brief Dialog for manually entering mirror, SlackBuild, or third-party repository details.
  */
 class CustomRepoDialog final : public Dialog {
     Q_OBJECT
@@ -34,9 +36,11 @@ public:
 
     ~CustomRepoDialog() override = default;
 
-    [[nodiscard]] QString name() const { return nameEdit->text(); }
+    void setUrl(const QString &initialUrl) const { urlEdit->setText(initialUrl); }
 
-    [[nodiscard]] QString url() const { return urlEdit->text(); }
+    [[nodiscard]] QString name() const { return nameEdit ? nameEdit->text().trimmed() : QString{}; }
+
+    [[nodiscard]] QString url() const { return urlEdit->text().trimmed(); }
 
 private:
     void onAccept();

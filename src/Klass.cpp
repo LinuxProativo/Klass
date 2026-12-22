@@ -4,8 +4,11 @@
  */
 
 #include <QMessageBox>
+#include <QPushButton>
+#include <QTimer>
 
 #include <About.hpp>
+#include <AdminConfigManager.hpp>
 #include <ChangeLog.hpp>
 #include <Debug.hpp>
 #include <HelperProtocol.hpp>
@@ -27,16 +30,23 @@ Klass::Klass(QWidget *parent) : QWidget(parent) {
 
     terminalDialog = new Terminal(this);
     helper = new HelperController(terminalDialog, this);
+    connect(terminalDialog, &Terminal::retryRequested, this, &Klass::onTerminalRetryRequested);
     connect(helper, &HelperController::helperReady, this, &Klass::onHelperReady);
     connect(helper, &HelperController::helperFailed, this, &Klass::onHelperFailed);
     connect(helper, &HelperController::updateFinished, this, &Klass::onUpdateFinished);
+    connect(helper, &HelperController::updateFailed, this, &Klass::onUpdateFailed);
+    connect(helper, &HelperController::updateCancelled, this, &Klass::onUpdateCancelled);
     connect(helper, &HelperController::updateRules, this, &Klass::reloadRules);
     connect(helper, &HelperController::mirrorUpdated, this, &Klass::onMirrorUpdated);
     connect(helper, &HelperController::reposEnabled, this, &Klass::onReposEnabled);
     connect(helper, &HelperController::reposDisabled, this, &Klass::onReposDisabled);
+    connect(helper, &HelperController::slackBuildMirrorUpdated, this, &Klass::onSlackBuildMirrorUpdated);
+    connect(helper, &HelperController::slackBuildReposEnabled, this, &Klass::onSlackBuildReposEnabled);
+    connect(helper, &HelperController::slackBuildReposDisabled, this, &Klass::onSlackBuildReposDisabled);
     connect(helper, &HelperController::officialBranchesUpdated, this, &Klass::onOfficialBranchesUpdated);
     connect(helper, &HelperController::adminConfigSaved, this, &Klass::onAdminConfigSaved);
     connect(helper, &HelperController::transactionFinished, this, &Klass::onTransactionFinished);
+    connect(helper, &HelperController::verificationAlert, this, &Klass::handleVerificationAlert);
     connect(helper, &HelperController::newConfigFinished, this, &Klass::scanNewConfigFiles);
 
     packagesManager = new Packages(this, false);
@@ -420,8 +430,18 @@ void Klass::reloadRules() const {
  * @brief Evaluates available updates across tabs and updates the status bar indicator.
  */
 void Klass::updateStatusIndicator() const {
+    if (isUpdatingDatabase) {
+        statusBar->setStatus(StatusState::Updating);
+        return;
+    }
+
     if (isCheckingUpdates) {
         statusBar->setStatus(StatusState::Checking);
+        return;
+    }
+
+    if (lastUpdateFailed) {
+        statusBar->setStatus(StatusState::UpdateError);
         return;
     }
 
@@ -515,10 +535,7 @@ void Klass::handleResolveNewConfig(const QList<NewConfigFileItem> &items) {
  */
 void Klass::setCheckingStatus(const bool checking) {
     isCheckingUpdates = checking;
-    if (checking)
-        statusBar->setStatus(StatusState::Checking);
-    else
-        updateStatusIndicator();
+    updateStatusIndicator();
 }
 
 /**
@@ -962,6 +979,10 @@ void Klass::onOpenMirrorManager() {
     connect(mirrorManager, &MirrorManager::mirrorChangeRequested, this, &Klass::handleMirrorChangeRequested);
     connect(mirrorManager, &MirrorManager::reposEnable, this, &Klass::handleReposEnable);
     connect(mirrorManager, &MirrorManager::reposRemoved, this, &Klass::handleReposRemoved);
+    connect(mirrorManager, &MirrorManager::slackBuildMirrorChangeRequested, this,
+            &Klass::handleSlackBuildMirrorChangeRequested);
+    connect(mirrorManager, &MirrorManager::slackBuildReposEnable, this, &Klass::handleSlackBuildReposEnable);
+    connect(mirrorManager, &MirrorManager::slackBuildReposRemoved, this, &Klass::handleSlackBuildReposRemoved);
     connect(mirrorManager, &MirrorManager::officialBranchesChanged, this, &Klass::handleOfficialBranchesChanged);
     connect(mirrorManager, &MirrorManager::repoVerificationChanged, this, &Klass::handleRepoVerificationChanged);
     connect(mirrorManager, &MirrorManager::dialogClosed, this, &Klass::onMirrorManagerClosed);
@@ -1005,7 +1026,9 @@ void Klass::onShowChangelog() {
  * @brief Handles the completion of the repository update process.
  */
 void Klass::onUpdateFinished() {
+    isUpdatingDatabase = false;
     isCheckingUpdates = false;
+    lastUpdateFailed = false;
     hasPendingMirrorUpdate = false;
     settingsManager->pendingDatabaseUpdate(false);
     if (mirrorManager)
@@ -1018,10 +1041,184 @@ void Klass::onUpdateFinished() {
 }
 
 /**
+ * @brief Handles repository database update failure and reflects the error on the status bar.
+ * @param reason Human-readable error summary from helper.
+ */
+void Klass::onUpdateFailed(const QString &reason) {
+    Q_UNUSED(reason)
+    isUpdatingDatabase = false;
+    isCheckingUpdates = false;
+    lastUpdateFailed = true;
+    updateStatusIndicator();
+}
+
+/**
+ * @brief Handles user-initiated cancellation of database update.
+ */
+void Klass::onUpdateCancelled() {
+    isUpdatingDatabase = false;
+    isCheckingUpdates = false;
+    updateStatusIndicator();
+}
+
+/**
  * @brief Handles transaction completion.
  */
 void Klass::onTransactionFinished() {
     loadRepositoryTabs(true);
+}
+
+/**
+ * @brief Resumes the interrupted/failed operation from where it stopped when the user clicks Retry.
+ */
+void Klass::onTerminalRetryRequested() const {
+    if (lastTerminalAction == PendingAction::Update) {
+        helper->setupHelper(PendingAction::UpdateResume);
+    } else if (lastTerminalAction == PendingAction::ProcessTransaction) {
+        if (pendingInstalls.isEmpty() && pendingUpdates.isEmpty() &&
+            pendingReinstalls.isEmpty() && pendingRemoves.isEmpty()) {
+            terminalDialog->close();
+            return;
+        }
+        helper->setupHelper(PendingAction::ProcessTransaction);
+    }
+}
+
+/**
+ * @brief Prompts the user when verification fails or checksum/signature files are missing,
+ *        offering in a single dialog to disable verification, remove the failing repository, or cancel.
+ * @param alertType Alert identifier (CHECKSUM_SIG_ERROR, MISSING_CHECKSUM_FILE, MISSING_PKG_ASC, MISSING_PKG_CHECKSUM, PKG_SIG_ERROR).
+ * @param repo Target repository name.
+ * @param detail File or package name associated with the alert.
+ */
+void Klass::handleVerificationAlert(const QString &alertType, const QString &repo, const QString &detail) {
+    QTimer::singleShot(0, this, [this, alertType, repo, detail] {
+        QWidget *dlgParent = (terminalDialog && terminalDialog->isVisible())
+                                 ? static_cast<QWidget *>(terminalDialog)
+                                 : static_cast<QWidget *>(this);
+
+        QString message;
+        if (alertType == QLatin1String("CHECKSUM_SIG_ERROR")) {
+            message = tr("Verification of CHECKSUMS signature failed for repository '%1' (%2).\n\n"
+                         "Choose what you want to do:")
+                      .arg(repo, detail);
+        } else if (alertType == QLatin1String("MISSING_CHECKSUM_FILE")) {
+            message = tr("No CHECKSUMS.md5 file was found in repository '%1'.\n\n"
+                         "If you still want to use this repository, you can disable verification or remove it:")
+                      .arg(repo);
+        } else if (alertType == QLatin1String("MISSING_PKG_ASC")) {
+            message = tr("No OpenPGP signature (.asc) was found for package '%1' in repository '%2'.\n\n"
+                         "Choose what you want to do:")
+                      .arg(detail, repo);
+        } else if (alertType == QLatin1String("MISSING_PKG_CHECKSUM")) {
+            message = tr("No checksum was found for package '%1' in repository '%2'.\n\n"
+                         "If you still want to use this package anyway, you can disable verification or remove the repository:")
+                      .arg(detail, repo);
+        } else if (alertType == QLatin1String("PKG_SIG_ERROR")) {
+            message = tr("OpenPGP signature verification failed for package '%1' in repository '%2'.\n\n"
+                         "Choose what you want to do:")
+                      .arg(detail, repo);
+        } else {
+            return;
+        }
+
+        const bool isOfficialBase = SlackUtils::isOfficialBase(repo) || SlackUtils::isPatchesRepo(repo);
+        const bool canRemoveRepo = !repo.isEmpty() && !isOfficialBase;
+
+        QMessageBox msgBox(QMessageBox::Warning, tr("Verification Alert"), message, QMessageBox::NoButton, dlgParent);
+        QPushButton *disableBtn = msgBox.addButton(tr("Disable Verification"), QMessageBox::AcceptRole);
+        QPushButton *removeBtn = canRemoveRepo
+                                     ? msgBox.addButton(tr("Remove Repository"), QMessageBox::DestructiveRole)
+                                     : nullptr;
+        QPushButton *cancelBtn = msgBox.addButton(tr("Cancel"), QMessageBox::RejectRole);
+        msgBox.setDefaultButton(disableBtn);
+        msgBox.exec();
+
+        const QAbstractButton *clicked = msgBox.clickedButton();
+        if (!clicked || clicked == cancelBtn)
+            return;
+
+        if (clicked == removeBtn) {
+            auto purgeRepoFromQueue = [&](QList<PendingPkg> &list) {
+                QList<PendingPkg> removed;
+                list.removeIf([&](const PendingPkg &p) {
+                    if (p.repoName == repo) {
+                        removed.append(p);
+                        return true;
+                    }
+                    return false;
+                });
+                notifyAllTabsBatch(removed, PkgStatus::Reset);
+            };
+            purgeRepoFromQueue(pendingInstalls);
+            purgeRepoFromQueue(pendingUpdates);
+            purgeRepoFromQueue(pendingReinstalls);
+            purgeRepoFromQueue(pendingRemoves);
+
+            if (repo == SLACKBUILD_OFFICIAL) {
+                pendingSlackBuildUrl.clear();
+                hasPendingSlackBuildUrl = true;
+                helper->setupHelper(PendingAction::SetSlackBuildMirror);
+            } else if (SlackUtils::isOfficialSubBranch(repo)) {
+                Mirrors::OfficialBranches branches = Mirrors::loadOfficialBranches();
+                if (SlackUtils::isPastureRepo(repo)) branches.pasture = false;
+                else if (SlackUtils::isTestingRepo(repo)) branches.testing = false;
+                else if (SlackUtils::isExtraRepo(repo)) branches.extra = false;
+                pendingOfficialBranches = branches;
+                helper->setupHelper(PendingAction::SetOfficialBranches);
+            } else {
+                bool isThirdPartySlackBuild = false;
+                for (const auto &sb: Mirrors::listActiveSlackBuilds()) {
+                    if (sb.name == repo) {
+                        isThirdPartySlackBuild = true;
+                        break;
+                    }
+                }
+
+                if (isThirdPartySlackBuild) {
+                    pendingSlackBuildDisable = {repo};
+                    helper->setupHelper(PendingAction::DisableSlackBuildRepo);
+                } else {
+                    pendingRepoDisable = {repo};
+                    helper->setupHelper(PendingAction::DisableRepo);
+                }
+            }
+            return;
+        }
+
+        if (!SlackUtils::isOfficialRepo(repo) && !repo.isEmpty()) {
+            RepoVerificationEntry entry = RepoVerificationManager::getVerification(repo);
+            if (alertType == QLatin1String("CHECKSUM_SIG_ERROR")) {
+                entry.verifyChecksumSig = false;
+            } else if (alertType == QLatin1String("MISSING_CHECKSUM_FILE")) {
+                entry.verifyChecksumSig = false;
+                entry.verifyChecksum = false;
+            } else if (alertType == QLatin1String("MISSING_PKG_ASC") ||
+                       alertType == QLatin1String("PKG_SIG_ERROR")) {
+                entry.verifySig = false;
+            } else if (alertType == QLatin1String("MISSING_PKG_CHECKSUM")) {
+                entry.verifyChecksum = false;
+            }
+
+            pendingRepoVerification = entry;
+            helper->setupHelper(PendingAction::SetRepoVerification);
+        } else {
+            AdminConfigManager cfg;
+            if (alertType == QLatin1String("CHECKSUM_SIG_ERROR") ||
+                alertType == QLatin1String("MISSING_PKG_ASC") ||
+                alertType == QLatin1String("PKG_SIG_ERROR")) {
+                cfg.setVerifySignature(false);
+            } else if (alertType == QLatin1String("MISSING_PKG_CHECKSUM")) {
+                cfg.setVerifyChecksum(false);
+            } else if (alertType == QLatin1String("MISSING_CHECKSUM_FILE")) {
+                cfg.setVerifySignature(false);
+                cfg.setVerifyChecksum(false);
+            }
+
+            pendingAdminConfigPayload = cfg.serializePayload();
+            helper->setupHelper(PendingAction::SaveAdminConfig);
+        }
+    });
 }
 
 /**
@@ -1049,6 +1246,34 @@ void Klass::handleReposEnable(const QList<Mirrors::MirrorPlusEntry> &entries) {
 void Klass::handleReposRemoved(const QStringList &names) {
     pendingRepoDisable = names;
     helper->setupHelper(PendingAction::DisableRepo);
+}
+
+/**
+ * @brief Handles a request to set or update the official SlackBuild repository URL.
+ * @param url The URL of the official SlackBuild repository.
+ */
+void Klass::handleSlackBuildMirrorChangeRequested(const QString &url) {
+    pendingSlackBuildUrl = url;
+    hasPendingSlackBuildUrl = true;
+    helper->setupHelper(PendingAction::SetSlackBuildMirror);
+}
+
+/**
+ * @brief Handles a request to enable third-party SlackBuild repositories.
+ * @param entries List of third-party SlackBuild entries to add/update.
+ */
+void Klass::handleSlackBuildReposEnable(const QList<Mirrors::MirrorPlusEntry> &entries) {
+    pendingSlackBuildEnable = entries;
+    helper->setupHelper(PendingAction::EnableSlackBuildRepo);
+}
+
+/**
+ * @brief Handles a request to remove third-party SlackBuild repositories.
+ * @param names List of third-party SlackBuild repository names to remove.
+ */
+void Klass::handleSlackBuildReposRemoved(const QStringList &names) {
+    pendingSlackBuildDisable = names;
+    helper->setupHelper(PendingAction::DisableSlackBuildRepo);
 }
 
 /**
@@ -1084,12 +1309,19 @@ void Klass::onMirrorManagerClosed() {
  * @brief Slot triggered when the update action is requested.
  */
 void Klass::onUpdate() {
-    if (const auto [url, country] = Mirrors::activeOne(); url.isEmpty()) {
-        QMessageBox::warning(this, tr("Configuration Required"), tr("Enable official mirror to update."));
+    const bool hasAnyRepo = !Mirrors::activeOne().url.isEmpty() ||
+                            !Mirrors::listActive().isEmpty() ||
+                            !Mirrors::activeSlackBuild().isEmpty() ||
+                            !Mirrors::listActiveSlackBuilds().isEmpty();
+
+    if (!hasAnyRepo) {
+        QMessageBox::warning(this, tr("Configuration Required"),
+                             tr("Enable at least one mirror or SlackBuild repository to update."));
         return;
     }
 
-    if (const bool hasPending = hasPendingMirrorUpdate || (mirrorManager && mirrorManager->pendingUpdate());
+    if (const bool hasPending = hasPendingMirrorUpdate || lastUpdateFailed ||
+                                (mirrorManager && mirrorManager->pendingUpdate());
         !updateNotificationShown && !hasPending) {
         const QMessageBox::StandardButton reply = QMessageBox::question(
             this,
@@ -1149,11 +1381,18 @@ void Klass::handleAdminConfigSaveRequested(const QString &payload) {
 void Klass::onHelperReady() {
     Debug::msg("Helper is ready", "Klass");
 
-    if (const PendingAction pending = helper->pendingAct(); pending == PendingAction::Update) {
+    if (const PendingAction pending = helper->pendingAct();
+        pending == PendingAction::Update || pending == PendingAction::UpdateResume) {
+        lastTerminalAction = PendingAction::Update;
+        lastUpdateFailed = false;
+        isUpdatingDatabase = true;
+        updateStatusIndicator();
         terminalDialog->setWindowTitle(tr("Update Slackware Database"));
         terminalDialog->setOperationRequest(true);
         terminalDialog->show();
-        helper->socket()->write(Protocol::UPDATE + Protocol::SEP);
+        helper->socket()->write(
+            (pending == PendingAction::UpdateResume ? Protocol::UPDATE_RESUME : Protocol::UPDATE) +
+            Protocol::SEP);
     } else if (pending == PendingAction::SetMirror && !pendingMirrorUrl.isEmpty()) {
         helper->socket()->write(Protocol::SET_MIRROR + pendingMirrorUrl.toUtf8() + Protocol::SEP);
         pendingMirrorUrl.clear();
@@ -1166,6 +1405,20 @@ void Klass::onHelperReady() {
     } else if (pending == PendingAction::DisableRepo && !pendingRepoDisable.isEmpty()) {
         helper->socket()->write(Protocol::DISABLE_REPOS + pendingRepoDisable.join(';').toUtf8() + Protocol::SEP);
         pendingRepoDisable.clear();
+    } else if (pending == PendingAction::SetSlackBuildMirror && hasPendingSlackBuildUrl) {
+        helper->socket()->write(Protocol::SET_SLACKBUILD_MIRROR + pendingSlackBuildUrl.toUtf8() + Protocol::SEP);
+        pendingSlackBuildUrl.clear();
+        hasPendingSlackBuildUrl = false;
+    } else if (pending == PendingAction::EnableSlackBuildRepo && !pendingSlackBuildEnable.isEmpty()) {
+        QStringList parts;
+        for (const auto &[name, url]: pendingSlackBuildEnable)
+            parts << name + "=" + url;
+        helper->socket()->write(Protocol::ENABLE_SLACKBUILD_REPOS + parts.join(';').toUtf8() + Protocol::SEP);
+        pendingSlackBuildEnable.clear();
+    } else if (pending == PendingAction::DisableSlackBuildRepo && !pendingSlackBuildDisable.isEmpty()) {
+        helper->socket()->write(
+            Protocol::DISABLE_SLACKBUILD_REPOS + pendingSlackBuildDisable.join(';').toUtf8() + Protocol::SEP);
+        pendingSlackBuildDisable.clear();
     } else if (pending == PendingAction::AddRule) {
         const QByteArray p = Protocol::ADD_RULE +
                              QString("%1,%2,%3,%4").arg(rule.type, rule.repo, rule.scope, rule.rule).toUtf8() +
@@ -1190,6 +1443,7 @@ void Klass::onHelperReady() {
         const QString newPart = QString("%1,%2,%3,%4").arg(edit.type, edit.repo, edit.scope, edit.rule);
         helper->socket()->write(Protocol::EDIT_RULE + oldPart.toUtf8() + "|" + newPart.toUtf8() + Protocol::SEP);
     } else if (pending == PendingAction::ProcessTransaction) {
+        lastTerminalAction = PendingAction::ProcessTransaction;
         terminalDialog->setWindowTitle(tr("Processing Packages"));
         terminalDialog->setOperationRequest(true);
         terminalDialog->show();
@@ -1251,9 +1505,18 @@ void Klass::onHelperReady() {
  * @brief Clears staged helper payloads when authentication is canceled or helper fails to connect.
  */
 void Klass::onHelperFailed() {
+    if (isUpdatingDatabase) {
+        isUpdatingDatabase = false;
+        lastUpdateFailed = true;
+        updateStatusIndicator();
+    }
     pendingMirrorUrl.clear();
     pendingRepoEnable.clear();
     pendingRepoDisable.clear();
+    pendingSlackBuildUrl.clear();
+    hasPendingSlackBuildUrl = false;
+    pendingSlackBuildEnable.clear();
+    pendingSlackBuildDisable.clear();
     pendingRules.clear();
     pendingAdminConfigPayload.clear();
     pendingNewConfigPayload.clear();
@@ -1289,6 +1552,45 @@ void Klass::onReposEnabled() {
  * @brief Updates UI and pending-update status only after the helper disables third-party repositories.
  */
 void Klass::onReposDisabled() {
+    hasPendingMirrorUpdate = true;
+    settingsManager->pendingDatabaseUpdate(true);
+    if (mirrorManager) {
+        mirrorManager->populate();
+        mirrorManager->pendingUpdate(true);
+    }
+    updateStatusIndicator();
+}
+
+/**
+ * @brief Updates UI and pending-update status after the helper commits the official SlackBuild URL.
+ */
+void Klass::onSlackBuildMirrorUpdated() {
+    hasPendingMirrorUpdate = true;
+    settingsManager->pendingDatabaseUpdate(true);
+    if (mirrorManager) {
+        mirrorManager->populate();
+        mirrorManager->pendingUpdate(true);
+    }
+    updateStatusIndicator();
+}
+
+/**
+ * @brief Updates UI and pending-update status after the helper enables third-party SlackBuild repositories.
+ */
+void Klass::onSlackBuildReposEnabled() {
+    hasPendingMirrorUpdate = true;
+    settingsManager->pendingDatabaseUpdate(true);
+    if (mirrorManager) {
+        mirrorManager->populate();
+        mirrorManager->pendingUpdate(true);
+    }
+    updateStatusIndicator();
+}
+
+/**
+ * @brief Updates UI and pending-update status after the helper disables third-party SlackBuild repositories.
+ */
+void Klass::onSlackBuildReposDisabled() {
     hasPendingMirrorUpdate = true;
     settingsManager->pendingDatabaseUpdate(true);
     if (mirrorManager) {

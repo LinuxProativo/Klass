@@ -98,9 +98,17 @@ private:
 
     void onUpdateFinished();
 
+    void onUpdateFailed(const QString &reason);
+
+    void onUpdateCancelled();
+
     void onSelectUpdates();
 
     void onTransactionFinished();
+
+    void onTerminalRetryRequested() const;
+
+    void handleVerificationAlert(const QString &alertType, const QString &repo, const QString &detail);
 
     void onApplyTransaction();
 
@@ -128,6 +136,12 @@ private:
 
     void handleReposRemoved(const QStringList &names);
 
+    void handleSlackBuildMirrorChangeRequested(const QString &url);
+
+    void handleSlackBuildReposEnable(const QList<Mirrors::MirrorPlusEntry> &entries);
+
+    void handleSlackBuildReposRemoved(const QStringList &names);
+
     void handleOfficialBranchesChanged(const Mirrors::OfficialBranches &branches);
 
     void handleRepoVerificationChanged(const RepoVerificationEntry &entry);
@@ -153,6 +167,12 @@ private:
     void onReposEnabled();
 
     void onReposDisabled();
+
+    void onSlackBuildMirrorUpdated();
+
+    void onSlackBuildReposEnabled();
+
+    void onSlackBuildReposDisabled();
 
     void onOfficialBranchesUpdated();
 
@@ -190,20 +210,21 @@ private:
     QList<PendingPkg> pendingInstalls{}, pendingReinstalls{}, pendingRemoves{}, pendingUpdates{};
     QList<const PkgInfo *> allPackages{};
     QList<QueuedTabData> queuedTabs{};
-    QList<Mirrors::MirrorPlusEntry> pendingRepoEnable{};
+    QList<Mirrors::MirrorPlusEntry> pendingRepoEnable{}, pendingSlackBuildEnable{};
     QList<NewConfigFileItem> pendingNewConfigFiles{};
     QList<RuleEntry> pendingRules{};
-    QStringList pendingRepoDisable{};
-    QStringList cachedRepos{};
-    QString pendingMirrorUrl{}, pendingAdminConfigPayload{}, pendingNewConfigPayload{};
+    QStringList pendingRepoDisable{}, pendingSlackBuildDisable{}, cachedRepos{};
+    QString pendingMirrorUrl{}, pendingSlackBuildUrl{}, pendingAdminConfigPayload{}, pendingNewConfigPayload{};
     Mirrors::OfficialBranches pendingOfficialBranches{};
     RepoVerificationEntry pendingRepoVerification{};
+    PendingAction lastTerminalAction{PendingAction::None};
 
     QThread *loadThread{nullptr};
     std::shared_ptr<std::atomic<bool> > loadCancelFlag{};
     quint64 loadGeneration{0};
     bool batchInProgress{false}, workerLoadFinished{false};
     bool updateNotificationShown{false}, hasPendingMirrorUpdate{false}, isCheckingUpdates{false};
+    bool isUpdatingDatabase{false}, lastUpdateFailed{false}, hasPendingSlackBuildUrl{false};
 };
 
 #endif
