@@ -1,5 +1,5 @@
 /**
- * @file Terminal.hpp
+* @file Terminal.hpp
  * @brief Header for terminal emulation.
  */
 
@@ -28,9 +28,13 @@ public:
 
     void setFinished(bool v);
 
+    void setFailed(bool v);
+
     void setOperationRequest(const bool b) { operationRequest = b; }
 
     [[nodiscard]] bool isFinished() const { return finished; }
+
+    [[nodiscard]] bool isFailed() const { return failed; }
 
     bool confirmIfNeeded();
 
@@ -38,6 +42,8 @@ signals:
     void inputEntered(const QByteArray &data);
 
     void cancelOperationRequest();
+
+    void retryRequested();
 
 protected:
     void keyPressEvent(QKeyEvent *event) override;
@@ -47,16 +53,18 @@ protected:
 private:
     void appendText(const QString &text) const { terminalView->appendTerminalText(text); }
 
+    void onRetryClicked();
+
     void resetTerminal();
 
     QHBoxLayout *buttonLayout{};
-    QPushButton *btnAction{};
+    QPushButton *btnAction{}, *btnRetry{};
     QVBoxLayout *layout{};
 
     TerminalView *terminalView{};
 
     QString inputBuffer{};
-    bool finished{false}, operationRequest{false};
+    bool finished{false}, failed{false}, operationRequest{false};
 };
 
 #endif

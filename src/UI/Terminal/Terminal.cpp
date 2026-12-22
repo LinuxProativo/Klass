@@ -30,11 +30,16 @@ Terminal::Terminal(QWidget *parent) : Dialog(parent) {
         }
     )");
 
+    btnRetry = new QPushButton(tr("Retry"), this);
+    btnRetry->setVisible(false);
+    connect(btnRetry, &QPushButton::clicked, this, &Terminal::onRetryClicked);
+
     btnAction = new QPushButton(tr("Cancel"), this);
     connect(btnAction, &QPushButton::clicked, this, &Terminal::close);
 
     buttonLayout = new QHBoxLayout();
     buttonLayout->addStretch();
+    buttonLayout->addWidget(btnRetry);
     buttonLayout->addWidget(btnAction);
 
     layout = new QVBoxLayout(this);
@@ -60,13 +65,43 @@ void Terminal::writeOutput(const QByteArray &data) const {
 }
 
 /**
- * @brief Sets terminal state as finished or running.
+ * @brief Sets terminal state as finished successfully or running.
  * @param v True if process finished successfully.
  */
 void Terminal::setFinished(const bool v) {
     finished = v;
+    failed = false;
+    btnRetry->setVisible(false);
     btnAction->setText(finished ? tr("Done") : tr("Cancel"));
     terminalView->setCursorBlinking(!finished);
+}
+
+/**
+ * @brief Sets terminal state to error, displaying Retry and Close instead of Done.
+ * @param v True if the operation failed.
+ */
+void Terminal::setFailed(const bool v) {
+    failed = v;
+    finished = v;
+    btnRetry->setVisible(v);
+    btnAction->setText(v ? tr("Close") : tr("Cancel"));
+    if (v)
+        btnRetry->setDefault(true);
+    terminalView->setCursorBlinking(!v);
+}
+
+/**
+ * @brief Clears current terminal view and emits retryRequested() when Retry is clicked.
+ */
+void Terminal::onRetryClicked() {
+    inputBuffer.clear();
+    terminalView->clear();
+    terminalView->setCursorBlinking(true);
+    finished = false;
+    failed = false;
+    btnRetry->setVisible(false);
+    btnAction->setText(tr("Cancel"));
+    emit retryRequested();
 }
 
 /**
@@ -79,6 +114,8 @@ void Terminal::resetTerminal() {
     terminalView->clear();
     terminalView->setCursorBlinking(false);
     finished = false;
+    failed = false;
+    btnRetry->setVisible(false);
     btnAction->setText(tr("Cancel"));
 }
 
