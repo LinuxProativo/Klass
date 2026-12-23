@@ -128,7 +128,8 @@ namespace {
             } else {
                 const QString lineStr = QString::fromUtf8(lineView.constData(), lineView.size());
                 if (lineStr.startsWith(currentDescPrefix, Qt::CaseInsensitive)) {
-                    RepoUtils::appendPkgDesc(lineStr, currentDescPrefix, currentPkg.description, currentPkg.detailedDesc);
+                    RepoUtils::appendPkgDesc(lineStr, currentDescPrefix, currentPkg.description,
+                                             currentPkg.detailedDesc);
                     captureDesc = true;
                 } else if (captureDesc && lineView.isEmpty()) {
                     captureDesc = false;
@@ -146,15 +147,17 @@ namespace {
      * @param start Zero-based start offset of this slice.
      * @param end Zero-based end offset of this slice.
      * @param repoName Name of the SlackBuild repository assigned to parsed entries.
+     * @param expectedTag Expected build tag for matching installed packages (e.g. "_SBo").
      * @param localPkgVersions Map of locally installed package names to their versions.
+     * @param packagesFoundInRepos Set of package names already matched in binary repositories.
      * @param outHasCats Output boolean flag set to true if a category is detected.
      * @param cancel Optional atomic cancellation flag.
      * @return List of parsed SlackBuildInfo instances belonging to this chunk.
      */
     QList<SlackBuildInfo> parseSlackBuildChunk(const char *data, const qsizetype start, const qsizetype end,
-                                               const QString &repoName,
+                                               const QString &repoName, const QString &expectedTag,
                                                const QHash<QString, QString> &localPkgVersions,
-                                               bool &outHasCats,
+                                               const QSet<QString> &packagesFoundInRepos, bool &outHasCats,
                                                const std::atomic<bool> *cancel) {
         QList<SlackBuildInfo> list;
         list.reserve(1024);
@@ -177,9 +180,22 @@ namespace {
             currentSb.repoName = repoName;
 
             if (const auto it = localPkgVersions.constFind(currentSb.name); it != localPkgVersions.constEnd()) {
-                if (extractUpstreamVersion(it.value()) == currentSb.version) {
+                const QString &installedVer = it.value();
+                const QString installedTag = Utils::extractBuildTag(installedVer);
+                bool tagMatches = false;
+
+                if (!expectedTag.isEmpty()) {
+                    tagMatches = installedTag.compare(expectedTag, Qt::CaseInsensitive) == 0 ||
+                                 (!expectedTag.startsWith(u'_') &&
+                                  installedTag.compare(u'_' + expectedTag, Qt::CaseInsensitive) == 0);
+                } else {
+                    tagMatches = !packagesFoundInRepos.contains(currentSb.name) &&
+                                 extractUpstreamVersion(installedVer) == currentSb.version;
+                }
+
+                if (tagMatches) {
                     currentSb.isInstalled = true;
-                    currentSb.installedVersion = it.value();
+                    currentSb.installedVersion = installedVer;
                 }
             }
 
@@ -438,14 +454,14 @@ PkgInfo Packages::getPackageInfo(const QString &repo, const QString &package, co
  * @brief Instantly accesses metadata for a specific SlackBuild from RAM.
  * @param repo Name of the SlackBuild repository.
  * @param name SlackBuild name.
- * @param version SlackBuild version string.
+ * @param version SlackBuild repository version or installed full version string.
  * @return Structure containing SlackBuild metadata or empty fields if not matched.
  */
 SlackBuildInfo Packages::getSlackBuildInfo(const QString &repo, const QString &name, const QString &version) const {
     if (!repo.isEmpty()) {
         if (const auto it = slackBuildCache.constFind(repo); it != slackBuildCache.constEnd()) {
             for (const auto &sb: it.value().slackBuilds) {
-                if (sb.name == name && sb.version == version)
+                if (sb.name == name && (sb.version == version || sb.installedVersion == version))
                     return sb;
             }
         }
@@ -567,12 +583,12 @@ void Packages::loadPackages(const bool withChecksums, const std::atomic<bool> *c
     }
 
     if (QDir(KLASS_SLACKBUILDS_DB).exists()) {
-        QMap<QString, QString> sbMirrorMap;
+        QMap<QString, QPair<QString, QString> > sbMirrorMap;
         if (const QString sbUrl = Mirrors::activeSlackBuild(); !sbUrl.isEmpty())
-            sbMirrorMap.insert(SLACKBUILD_OFFICIAL, sbUrl);
+            sbMirrorMap.insert(SLACKBUILD_OFFICIAL, {sbUrl, SLACKBUILD_OFFICIAL_TAG});
 
         for (const auto &entry: Mirrors::listActiveSlackBuilds())
-            sbMirrorMap.insert(entry.name, entry.url);
+            sbMirrorMap.insert(entry.name, {entry.url, entry.tag});
 
         QDirIterator itSb(KLASS_SLACKBUILDS_DB, QDir::Dirs | QDir::NoDotAndDotDot, QDirIterator::NoIteratorFlags);
 
@@ -585,10 +601,12 @@ void Packages::loadPackages(const bool withChecksums, const std::atomic<bool> *c
             if (!sbMirrorMap.contains(repoName))
                 continue;
 
+            const auto &[sbUrl, sbTag] = sbMirrorMap.value(repoName);
             const QString repoPath = itSb.filePath() + u'/';
             QList<SlackBuildInfo> sbList;
             bool hasCats{false};
-            parseRepoSlackBuilds(repoPath, repoName, localPkgVersions, sbList, hasCats, cancel);
+            parseRepoSlackBuilds(repoPath, repoName, sbTag, localPkgVersions, packagesFoundInRepos,
+                                 sbList, hasCats, cancel);
 
             if (cancel && cancel->load(std::memory_order_relaxed))
                 return;
@@ -596,7 +614,7 @@ void Packages::loadPackages(const bool withChecksums, const std::atomic<bool> *c
             if (sbList.isEmpty())
                 continue;
 
-            slackBuildCache.insert(repoName, {hasCats, sbMirrorMap.value(repoName), std::move(sbList)});
+            slackBuildCache.insert(repoName, {hasCats, sbUrl, std::move(sbList)});
         }
     }
 
@@ -771,7 +789,7 @@ void Packages::parseRepoPackages(const QString &repoPath, const QString &repoNam
         bool hasCats{false};
     };
 
-    QList<QFuture<WorkerResult>> futures;
+    QList<QFuture<WorkerResult> > futures;
     futures.reserve(boundaries.size());
 
     const char *rawBuf = content.constData();
@@ -804,15 +822,17 @@ void Packages::parseRepoPackages(const QString &repoPath, const QString &repoNam
  * @brief Concurrent Map-Reduce parser that partitions SLACKBUILDS.TXT into chunk boundaries across CPU cores.
  * @param repoPath Absolute filesystem path to the SlackBuild repository directory.
  * @param repoName Repository identifier assigned to each parsed SlackBuild.
+ * @param expectedTag Expected build tag for matching installed packages (e.g. "_SBo").
  * @param localPkgVersions Map of locally installed package names to their version strings.
+ * @param packagesFoundInRepos Set of package names already matched in binary repositories.
  * @param sbList Output list receiving the parsed SlackBuildInfo entries.
  * @param outHasCats Output flag set to true if at least one SlackBuild defines a category.
  * @param cancel Optional atomic cancellation flag to abort parsing early.
  */
-void Packages::parseRepoSlackBuilds(const QString &repoPath, const QString &repoName,
+void Packages::parseRepoSlackBuilds(const QString &repoPath, const QString &repoName, const QString &expectedTag,
                                     const QHash<QString, QString> &localPkgVersions,
-                                    QList<SlackBuildInfo> &sbList, bool &outHasCats,
-                                    const std::atomic<bool> *cancel) {
+                                    const QSet<QString> &packagesFoundInRepos,
+                                    QList<SlackBuildInfo> &sbList, bool &outHasCats, const std::atomic<bool> *cancel) {
     const QString gzPath = repoPath + QStringLiteral("SLACKBUILDS.TXT.gz");
     const QString txtPath = repoPath + QStringLiteral("SLACKBUILDS.TXT");
 
@@ -832,8 +852,8 @@ void Packages::parseRepoSlackBuilds(const QString &repoPath, const QString &repo
     const int threadCount = qMax(1, QThread::idealThreadCount());
 
     if (threadCount <= 1 || totalSize < 65536) {
-        sbList = parseSlackBuildChunk(content.constData(), 0, totalSize, repoName,
-                                      localPkgVersions, outHasCats, cancel);
+        sbList = parseSlackBuildChunk(content.constData(), 0, totalSize, repoName, expectedTag,
+                                      localPkgVersions, packagesFoundInRepos, outHasCats, cancel);
         return;
     }
 
@@ -871,18 +891,19 @@ void Packages::parseRepoSlackBuilds(const QString &repoPath, const QString &repo
         bool hasCats{false};
     };
 
-    QList<QFuture<WorkerResult>> futures;
+    QList<QFuture<WorkerResult> > futures;
     futures.reserve(boundaries.size());
 
     const char *rawBuf = content.constData();
 
     for (const auto &b: boundaries) {
-        futures.append(QtConcurrent::run([=, &localPkgVersions, &repoName]() -> WorkerResult {
-            WorkerResult res;
-            res.items = parseSlackBuildChunk(rawBuf, b.start, b.end, repoName,
-                                             localPkgVersions, res.hasCats, cancel);
-            return res;
-        }));
+        futures.append(QtConcurrent::run(
+            [=, &localPkgVersions, &packagesFoundInRepos, &repoName, &expectedTag]() -> WorkerResult {
+                WorkerResult res;
+                res.items = parseSlackBuildChunk(rawBuf, b.start, b.end, repoName, expectedTag,
+                                                 localPkgVersions, packagesFoundInRepos, res.hasCats, cancel);
+                return res;
+            }));
     }
 
     sbList.reserve(qBound(64, static_cast<int>(totalSize / 400), 12000));
