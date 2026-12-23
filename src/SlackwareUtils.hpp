@@ -28,6 +28,7 @@ inline const auto SLACK_PASTURE = QStringLiteral("Slackware-Pasture");
 inline const auto SLACK_TESTING = QStringLiteral("Slackware-Testing");
 inline const auto SLACK_EXTRA = QStringLiteral("Slackware-Extra");
 inline const auto SLACKBUILD_OFFICIAL = QStringLiteral("SlackBuild");
+inline const auto SLACKBUILD_OFFICIAL_TAG = QStringLiteral("_SBo");
 inline const auto SLACK_OTHERS = QStringLiteral("Uncategorized");
 inline const auto ALL_REPOSITORIES = QStringLiteral("Multiple");
 
