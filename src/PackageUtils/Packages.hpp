@@ -137,9 +137,10 @@ private:
                                   const QHash<QString, QString> &localPkgVersions, QSet<QString> &packagesFoundInRepos,
                                   QList<PkgInfo> &packageList, bool &outHasCats, const std::atomic<bool> *cancel);
 
-    static void parseRepoSlackBuilds(const QString &repoPath, const QString &repoName,
-                                     const QHash<QString, QString> &localPkgVersions, QList<SlackBuildInfo> &sbList,
-                                     bool &outHasCats, const std::atomic<bool> *cancel);
+    static void parseRepoSlackBuilds(const QString &repoPath, const QString &repoName, const QString &expectedTag,
+                                     const QHash<QString, QString> &localPkgVersions,
+                                     const QSet<QString> &packagesFoundInRepos,
+                                     QList<SlackBuildInfo> &sbList, bool &outHasCats, const std::atomic<bool> *cancel);
 
     static QHash<QString, ChecksumEntry> parseRepoChecksums(const QString &repoPath,
                                                             const std::atomic<bool> *cancel = nullptr);

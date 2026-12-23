@@ -75,7 +75,7 @@ class RepositoryTab : public QWidget {
     Q_OBJECT
 
 public:
-    explicit RepositoryTab(QWidget *parent, bool isvisible, Packages *packagesManager);
+    explicit RepositoryTab(QWidget *parent, bool isvisible, Packages *packagesManager, bool isSlackBuildTab = false);
 
     ~RepositoryTab() override;
 
@@ -84,6 +84,9 @@ public:
                                                 bool attachTestingEnabled,
                                                 const QHash<PkgKey, RuleSt> &ruleStatuses,
                                                 QStringList *outSortedCategories = nullptr);
+
+    static QList<PackageRowData> buildSlackBuildTableRows(const QList<SlackBuildInfo> &slackBuilds,
+                                                          QStringList *outSortedCategories = nullptr);
 
     void fillTableAsync(QList<PackageRowData> rows, const QStringList &sortedCategories);
 
@@ -96,6 +99,8 @@ public:
     void refreshTable() const;
 
     void setGlobalPackages(const QHash<QString, QList<const PkgInfo *> > *all) { globalByName = all; }
+
+    [[nodiscard]] bool isSlackBuildTab() const { return isSlackBuild; }
 
     [[nodiscard]] QList<PendingPkg> collectAvailableUpdates() const;
 
@@ -185,7 +190,7 @@ private:
     QTextBlockFormat depMidFormat{}, depLastFormat{}, descFormat{}, fieldFormat{};
     QTextCharFormat boldFormat{}, normalFormat{};
     quint64 loadGeneration{0};
-    bool columnsNeedResize{true}, showCategories{false}, selectedPkgInstalled{false};
+    bool columnsNeedResize{true}, showCategories{false}, selectedPkgInstalled{false}, isSlackBuild{false};
 };
 
 #endif
