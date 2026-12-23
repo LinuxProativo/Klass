@@ -831,9 +831,6 @@ void Klass::loadRepositoryTabs(const bool reloadPackages) {
                 queueTab(repoName, repoName, repoMap.value(repoName).hasCategories, std::move(repoPointers));
             }
 
-            queueTab(SLACK_OTHERS, tr("Others"), false, pointersByTab.take(SLACK_OTHERS));
-            pointersByTab.clear();
-
             const auto &sbMap = packagesManager->getAvailableSlackBuilds();
             if (!sbMap.isEmpty()) {
                 QMap<QString, QString> sbMirrorMap;
@@ -881,6 +878,9 @@ void Klass::loadRepositoryTabs(const bool reloadPackages) {
                         Qt::QueuedConnection);
                 }
             }
+
+            queueTab(SLACK_OTHERS, tr("Others"), false, pointersByTab.take(SLACK_OTHERS));
+            pointersByTab.clear();
 
             if (reloadPackages && !isCancelled()) {
                 auto checksums = Packages::loadAllChecksums(repoMap.keys(), cancelFlag.get());
