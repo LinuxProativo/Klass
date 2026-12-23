@@ -7,7 +7,7 @@
 #define REPOSITORYTAB_HPP
 
 #include <QAction>
-#include <QFutureWatcher>
+#include <QFutureWatcher> //NOLINT
 #include <QHash>
 #include <QSplitter>
 #include <QStandardItemModel>
@@ -16,6 +16,7 @@
 #include <QWidget>
 
 #include <CategoryFilterProxyModel.hpp>
+#include <PackageDetailsController.hpp>
 #include <PackageTableModel.hpp>
 #include <Packages.hpp>
 #include <RulesManager.hpp>
@@ -117,6 +118,8 @@ signals:
     void batchLoadingFinished();
 
 private:
+    void setupActions();
+
     void onAsyncDataReady();
 
     void executeCommand(ActionType cmd);
@@ -135,19 +138,13 @@ private:
 
     void onUnselectShortcut() { executeCommand(ActionType::Unselect); }
 
-    void onVersionChanged(const QModelIndex &pIndex, int vIndex);
-
-    void updateFileList();
+    void onVersionChanged(const QModelIndex &pIndex, int vIndex) const;
 
     void showContextMenu(const QPoint &pos);
 
     void onCategoryClicked(const QModelIndex &index) const;
 
-    void onSelectionChanged(const QItemSelection &selected, const QItemSelection &deselected);
-
-    void appendField(QTextCursor cursor, const QString &label, const QString &value) const;
-
-    void appendDependencyField(QTextCursor cursor, const QString &label, const QString &value) const;
+    void onSelectionChanged(const QItemSelection &selected, const QItemSelection &deselected) const;
 
     [[nodiscard]] int getRepoPriority(const QString &repo, bool rowIsTestingOnly) const;
 
@@ -167,6 +164,7 @@ private:
 
     QAction *installAction{}, *upgradeAction{}, *reinstallAction{}, *rollbackAction{};
     QAction *removeAction{}, *lockAction{}, *priorityAct{}, *unselectAct{};
+    QAction *buildAction{}, *updateBuildAction{}, *rebuildAction{};
     QSplitter *splitter{};
     QTabWidget *detailsTab{};
     QStandardItemModel *catModel{};
@@ -175,6 +173,7 @@ private:
     QFutureWatcher<PreparedTabResult> *loadWatcher{};
 
     CategoryFilterProxyModel *proxyModel{};
+    PackageDetailsController *detailsController{};
     Packages *packagesManager{};
     PackageTableModel *packageModel{};
     TableView *packageTable{};
@@ -182,15 +181,12 @@ private:
     TreeWidget *catList{}, *fileList{};
     VersionComboBoxDelegate *versionDelegate{};
 
-    QString activeFileSignature{}, selectedPkgName{}, selectedPkgVersion{};
     QHash<PkgKey, RuleSt> ruleStatuses{};
     const QHash<QString, QList<const PkgInfo *> > *globalByName{nullptr};
     QMap<QString, QString> mirrorMap{};
     QMultiHash<QString, int> nameRowIndex{};
-    QTextBlockFormat depMidFormat{}, depLastFormat{}, descFormat{}, fieldFormat{};
-    QTextCharFormat boldFormat{}, normalFormat{};
     quint64 loadGeneration{0};
-    bool columnsNeedResize{true}, showCategories{false}, selectedPkgInstalled{false}, isSlackBuild{false};
+    bool columnsNeedResize{true}, showCategories{false}, isSlackBuild{false};
 };
 
 #endif

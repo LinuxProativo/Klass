@@ -53,57 +53,7 @@ RepositoryTab::RepositoryTab(QWidget *parent, const bool isvisible, Packages *pa
     connect(versionDelegate, &VersionComboBoxDelegate::versionChanged, this, &RepositoryTab::onVersionChanged);
     packageTable->setItemDelegateForColumn(2, versionDelegate);
 
-    if (!isSlackBuild) {
-        const Icon::IconManager icon;
-        installAction = new QAction(icon.getIcon(Icon::Id::MarkInstall, COLOR_GREEN), tr("Install"), this);
-        installAction->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_I));
-        installAction->setShortcutContext(Qt::WidgetWithChildrenShortcut);
-        packageTable->addAction(installAction);
-        connect(installAction, &QAction::triggered, this, &RepositoryTab::onInstallShortcut);
-
-        upgradeAction = new QAction(icon.getIcon(Icon::Id::MarkUpdate, COLOR_PURPLE), tr("Upgrade"), this);
-        upgradeAction->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_U));
-        upgradeAction->setShortcutContext(Qt::WidgetWithChildrenShortcut);
-        packageTable->addAction(upgradeAction);
-        connect(upgradeAction, &QAction::triggered, this, &RepositoryTab::onUpgradeShortcut);
-
-        reinstallAction = new QAction(icon.getIcon(Icon::Id::MarkReinstall, COLOR_BLUE), tr("Reinstall"), this);
-        reinstallAction->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_R));
-        reinstallAction->setShortcutContext(Qt::WidgetWithChildrenShortcut);
-        packageTable->addAction(reinstallAction);
-        connect(reinstallAction, &QAction::triggered, this, &RepositoryTab::onReinstallShortcut);
-
-        rollbackAction = new QAction(icon.getIcon(Icon::Id::MarkRollback, COLOR_ORANGE), tr("Rollback"), this);
-        rollbackAction->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_B));
-        rollbackAction->setShortcutContext(Qt::WidgetWithChildrenShortcut);
-        packageTable->addAction(rollbackAction);
-
-        removeAction = new QAction(icon.getIcon(Icon::Id::MarkRemove, COLOR_RED), tr("Remove"), this);
-        removeAction->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_D));
-        removeAction->setShortcutContext(Qt::WidgetWithChildrenShortcut);
-        packageTable->addAction(removeAction);
-        connect(removeAction, &QAction::triggered, this, &RepositoryTab::onRemoveShortcut);
-
-        lockAction = new QAction(icon.getIcon(Icon::Id::MarkBlock, COLOR_YELLOW), tr("Lock"), this);
-        lockAction->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_L));
-        lockAction->setShortcutContext(Qt::WidgetWithChildrenShortcut);
-        packageTable->addAction(lockAction);
-        connect(lockAction, &QAction::triggered, this, &RepositoryTab::onLockShortcut);
-
-        priorityAct = new QAction(icon.getIcon(Icon::Id::MarkPriority, COLOR_PURPLE), tr("Prioritize"), this);
-        priorityAct->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_P));
-        priorityAct->setShortcutContext(Qt::WidgetWithChildrenShortcut);
-        packageTable->addAction(priorityAct);
-        connect(priorityAct, &QAction::triggered, this, &RepositoryTab::onPrioritizeShortcut);
-
-        unselectAct = new QAction(icon.getIcon(Icon::Id::Unselect, QPalette().color(QPalette::Dark)), tr("Unselect"),
-                                  this);
-        unselectAct->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_N));
-        unselectAct->setShortcutContext(Qt::WidgetWithChildrenShortcut);
-        packageTable->addAction(unselectAct);
-        connect(unselectAct, &QAction::triggered, this, &RepositoryTab::onUnselectShortcut);
-    }
-
+    setupActions();
     infoText = new TextEdit(this);
 
     auto *infoTextW = new QWidget();
@@ -131,9 +81,7 @@ RepositoryTab::RepositoryTab(QWidget *parent, const bool isvisible, Packages *pa
     detailsTab->addTab(filelistW, tr("Files"));
     detailsTab->setMinimumWidth(250);
 
-    connect(detailsTab, &QTabWidget::currentChanged, this, [this](const int index) {
-        if (index == 1) updateFileList();
-    });
+    detailsController = new PackageDetailsController(packagesManager, detailsTab, infoText, fileModel, this);
 
     splitter = new QSplitter(Qt::Horizontal, this);
     splitter->setHandleWidth(12);
@@ -147,13 +95,6 @@ RepositoryTab::RepositoryTab(QWidget *parent, const bool isvisible, Packages *pa
 
     layout = new QVBoxLayout(this);
     layout->addWidget(splitter);
-
-    fieldFormat.setLineHeight(150, QTextBlockFormat::ProportionalHeight);
-    depMidFormat.setLineHeight(100, QTextBlockFormat::ProportionalHeight);
-    depLastFormat.setLineHeight(150, QTextBlockFormat::ProportionalHeight);
-    descFormat.setLineHeight(100, QTextBlockFormat::ProportionalHeight);
-    boldFormat.setFontWeight(QFont::Bold);
-    normalFormat.setFontWeight(QFont::Normal);
 
     loadWatcher = new QFutureWatcher<PreparedTabResult>(this);
     connect(loadWatcher, &QFutureWatcher<PreparedTabResult>::finished, this, &RepositoryTab::onAsyncDataReady);
@@ -169,6 +110,83 @@ RepositoryTab::~RepositoryTab() {
             loadWatcher->waitForFinished();
     }
     nameRowIndex.clear();
+}
+
+/**
+ * @brief Creates context menu and shortcut actions appropriate for binary or SlackBuild tabs.
+ */
+void RepositoryTab::setupActions() {
+    const Icon::IconManager icon;
+    if (isSlackBuild) {
+        buildAction = new QAction(icon.getIcon(Icon::Id::MarkInstall, COLOR_GREEN), tr("Build"), this);
+        buildAction->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_I));
+        buildAction->setShortcutContext(Qt::WidgetWithChildrenShortcut);
+        packageTable->addAction(buildAction);
+
+        updateBuildAction = new QAction(icon.getIcon(Icon::Id::MarkUpdate, COLOR_PURPLE), tr("Update Build"), this);
+        updateBuildAction->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_U));
+        updateBuildAction->setShortcutContext(Qt::WidgetWithChildrenShortcut);
+        packageTable->addAction(updateBuildAction);
+
+        rebuildAction = new QAction(icon.getIcon(Icon::Id::MarkReinstall, COLOR_BLUE), tr("Rebuild"), this);
+        rebuildAction->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_R));
+        rebuildAction->setShortcutContext(Qt::WidgetWithChildrenShortcut);
+        packageTable->addAction(rebuildAction);
+
+        removeAction = new QAction(icon.getIcon(Icon::Id::MarkRemove, COLOR_RED), tr("Remove"), this);
+        removeAction->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_D));
+        removeAction->setShortcutContext(Qt::WidgetWithChildrenShortcut);
+        packageTable->addAction(removeAction);
+        return;
+    }
+
+    installAction = new QAction(icon.getIcon(Icon::Id::MarkInstall, COLOR_GREEN), tr("Install"), this);
+    installAction->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_I));
+    installAction->setShortcutContext(Qt::WidgetWithChildrenShortcut);
+    packageTable->addAction(installAction);
+    connect(installAction, &QAction::triggered, this, &RepositoryTab::onInstallShortcut);
+
+    upgradeAction = new QAction(icon.getIcon(Icon::Id::MarkUpdate, COLOR_PURPLE), tr("Upgrade"), this);
+    upgradeAction->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_U));
+    upgradeAction->setShortcutContext(Qt::WidgetWithChildrenShortcut);
+    packageTable->addAction(upgradeAction);
+    connect(upgradeAction, &QAction::triggered, this, &RepositoryTab::onUpgradeShortcut);
+
+    reinstallAction = new QAction(icon.getIcon(Icon::Id::MarkReinstall, COLOR_BLUE), tr("Reinstall"), this);
+    reinstallAction->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_R));
+    reinstallAction->setShortcutContext(Qt::WidgetWithChildrenShortcut);
+    packageTable->addAction(reinstallAction);
+    connect(reinstallAction, &QAction::triggered, this, &RepositoryTab::onReinstallShortcut);
+
+    rollbackAction = new QAction(icon.getIcon(Icon::Id::MarkRollback, COLOR_ORANGE), tr("Rollback"), this);
+    rollbackAction->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_B));
+    rollbackAction->setShortcutContext(Qt::WidgetWithChildrenShortcut);
+    packageTable->addAction(rollbackAction);
+
+    removeAction = new QAction(icon.getIcon(Icon::Id::MarkRemove, COLOR_RED), tr("Remove"), this);
+    removeAction->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_D));
+    removeAction->setShortcutContext(Qt::WidgetWithChildrenShortcut);
+    packageTable->addAction(removeAction);
+    connect(removeAction, &QAction::triggered, this, &RepositoryTab::onRemoveShortcut);
+
+    lockAction = new QAction(icon.getIcon(Icon::Id::MarkBlock, COLOR_YELLOW), tr("Lock"), this);
+    lockAction->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_L));
+    lockAction->setShortcutContext(Qt::WidgetWithChildrenShortcut);
+    packageTable->addAction(lockAction);
+    connect(lockAction, &QAction::triggered, this, &RepositoryTab::onLockShortcut);
+
+    priorityAct = new QAction(icon.getIcon(Icon::Id::MarkPriority, COLOR_PURPLE), tr("Prioritize"), this);
+    priorityAct->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_P));
+    priorityAct->setShortcutContext(Qt::WidgetWithChildrenShortcut);
+    packageTable->addAction(priorityAct);
+    connect(priorityAct, &QAction::triggered, this, &RepositoryTab::onPrioritizeShortcut);
+
+    unselectAct = new QAction(icon.getIcon(Icon::Id::Unselect, QPalette().color(QPalette::Dark)), tr("Unselect"),
+                              this);
+    unselectAct->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_N));
+    unselectAct->setShortcutContext(Qt::WidgetWithChildrenShortcut);
+    packageTable->addAction(unselectAct);
+    connect(unselectAct, &QAction::triggered, this, &RepositoryTab::onUnselectShortcut);
 }
 
 /**
@@ -188,7 +206,7 @@ void RepositoryTab::onCategoryClicked(const QModelIndex &index) const {
  * @param pIndex Model index of the cell being edited.
  * @param vIndex Selected index in the version dropdown.
  */
-void RepositoryTab::onVersionChanged(const QModelIndex &pIndex, const int vIndex) {
+void RepositoryTab::onVersionChanged(const QModelIndex &pIndex, const int vIndex) const {
     if (!pIndex.isValid())
         return;
 
@@ -278,295 +296,20 @@ void RepositoryTab::onVersionChanged(const QModelIndex &pIndex, const int vIndex
 }
 
 /**
- * @brief Lazily loads installed files into the TreeWidget file view.
- */
-void RepositoryTab::updateFileList() {
-    if (!selectedPkgInstalled || selectedPkgName.isEmpty()) {
-        fileModel->setStringList({});
-        detailsTab->setTabText(1, tr("Files"));
-        activeFileSignature.clear();
-        return;
-    }
-
-    const QString signature = selectedPkgName + u'-' + selectedPkgVersion;
-    if (activeFileSignature == signature)
-        return;
-
-    activeFileSignature = signature;
-    const QStringList files = Packages::listPackageFiles(selectedPkgName, selectedPkgVersion);
-    fileModel->setStringList(files);
-    detailsTab->setTabText(1, tr("Files") + QStringLiteral(" (%1)").arg(files.size()));
-}
-
-/**
- * @brief Displays detailed package or SlackBuild information when a row is selected in the table view.
+ * @brief Forwards the selected row to PackageDetailsController to update Info and Files panels.
  * @param selected Newly selected ranges.
  * @param deselected Unselected ranges.
  */
-void RepositoryTab::onSelectionChanged(const QItemSelection &selected, const QItemSelection &deselected) {
+void RepositoryTab::onSelectionChanged(const QItemSelection &selected, const QItemSelection &deselected) const {
     (void) deselected;
     if (selected.indexes().isEmpty()) return;
 
-    const QModelIndex proxyIndex = selected.indexes().first();
-    const QModelIndex sourceIndex = proxyModel->mapToSource(proxyIndex);
+    const QModelIndex sourceIndex = proxyModel->mapToSource(selected.indexes().first());
     const int row = sourceIndex.row();
     if (row < 0 || row >= packageModel->rowCount()) return;
 
-    const auto &rowData = packageModel->rowAt(row);
-
-    QString repoName = rowData.repoName;
-    if (repoName.isEmpty())
-        repoName = this->property("repoName").toString();
-    Debug::msg("Active repository context", "RepositoryTab", {DColor::Violet, repoName});
-
-    if (repoName == SLACK_OTHERS)
-        repoName.clear();
-
-    const QString name = rowData.name;
-    const QString version = rowData.version;
-    const bool isInstalled = rowData.isInstalled;
-
-    if (isSlackBuild) {
-        const SlackBuildInfo sb = packagesManager->getSlackBuildInfo(repoName, name, version);
-        const QString mirrorUrl = mirrorMap.value(repoName, QString{});
-
-        infoText->clear();
-        const QFontMetrics metrics(infoText->font());
-        int maxLabelWidth = 0;
-
-        const QStringList labels = {
-            tr("SlackBuild Name") + ":",
-            tr("SlackBuild Version") + ":",
-            tr("Installed Version") + ":",
-            tr("SlackBuild Repository") + ":",
-            tr("Mirror URL") + ":",
-            tr("SlackBuild Location") + ":",
-            tr("SlackBuild Files") + ":",
-            tr("Download") + ":",
-            tr("Download (x86_64)") + ":",
-            tr("MD5SUM") + ":",
-            tr("MD5SUM (x86_64)") + ":",
-            tr("Requires") + ":"
-        };
-
-        for (const QString &label: labels) {
-            if (const int width = metrics.horizontalAdvance(label); width > maxLabelWidth)
-                maxLabelWidth = width;
-        }
-
-        const int tabPosition = maxLabelWidth + 20;
-        QList<QTextOption::Tab> tabs;
-        tabs.append(QTextOption::Tab(tabPosition, QTextOption::LeftTab));
-
-        fieldFormat.setTabPositions(tabs);
-        depMidFormat.setLeftMargin(tabPosition);
-        depLastFormat.setLeftMargin(tabPosition);
-
-        QTextCursor cursor(infoText->textCursor());
-        cursor.setBlockFormat(fieldFormat);
-
-        auto formatSpaceSeparated = [](const QString &raw) {
-            return raw.split(u' ', Qt::SkipEmptyParts).join(u',');
-        };
-
-        appendField(cursor, labels.at(0), name);
-        appendField(cursor, labels.at(1), sb.version);
-        appendField(cursor, labels.at(2), sb.isInstalled ? sb.installedVersion : QString{});
-        appendField(cursor, labels.at(3), repoName);
-        appendField(cursor, labels.at(4), mirrorUrl);
-        appendField(cursor, labels.at(5), sb.location);
-        appendField(cursor, labels.at(6), sb.files);
-        appendDependencyField(cursor, labels.at(7), formatSpaceSeparated(sb.download));
-        appendDependencyField(cursor, labels.at(8), formatSpaceSeparated(sb.downloadX86_64));
-        appendDependencyField(cursor, labels.at(9), formatSpaceSeparated(sb.md5sum));
-        appendDependencyField(cursor, labels.at(10), formatSpaceSeparated(sb.md5sumX86_64));
-        appendDependencyField(cursor, labels.at(11), formatSpaceSeparated(sb.required));
-
-        if (!sb.shortDesc.trimmed().isEmpty()) {
-            if (!infoText->document()->isEmpty()) {
-                cursor.insertBlock();
-                cursor.setBlockFormat(fieldFormat);
-            }
-
-            cursor.setCharFormat(boldFormat);
-            cursor.insertText(tr("Short Description") + ":");
-            cursor.setBlockFormat(descFormat);
-            cursor.insertText(QString(QChar::LineSeparator));
-            cursor.setCharFormat(normalFormat);
-            cursor.insertText(sb.shortDesc.trimmed());
-        }
-
-        selectedPkgName = name;
-        selectedPkgVersion = !sb.installedVersion.isEmpty() ? sb.installedVersion : version;
-        selectedPkgInstalled = isInstalled;
-
-        if (activeFileSignature != (selectedPkgName + u'-' + selectedPkgVersion))
-            activeFileSignature.clear();
-
-        if (detailsTab->currentIndex() == 1) {
-            updateFileList();
-        } else {
-            fileModel->setStringList({});
-            detailsTab->setTabText(1, tr("Files"));
-        }
-        return;
-    }
-
-    auto info = packagesManager->getPackageInfo(repoName, name, version);
-    Debug::msg("Selected package target", "RepositoryTab", {DColor::Cyan, QString("%1-%2").arg(name, version)});
-
-    if (info.name.isEmpty() && isInstalled && !repoName.isEmpty())
-        info = packagesManager->getPackageInfo({}, name, version);
-
-    const QString detailedDesc = info.detailedDesc;
-    const QString comp = info.compressedSize;
-    const QString uncomp = info.uncompressedSize;
-    const QString required = info.required;
-    const QString conflicts = info.conflicts;
-    const QString suggests = info.suggests;
-    const QString mirrorUrl = mirrorMap.value(repoName, QString{});
-    const ChecksumEntry pkgEntry = packagesManager->getChecksumEntry(repoName, name, version, FileFormat::Package);
-    const ChecksumEntry ascEntry = packagesManager->getChecksumEntry(repoName, name, version, FileFormat::Asc);
-
-    infoText->clear();
-    const QFontMetrics metrics(infoText->font());
-    int maxLabelWidth = 0;
-
-    const QStringList labels = {
-        tr("Package Name") + ":",
-        tr("Package Version") + ":",
-        tr("Package Repository") + ":",
-        tr("Mirror URL") + ":",
-        tr("Package Size") + ":",
-        tr("Installed Package Size") + ":",
-        tr("Package MD5") + ":",
-        tr("Signature MD5") + ":",
-        tr("Repository Path") + ":",
-        tr("Package Required") + ":",
-        tr("Package Conflicts") + ":",
-        tr("Package Suggests") + ":"
-    };
-
-    for (const QString &label: labels) {
-        if (const int width = metrics.horizontalAdvance(label); width > maxLabelWidth)
-            maxLabelWidth = width;
-    }
-
-    const int tabPosition = maxLabelWidth + 20;
-    QList<QTextOption::Tab> tabs;
-    tabs.append(QTextOption::Tab(tabPosition, QTextOption::LeftTab));
-
-    fieldFormat.setTabPositions(tabs);
-    depMidFormat.setLeftMargin(tabPosition);
-    depLastFormat.setLeftMargin(tabPosition);
-
-    QTextCursor cursor(infoText->textCursor());
-    cursor.setBlockFormat(fieldFormat);
-
-    appendField(cursor, labels.at(0), name);
-    appendField(cursor, labels.at(1), version);
-    appendField(cursor, labels.at(2), repoName);
-    appendField(cursor, labels.at(3), mirrorUrl);
-    appendField(cursor, labels.at(4), comp);
-    appendField(cursor, labels.at(5), uncomp);
-    appendField(cursor, labels.at(6), pkgEntry.md5);
-    appendField(cursor, labels.at(7), ascEntry.md5);
-    appendField(cursor, labels.at(8), pkgEntry.relativePath);
-    appendDependencyField(cursor, labels.at(9), required);
-    appendDependencyField(cursor, labels.at(10), conflicts);
-    appendDependencyField(cursor, labels.at(11), suggests);
-
-    if (!detailedDesc.trimmed().isEmpty()) {
-        if (!infoText->document()->isEmpty()) {
-            cursor.insertBlock();
-            cursor.setBlockFormat(fieldFormat);
-        }
-
-        cursor.setCharFormat(boldFormat);
-        cursor.insertText(tr("Package Description") + ":");
-        cursor.setBlockFormat(descFormat);
-        cursor.insertText(QString(QChar::LineSeparator));
-        cursor.setCharFormat(normalFormat);
-
-        QString flatDesc = detailedDesc;
-        flatDesc.replace(QStringLiteral("\r\n"), QString(QChar::LineSeparator));
-        flatDesc.replace(QStringLiteral("\n"), QString(QChar::LineSeparator));
-        cursor.insertText(flatDesc);
-    }
-
-    selectedPkgName = name;
-    selectedPkgVersion = version;
-    selectedPkgInstalled = isInstalled;
-
-    if (activeFileSignature != (name + u'-' + version))
-        activeFileSignature.clear();
-
-    if (detailsTab->currentIndex() == 1) {
-        updateFileList();
-    } else {
-        fileModel->setStringList({});
-        detailsTab->setTabText(1, tr("Files"));
-    }
-}
-
-/**
- * @brief Appends a single "label \t value" field as a new block in the info panel.
- * @param cursor Cursor positioned at the end of infoText's document; advanced past the inserted block.
- * @param label Bold field name shown before the tab stop (e.g. "Package Name:").
- * @param value Plain-text value shown after the tab stop; the field is skipped when this is blank.
- */
-void RepositoryTab::appendField(QTextCursor cursor, const QString &label, const QString &value) const {
-    if (value.trimmed().isEmpty()) return;
-
-    if (!infoText->document()->isEmpty()) {
-        cursor.insertBlock();
-        cursor.setBlockFormat(fieldFormat);
-    }
-
-    cursor.setCharFormat(boldFormat);
-    cursor.insertText(label);
-    cursor.setCharFormat(normalFormat);
-    cursor.insertText(QStringLiteral("\t") + value);
-}
-
-/**
- * @brief Appends a label followed by a comma-separated dependency list.
- * @param cursor Cursor positioned at the end of infoText's document; advanced past the inserted blocks.
- * @param label Bold field name shown before the first dependency (e.g. "Package Required:").
- * @param value Comma-separated list of dependency names; the field is skipped when this is blank.
- */
-void RepositoryTab::appendDependencyField(QTextCursor cursor, const QString &label, const QString &value) const {
-    if (value.trimmed().isEmpty()) return;
-    if (!infoText->document()->isEmpty())
-        cursor.insertBlock();
-
-    cursor.setBlockFormat(fieldFormat);
-    cursor.setCharFormat(boldFormat);
-    cursor.insertText(label);
-
-    const QStringList depList = value.split(u',', Qt::SkipEmptyParts);
-    cursor.setCharFormat(normalFormat);
-    cursor.insertText(QStringLiteral("\t") + depList.at(0).trimmed());
-
-    if (depList.size() == 1) {
-        cursor.setBlockFormat(fieldFormat);
-    } else {
-        QTextBlockFormat firstDepFormat = fieldFormat;
-        firstDepFormat.setLineHeight(100, QTextBlockFormat::ProportionalHeight);
-        cursor.setBlockFormat(firstDepFormat);
-    }
-
-    for (int i = 1; i < depList.size(); ++i) {
-        cursor.insertBlock();
-
-        if (i == depList.size() - 1)
-            cursor.setBlockFormat(depLastFormat);
-        else
-            cursor.setBlockFormat(depMidFormat);
-
-        cursor.setCharFormat(normalFormat);
-        cursor.insertText(depList.at(i).trimmed());
-    }
+    detailsController->showDetails(packageModel->rowAt(row), this->property("repoName").toString(),
+                                   mirrorMap, isSlackBuild);
 }
 
 /**
@@ -695,7 +438,7 @@ QList<PackageRowData> RepositoryTab::buildSlackBuildTableRows(const QList<SlackB
         row.status = sb.isInstalled ? PkgStatus::Installed : PkgStatus::Available;
         row.isPrioritized = false;
         row.name = sb.name;
-        row.version = sb.isInstalled && !sb.installedVersion.isEmpty() ? sb.installedVersion : sb.version;
+        row.version = (sb.isInstalled && !sb.installedVersion.isEmpty()) ? sb.installedVersion : sb.version;
         row.description = sb.description;
         row.category = sb.category;
         row.repoName = sb.repoName;
@@ -1032,10 +775,19 @@ QList<PendingPkg> RepositoryTab::collectNewInstalls() const {
  * @param pos The local coordinates where the context menu should be displayed.
  */
 void RepositoryTab::showContextMenu(const QPoint &pos) {
-    if (isSlackBuild || packageTable->selectionModel()->selectedRows().isEmpty())
+    if (packageTable->selectionModel()->selectedRows().isEmpty())
         return;
 
     ContextMenu menu(this);
+    if (isSlackBuild) {
+        menu.addAction(buildAction);
+        menu.addAction(updateBuildAction);
+        menu.addAction(rebuildAction);
+        menu.addAction(removeAction);
+        menu.exec(packageTable->viewport()->mapToGlobal(pos));
+        return;
+    }
+
     menu.addAction(installAction);
     menu.addAction(upgradeAction);
     menu.addAction(reinstallAction);
