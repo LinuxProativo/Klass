@@ -93,7 +93,13 @@ Helper::Helper(QObject *parent) : QObject(parent) {
                     bool anyOk = false;
                     for (const QString &part: QString::fromUtf8(payload).trimmed().split(';', Qt::SkipEmptyParts)) {
                         const int sep = static_cast<int>(part.indexOf('='));
-                        if (sep > 0 && Mirrors::enableSlackBuild({part.left(sep), part.mid(sep + 1)}))
+                        if (sep <= 0) continue;
+                        const QString name = part.left(sep);
+                        const QString rest = part.mid(sep + 1);
+                        const int tagSep = static_cast<int>(rest.indexOf('|'));
+                        const QString url = tagSep != -1 ? rest.left(tagSep) : rest;
+                        const QString tag = tagSep != -1 ? rest.mid(tagSep + 1) : QString{};
+                        if (Mirrors::enableSlackBuild({name, url, tag}))
                             anyOk = true;
                     }
                     if (anyOk) clientSocket->write(Protocol::SLACKBUILD_REPOS_ENABLED + Protocol::SEP);

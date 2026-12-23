@@ -57,7 +57,7 @@ void HelperUtils::performUpdate(QLocalSocket *socket, const bool resume) {
     if (const QString sbUrl = Mirrors::activeSlackBuild(); !sbUrl.isEmpty())
         repos.append({SLACKBUILD_OFFICIAL, sbUrl, KLASS_SLACKBUILDS_DB, true});
 
-    for (const auto &[name, url]: Mirrors::listActiveSlackBuilds())
+    for (const auto &[name, url, tag]: Mirrors::listActiveSlackBuilds())
         repos.append({name, url, KLASS_SLACKBUILDS_DB, true});
 
     AdminConfigManager adminConfig;
