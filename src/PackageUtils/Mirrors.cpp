@@ -131,17 +131,23 @@ bool Mirrors::setActiveSlackBuild(const QString &url) {
 
 /**
  * @brief Returns all active third-party SlackBuild repository entries from klass.conf.
- * @return List of active third-party SlackBuild repositories.
+ * @return List of active third-party SlackBuild repositories with optional build tags.
  */
-QList<Mirrors::MirrorPlusEntry> Mirrors::listActiveSlackBuilds() {
+QList<Mirrors::SlackBuildRepoEntry> Mirrors::listActiveSlackBuilds() {
     const QStringList lines = RepoUtils::readConf();
-    QList<MirrorPlusEntry> result;
+    QList<SlackBuildRepoEntry> result;
 
     static const QRegularExpression re(R"(^SLACKBUILD_THIRD\['([^']+)'\]\s*=\s*(.+)$)");
 
     for (const QString &line: lines) {
-        if (const QRegularExpressionMatch m = re.match(line.trimmed()); m.hasMatch())
-            result.append({m.captured(1), m.captured(2).trimmed()});
+        if (const QRegularExpressionMatch m = re.match(line.trimmed()); m.hasMatch()) {
+            const QString val = m.captured(2).trimmed();
+            if (const int sep = static_cast<int>(val.indexOf(u'|')); sep != -1) {
+                result.append({m.captured(1), val.left(sep).trimmed(), val.mid(sep + 1).trimmed()});
+            } else {
+                result.append({m.captured(1), val, {}});
+            }
+        }
     }
 
     return result;
@@ -149,12 +155,16 @@ QList<Mirrors::MirrorPlusEntry> Mirrors::listActiveSlackBuilds() {
 
 /**
  * @brief Enables or updates a third-party SlackBuild repository entry under '# SlackBuilds' in klass.conf.
- * @param entry Repository name and URL to persist.
+ * @param entry Repository name, URL, and optional build tag to persist.
  * @return True on success.
  */
-bool Mirrors::enableSlackBuild(const MirrorPlusEntry &entry) {
+bool Mirrors::enableSlackBuild(const SlackBuildRepoEntry &entry) {
     const QString targetKey = QStringLiteral("SLACKBUILD_THIRD['") + entry.name + QStringLiteral("']");
-    const QString activeLine = targetKey + QLatin1Char('=') + entry.url;
+    const QString cleanTag = entry.tag.trimmed();
+    const QString val = cleanTag.isEmpty()
+                            ? entry.url.trimmed()
+                            : QStringLiteral("%1|%2").arg(entry.url.trimmed(), cleanTag);
+    const QString activeLine = targetKey + QLatin1Char('=') + val;
     return RepoUtils::setConfigValue(SLACKBUILD_HEADER, targetKey, activeLine);
 }
 
@@ -324,8 +334,8 @@ bool Mirrors::isUpdateRequired(const std::function<bool()> &cancelCheck) {
         repos.append({SLACK_OFICIAL, url, KLASS_DATABASE});
 
     if (!sm.checkOnlyOfficialUpdates()) {
-        for (const auto &entry: listActive())
-            repos.append({entry.name, entry.url, KLASS_DATABASE});
+        for (const auto &[name, url, tag]: listActiveSlackBuilds())
+            repos.append({name, url, KLASS_SLACKBUILDS_DB});
     }
 
     if (const QString sbUrl = activeSlackBuild(); !sbUrl.isEmpty())

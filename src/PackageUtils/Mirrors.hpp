@@ -54,6 +54,16 @@ public:
         QString url{};
     };
 
+    /**
+     * @struct SlackBuildRepoEntry
+     * @brief Represents a configured SlackBuild repository with an optional build tag.
+     */
+    struct SlackBuildRepoEntry {
+        QString name{};
+        QString url{};
+        QString tag{};
+    };
+
     static QList<MirrorEntry> listAll();
 
     static MirrorEntry activeOne();
@@ -64,9 +74,9 @@ public:
 
     static bool setActiveSlackBuild(const QString &url);
 
-    static QList<MirrorPlusEntry> listActiveSlackBuilds();
+    static QList<SlackBuildRepoEntry> listActiveSlackBuilds();
 
-    static bool enableSlackBuild(const MirrorPlusEntry &entry);
+    static bool enableSlackBuild(const SlackBuildRepoEntry &entry);
 
     static bool disableSlackBuild(const QString &name);
 
