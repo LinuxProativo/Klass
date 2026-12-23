@@ -324,6 +324,9 @@ void Klass::onSelectUpdates() {
 
     for (int i = 0; i < tabWidget->count(); ++i) {
         if (const auto *tab = qobject_cast<RepositoryTab *>(tabWidget->widget(i))) {
+            if (tab->isSlackBuildTab())
+                continue;
+
             const QString repoName = tab->property("repoName").toString();
             if (officialOnly && repoName != ALL_REPOSITORIES && !SlackUtils::isOfficialRepo(repoName))
                 continue;
@@ -557,7 +560,7 @@ bool Klass::requestSafeQuit() {
 }
 
 /**
- * @brief Asynchronously loads packages and populates repository tabs sequentially, one tab at a time.
+ * @brief Asynchronously loads packages and SlackBuilds and populates repository tabs sequentially.
  * @param reloadPackages True to reload database and local packages from disk inside the worker thread.
  */
 void Klass::loadRepositoryTabs(const bool reloadPackages) {
@@ -831,6 +834,54 @@ void Klass::loadRepositoryTabs(const bool reloadPackages) {
             queueTab(SLACK_OTHERS, tr("Others"), false, pointersByTab.take(SLACK_OTHERS));
             pointersByTab.clear();
 
+            const auto &sbMap = packagesManager->getAvailableSlackBuilds();
+            if (!sbMap.isEmpty()) {
+                QMap<QString, QString> sbMirrorMap;
+                for (auto it = sbMap.cbegin(); it != sbMap.cend(); ++it)
+                    sbMirrorMap.insert(it.key(), it.value().mirrorUrl);
+
+                QStringList sortedSbRepos = sbMap.keys();
+                std::ranges::sort(sortedSbRepos, [](const QString &a, const QString &b) {
+                    if (a == SLACKBUILD_OFFICIAL && b != SLACKBUILD_OFFICIAL) return true;
+                    if (b == SLACKBUILD_OFFICIAL && a != SLACKBUILD_OFFICIAL) return false;
+                    return a.compare(b, Qt::CaseInsensitive) < 0;
+                });
+
+                for (const QString &sbRepoName: std::as_const(sortedSbRepos)) {
+                    if (isCancelled())
+                        return;
+
+                    const SlackBuildRepoData &sbData = sbMap.value(sbRepoName);
+                    if (sbData.slackBuilds.isEmpty())
+                        continue;
+
+                    QStringList sortedCats;
+                    QList<PackageRowData> rows = RepositoryTab::buildSlackBuildTableRows(
+                        sbData.slackBuilds,
+                        sbData.hasCategories ? &sortedCats : nullptr);
+
+                    if (isCancelled())
+                        return;
+
+                    QueuedTabData tabData;
+                    tabData.repoKey = sbRepoName;
+                    tabData.tabTitle = sbRepoName;
+                    tabData.hasCategories = sbData.hasCategories;
+                    tabData.attachTestingEnabled = false;
+                    tabData.isSlackBuild = true;
+                    tabData.mirrorMap = sbMirrorMap;
+                    tabData.rows = std::move(rows);
+                    tabData.sortedCategories = std::move(sortedCats);
+
+                    QMetaObject::invokeMethod(
+                        this,
+                        [this, gen, tabData = std::move(tabData)]() mutable {
+                            enqueuePreparedTab(gen, std::move(tabData));
+                        },
+                        Qt::QueuedConnection);
+                }
+            }
+
             if (reloadPackages && !isCancelled()) {
                 auto checksums = Packages::loadAllChecksums(repoMap.keys(), cancelFlag.get());
                 Utils::releaseFreeMemory();
@@ -889,12 +940,13 @@ void Klass::startNextQueuedTab() {
     const quint64 gen = loadGeneration;
     batchInProgress = true;
 
-    auto *tab = new RepositoryTab(tabWidget, data.hasCategories, packagesManager);
+    auto *tab = new RepositoryTab(tabWidget, data.hasCategories, packagesManager, data.isSlackBuild);
     tab->setProperty("repoName", data.repoKey);
     tab->setProperty("attachTesting", data.attachTestingEnabled);
     tab->setMirrorMap(data.mirrorMap);
     tab->setRuleStatuses(data.ruleStatuses);
-    tab->setGlobalPackages(&globalByName);
+    if (!data.isSlackBuild)
+        tab->setGlobalPackages(&globalByName);
     connectTabSignals(tab);
 
     connect(tab, &RepositoryTab::batchLoadingFinished, this, [this, gen] {
@@ -1100,24 +1152,24 @@ void Klass::handleVerificationAlert(const QString &alertType, const QString &rep
         QString message;
         if (alertType == QLatin1String("CHECKSUM_SIG_ERROR")) {
             message = tr("Verification of CHECKSUMS signature failed for repository '%1' (%2).\n\n"
-                         "Choose what you want to do:")
-                      .arg(repo, detail);
+                        "Choose what you want to do:")
+                    .arg(repo, detail);
         } else if (alertType == QLatin1String("MISSING_CHECKSUM_FILE")) {
             message = tr("No CHECKSUMS.md5 file was found in repository '%1'.\n\n"
-                         "If you still want to use this repository, you can disable verification or remove it:")
-                      .arg(repo);
+                        "If you still want to use this repository, you can disable verification or remove it:")
+                    .arg(repo);
         } else if (alertType == QLatin1String("MISSING_PKG_ASC")) {
             message = tr("No OpenPGP signature (.asc) was found for package '%1' in repository '%2'.\n\n"
-                         "Choose what you want to do:")
-                      .arg(detail, repo);
+                        "Choose what you want to do:")
+                    .arg(detail, repo);
         } else if (alertType == QLatin1String("MISSING_PKG_CHECKSUM")) {
             message = tr("No checksum was found for package '%1' in repository '%2'.\n\n"
-                         "If you still want to use this package anyway, you can disable verification or remove the repository:")
-                      .arg(detail, repo);
+                        "If you still want to use this package anyway, you can disable verification or remove the repository:")
+                    .arg(detail, repo);
         } else if (alertType == QLatin1String("PKG_SIG_ERROR")) {
             message = tr("OpenPGP signature verification failed for package '%1' in repository '%2'.\n\n"
-                         "Choose what you want to do:")
-                      .arg(detail, repo);
+                        "Choose what you want to do:")
+                    .arg(detail, repo);
         } else {
             return;
         }
@@ -1262,7 +1314,7 @@ void Klass::handleSlackBuildMirrorChangeRequested(const QString &url) {
  * @brief Handles a request to enable third-party SlackBuild repositories.
  * @param entries List of third-party SlackBuild entries to add/update.
  */
-void Klass::handleSlackBuildReposEnable(const QList<Mirrors::MirrorPlusEntry> &entries) {
+void Klass::handleSlackBuildReposEnable(const QList<Mirrors::SlackBuildRepoEntry> &entries) {
     pendingSlackBuildEnable = entries;
     helper->setupHelper(PendingAction::EnableSlackBuildRepo);
 }
@@ -1411,8 +1463,11 @@ void Klass::onHelperReady() {
         hasPendingSlackBuildUrl = false;
     } else if (pending == PendingAction::EnableSlackBuildRepo && !pendingSlackBuildEnable.isEmpty()) {
         QStringList parts;
-        for (const auto &[name, url]: pendingSlackBuildEnable)
-            parts << name + "=" + url;
+        for (const auto &[name, url, tag]: pendingSlackBuildEnable) {
+            parts << (tag.isEmpty()
+                          ? name + QLatin1Char('=') + url
+                          : name + QLatin1Char('=') + url + QLatin1Char('|') + tag);
+        }
         helper->socket()->write(Protocol::ENABLE_SLACKBUILD_REPOS + parts.join(';').toUtf8() + Protocol::SEP);
         pendingSlackBuildEnable.clear();
     } else if (pending == PendingAction::DisableSlackBuildRepo && !pendingSlackBuildDisable.isEmpty()) {

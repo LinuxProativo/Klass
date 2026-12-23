@@ -139,7 +139,7 @@ private:
 
     void handleSlackBuildMirrorChangeRequested(const QString &url);
 
-    void handleSlackBuildReposEnable(const QList<Mirrors::MirrorPlusEntry> &entries);
+    void handleSlackBuildReposEnable(const QList<Mirrors::SlackBuildRepoEntry> &entries);
 
     void handleSlackBuildReposRemoved(const QStringList &names);
 
@@ -211,7 +211,8 @@ private:
     QList<PendingPkg> pendingInstalls{}, pendingReinstalls{}, pendingRemoves{}, pendingUpdates{};
     QList<const PkgInfo *> allPackages{};
     QList<QueuedTabData> queuedTabs{};
-    QList<Mirrors::MirrorPlusEntry> pendingRepoEnable{}, pendingSlackBuildEnable{};
+    QList<Mirrors::MirrorPlusEntry> pendingRepoEnable{};
+    QList<Mirrors::SlackBuildRepoEntry> pendingSlackBuildEnable{};
     QList<NewConfigFileItem> pendingNewConfigFiles{};
     QList<RuleEntry> pendingRules{};
     QStringList pendingRepoDisable{}, pendingSlackBuildDisable{}, cachedRepos{};
