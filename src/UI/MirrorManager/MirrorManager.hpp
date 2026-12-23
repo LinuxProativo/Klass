@@ -53,7 +53,7 @@ signals:
 
     void slackBuildMirrorChangeRequested(const QString &url);
 
-    void slackBuildReposEnable(const QList<Mirrors::MirrorPlusEntry> &entries);
+    void slackBuildReposEnable(const QList<Mirrors::SlackBuildRepoEntry> &entries);
 
     void slackBuildReposRemoved(const QStringList &names);
 

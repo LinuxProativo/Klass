@@ -134,11 +134,14 @@ MirrorManager::MirrorManager(QWidget *parent) : Dialog(parent) {
     connect(btnRemoveSlackBuild, &QPushButton::clicked, this, &MirrorManager::onRemoveSlackBuildClicked);
 
     sbModel = new QStandardItemModel(this);
-    sbModel->setHorizontalHeaderLabels({tr("Repository"), tr("URL")});
+    sbModel->setHorizontalHeaderLabels({tr("Repository"), tr("URL"), tr("Tag")});
 
     slackBuildList = new TableView(slackBuildsTab);
     slackBuildList->setModel(sbModel);
     slackBuildList->horizontalHeader()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
+    slackBuildList->horizontalHeader()->setSectionResizeMode(1, QHeaderView::Stretch);
+    slackBuildList->horizontalHeader()->setSectionResizeMode(2, QHeaderView::ResizeToContents);
+    slackBuildList->horizontalHeader()->setStretchLastSection(false);
     connect(slackBuildList->selectionModel(), &QItemSelectionModel::selectionChanged, this,
             &MirrorManager::updateSelectionButtons);
 
@@ -241,8 +244,11 @@ void MirrorManager::populate() const {
     officialSlackBuild->setText(Mirrors::activeSlackBuild());
 
     sbModel->setRowCount(0);
-    for (const Mirrors::MirrorPlusEntry &entry: Mirrors::listActiveSlackBuilds())
-        sbModel->appendRow({new QStandardItem(entry.name), new QStandardItem(entry.url)});
+    for (const auto &entry: Mirrors::listActiveSlackBuilds()) {
+        auto *tagItem = new QStandardItem(entry.tag.isEmpty() ? QStringLiteral("-") : entry.tag); // NOLINT
+        tagItem->setTextAlignment(Qt::AlignCenter);
+        sbModel->appendRow({new QStandardItem(entry.name), new QStandardItem(entry.url), tagItem});
+    }
 }
 
 /**
@@ -334,7 +340,7 @@ void MirrorManager::onChangeSlackBuildClicked() {
  */
 void MirrorManager::onAddSlackBuildClicked() {
     if (CustomRepoDialog dialog(Mode::ThirdPartySlackBuild, this); dialog.exec() == Accepted)
-        emit slackBuildReposEnable({{dialog.name(), dialog.url()}});
+        emit slackBuildReposEnable({{dialog.name(), dialog.url(), dialog.tag()}});
 }
 
 /**
