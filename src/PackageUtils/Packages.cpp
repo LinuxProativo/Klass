@@ -1,8 +1,11 @@
 /**
  * @file Packages.cpp
- * @brief Implementation of the Packages class for managing remote and local Slackware packages.
+ * @brief Implementation of the Packages class for managing remote and local Slackware packages and SlackBuilds.
  */
 
+#include <QDir>
+#include <QDirIterator>
+#include <QFile>
 #include <QtConcurrent>
 
 #include <Debug.hpp>
@@ -13,6 +16,18 @@
 #include <Utils.hpp>
 
 namespace {
+    /**
+     * @brief Extracts the upstream version segment from a Slackware "version-arch-build" string.
+     * @param fullVer Full version string (e.g. "4.17-x86_64-1_SBo").
+     * @return Upstream version view (e.g. "4.17"), or empty if malformed.
+     */
+    QStringView extractUpstreamVersion(const QString &fullVer) {
+        const QStringView view(fullVer);
+        const qsizetype lastDash = view.lastIndexOf(u'-');
+        const qsizetype archDash = lastDash > 0 ? view.lastIndexOf(u'-', lastDash - 1) : -1;
+        return archDash > 0 ? view.left(archDash) : QStringView{};
+    }
+
     /**
      * @brief Parses an isolated slice of the in-memory PACKAGES.TXT buffer concurrently.
      * @param data Pointer to the beginning of the contiguous buffer.
@@ -118,6 +133,122 @@ namespace {
                 } else if (captureDesc && lineView.isEmpty()) {
                     captureDesc = false;
                 }
+            }
+        }
+
+        finalizeCurrent();
+        return list;
+    }
+
+    /**
+     * @brief Parses an isolated slice of the in-memory SLACKBUILDS.TXT buffer concurrently.
+     * @param data Pointer to the beginning of the contiguous buffer.
+     * @param start Zero-based start offset of this slice.
+     * @param end Zero-based end offset of this slice.
+     * @param repoName Name of the SlackBuild repository assigned to parsed entries.
+     * @param localPkgVersions Map of locally installed package names to their versions.
+     * @param outHasCats Output boolean flag set to true if a category is detected.
+     * @param cancel Optional atomic cancellation flag.
+     * @return List of parsed SlackBuildInfo instances belonging to this chunk.
+     */
+    QList<SlackBuildInfo> parseSlackBuildChunk(const char *data, const qsizetype start, const qsizetype end,
+                                               const QString &repoName,
+                                               const QHash<QString, QString> &localPkgVersions,
+                                               bool &outHasCats,
+                                               const std::atomic<bool> *cancel) {
+        QList<SlackBuildInfo> list;
+        list.reserve(1024);
+
+        SlackBuildInfo currentSb;
+        bool processItem = false;
+
+        auto toString = [](const QByteArrayView view) {
+            return QString::fromUtf8(view.constData(), view.size());
+        };
+
+        auto finalizeCurrent = [&] {
+            if (!processItem) return;
+
+            if (currentSb.category.isEmpty())
+                currentSb.category = QStringLiteral("SlackBuilds");
+            else
+                outHasCats = true;
+
+            currentSb.repoName = repoName;
+
+            if (const auto it = localPkgVersions.constFind(currentSb.name); it != localPkgVersions.constEnd()) {
+                if (extractUpstreamVersion(it.value()) == currentSb.version) {
+                    currentSb.isInstalled = true;
+                    currentSb.installedVersion = it.value();
+                }
+            }
+
+            list.append(std::move(currentSb));
+        };
+
+        qsizetype pos = start;
+        while (pos < end) {
+            if (cancel && cancel->load(std::memory_order_relaxed))
+                return {};
+
+            const char *lineStart = data + pos;
+            const auto *newLine = static_cast<const char *>(std::memchr(lineStart, '\n', end - pos));
+            const qsizetype lineLen = newLine ? static_cast<qsizetype>(newLine - lineStart) : (end - pos);
+            pos += lineLen + 1;
+
+            QByteArrayView lineView(lineStart, lineLen);
+            lineView = lineView.trimmed();
+
+            if (lineView.startsWith("SLACKBUILD NAME:")) {
+                finalizeCurrent();
+                currentSb = SlackBuildInfo();
+                currentSb.name = toString(lineView.mid(16).trimmed());
+                processItem = !currentSb.name.isEmpty();
+                continue;
+            }
+
+            if (!processItem || lineView.isEmpty())
+                continue;
+
+            if (lineView.startsWith("SLACKBUILD LOCATION:")) {
+                const QString loc = toString(lineView.mid(20).trimmed());
+                currentSb.location = loc;
+
+                QString cleanLoc = loc;
+                if (cleanLoc.startsWith(QLatin1String("./")))
+                    cleanLoc = cleanLoc.mid(2);
+                while (cleanLoc.endsWith(u'/'))
+                    cleanLoc.chop(1);
+
+                const int slashIdx = static_cast<int>(cleanLoc.indexOf(u'/'));
+                const QString cat = slashIdx != -1 ? cleanLoc.left(slashIdx) : QString{};
+                currentSb.category = (cat.isEmpty() || cat == u"." || cat == u"..")
+                                         ? QStringLiteral("SlackBuilds")
+                                         : cat;
+            } else if (lineView.startsWith("SLACKBUILD FILES:")) {
+                currentSb.files = toString(lineView.mid(17).trimmed());
+            } else if (lineView.startsWith("SLACKBUILD VERSION:")) {
+                currentSb.version = toString(lineView.mid(19).trimmed());
+            } else if (lineView.startsWith("SLACKBUILD DOWNLOAD:")) {
+                currentSb.download = toString(lineView.mid(20).trimmed());
+            } else if (lineView.startsWith("SLACKBUILD DOWNLOAD_x86_64:")) {
+                currentSb.downloadX86_64 = toString(lineView.mid(27).trimmed());
+            } else if (lineView.startsWith("SLACKBUILD MD5SUM:")) {
+                currentSb.md5sum = toString(lineView.mid(18).trimmed());
+            } else if (lineView.startsWith("SLACKBUILD MD5SUM_x86_64:")) {
+                currentSb.md5sumX86_64 = toString(lineView.mid(25).trimmed());
+            } else if (lineView.startsWith("SLACKBUILD REQUIRES:")) {
+                currentSb.required = toString(lineView.mid(20).trimmed());
+            } else if (lineView.startsWith("SLACKBUILD SHORT DESCRIPTION:")) {
+                const QString shortDesc = toString(lineView.mid(29).trimmed());
+                currentSb.shortDesc = shortDesc;
+
+                const int openParen = static_cast<int>(shortDesc.indexOf(u'('));
+                const int closeParen = static_cast<int>(shortDesc.lastIndexOf(u')'));
+                if (openParen != -1 && closeParen > openParen)
+                    currentSb.description = shortDesc.mid(openParen + 1, closeParen - openParen - 1).trimmed();
+                else
+                    currentSb.description = shortDesc;
             }
         }
 
@@ -304,6 +435,25 @@ PkgInfo Packages::getPackageInfo(const QString &repo, const QString &package, co
 }
 
 /**
+ * @brief Instantly accesses metadata for a specific SlackBuild from RAM.
+ * @param repo Name of the SlackBuild repository.
+ * @param name SlackBuild name.
+ * @param version SlackBuild version string.
+ * @return Structure containing SlackBuild metadata or empty fields if not matched.
+ */
+SlackBuildInfo Packages::getSlackBuildInfo(const QString &repo, const QString &name, const QString &version) const {
+    if (!repo.isEmpty()) {
+        if (const auto it = slackBuildCache.constFind(repo); it != slackBuildCache.constEnd()) {
+            for (const auto &sb: it.value().slackBuilds) {
+                if (sb.name == name && sb.version == version)
+                    return sb;
+            }
+        }
+    }
+    return SlackBuildInfo{};
+}
+
+/**
  * @brief Parses CHECKSUMS.md5(.gz) for all specified repositories into a hash table.
  * @param repoNames List of repository directory names under KLASS_DATABASE.
  * @param cancel Optional atomic cancellation flag.
@@ -326,12 +476,13 @@ QHash<QString, QHash<QString, ChecksumEntry> > Packages::loadAllChecksums(
 }
 
 /**
- * @brief Scans and retrieves available packages from local system and active repositories.
+ * @brief Scans and retrieves available packages and SlackBuilds from local system and active repositories.
  * @param withChecksums True to also parse CHECKSUMS.md5(.gz) synchronously; false to defer it.
  * @param cancel Optional atomic cancellation flag.
  */
 void Packages::loadPackages(const bool withChecksums, const std::atomic<bool> *cancel) {
     availableCache.clear();
+    slackBuildCache.clear();
     checksumCache.clear();
     orphanCache.clear();
     installedNamesCache.clear();
@@ -413,6 +564,40 @@ void Packages::loadPackages(const bool withChecksums, const std::atomic<bool> *c
         }
     } else {
         Debug::msg("Base Directory not Found", "Packages", {KLASS_DATABASE, DColor::LightRed});
+    }
+
+    if (QDir(KLASS_SLACKBUILDS_DB).exists()) {
+        QMap<QString, QString> sbMirrorMap;
+        if (const QString sbUrl = Mirrors::activeSlackBuild(); !sbUrl.isEmpty())
+            sbMirrorMap.insert(SLACKBUILD_OFFICIAL, sbUrl);
+
+        for (const auto &entry: Mirrors::listActiveSlackBuilds())
+            sbMirrorMap.insert(entry.name, entry.url);
+
+        QDirIterator itSb(KLASS_SLACKBUILDS_DB, QDir::Dirs | QDir::NoDotAndDotDot, QDirIterator::NoIteratorFlags);
+
+        while (itSb.hasNext()) {
+            if (cancel && cancel->load(std::memory_order_relaxed))
+                return;
+
+            itSb.next();
+            const QString repoName = itSb.fileName();
+            if (!sbMirrorMap.contains(repoName))
+                continue;
+
+            const QString repoPath = itSb.filePath() + u'/';
+            QList<SlackBuildInfo> sbList;
+            bool hasCats{false};
+            parseRepoSlackBuilds(repoPath, repoName, localPkgVersions, sbList, hasCats, cancel);
+
+            if (cancel && cancel->load(std::memory_order_relaxed))
+                return;
+
+            if (sbList.isEmpty())
+                continue;
+
+            slackBuildCache.insert(repoName, {hasCats, sbMirrorMap.value(repoName), std::move(sbList)});
+        }
     }
 
     orphanCache.reserve(qMax(0, localPkgPaths.size() - packagesFoundInRepos.size()));
@@ -612,5 +797,101 @@ void Packages::parseRepoPackages(const QString &repoPath, const QString &repoNam
         }
 
         packageList.append(std::move(res.pkgs));
+    }
+}
+
+/**
+ * @brief Concurrent Map-Reduce parser that partitions SLACKBUILDS.TXT into chunk boundaries across CPU cores.
+ * @param repoPath Absolute filesystem path to the SlackBuild repository directory.
+ * @param repoName Repository identifier assigned to each parsed SlackBuild.
+ * @param localPkgVersions Map of locally installed package names to their version strings.
+ * @param sbList Output list receiving the parsed SlackBuildInfo entries.
+ * @param outHasCats Output flag set to true if at least one SlackBuild defines a category.
+ * @param cancel Optional atomic cancellation flag to abort parsing early.
+ */
+void Packages::parseRepoSlackBuilds(const QString &repoPath, const QString &repoName,
+                                    const QHash<QString, QString> &localPkgVersions,
+                                    QList<SlackBuildInfo> &sbList, bool &outHasCats,
+                                    const std::atomic<bool> *cancel) {
+    const QString gzPath = repoPath + QStringLiteral("SLACKBUILDS.TXT.gz");
+    const QString txtPath = repoPath + QStringLiteral("SLACKBUILDS.TXT");
+
+    outHasCats = false;
+    QByteArray content;
+
+    if (QFile::exists(gzPath)) {
+        content = Utils::decompressGzip(gzPath);
+    } else if (QFile file(txtPath); file.open(QIODevice::ReadOnly)) {
+        content = file.readAll();
+    }
+
+    if (content.isEmpty())
+        return;
+
+    const qsizetype totalSize = content.size();
+    const int threadCount = qMax(1, QThread::idealThreadCount());
+
+    if (threadCount <= 1 || totalSize < 65536) {
+        sbList = parseSlackBuildChunk(content.constData(), 0, totalSize, repoName,
+                                      localPkgVersions, outHasCats, cancel);
+        return;
+    }
+
+    struct ChunkBoundary {
+        qsizetype start{0};
+        qsizetype end{0};
+    };
+
+    QVector<ChunkBoundary> boundaries;
+    boundaries.reserve(threadCount);
+
+    const qsizetype step = totalSize / threadCount;
+    qsizetype currentStart = 0;
+
+    for (int i = 0; i < threadCount; ++i) {
+        if (i == threadCount - 1) {
+            boundaries.append({currentStart, totalSize});
+            break;
+        }
+
+        const qsizetype targetEnd = currentStart + step;
+        const qsizetype found = content.indexOf("\nSLACKBUILD NAME:", targetEnd);
+        if (found == -1 || found >= totalSize) {
+            boundaries.append({currentStart, totalSize});
+            break;
+        }
+
+        const qsizetype alignedEnd = found + 1;
+        boundaries.append({currentStart, alignedEnd});
+        currentStart = alignedEnd;
+    }
+
+    struct WorkerResult {
+        QList<SlackBuildInfo> items;
+        bool hasCats{false};
+    };
+
+    QList<QFuture<WorkerResult>> futures;
+    futures.reserve(boundaries.size());
+
+    const char *rawBuf = content.constData();
+
+    for (const auto &b: boundaries) {
+        futures.append(QtConcurrent::run([=, &localPkgVersions, &repoName]() -> WorkerResult {
+            WorkerResult res;
+            res.items = parseSlackBuildChunk(rawBuf, b.start, b.end, repoName,
+                                             localPkgVersions, res.hasCats, cancel);
+            return res;
+        }));
+    }
+
+    sbList.reserve(qBound(64, static_cast<int>(totalSize / 400), 12000));
+
+    for (auto &f: futures) {
+        WorkerResult res = f.result();
+        if (res.hasCats)
+            outHasCats = true;
+
+        sbList.append(std::move(res.items));
     }
 }

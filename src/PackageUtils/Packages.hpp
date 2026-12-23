@@ -44,6 +44,38 @@ struct RepoData {
 };
 
 /**
+ * @struct SlackBuildInfo
+ * @brief Holds metadata parsed from a SLACKBUILDS.TXT index entry.
+ */
+struct SlackBuildInfo {
+    bool isInstalled = false;
+    QString name{};
+    QString version{};
+    QString installedVersion{};
+    QString description{};
+    QString shortDesc{};
+    QString location{};
+    QString category{};
+    QString files{};
+    QString download{};
+    QString downloadX86_64{};
+    QString md5sum{};
+    QString md5sumX86_64{};
+    QString required{};
+    QString repoName{};
+};
+
+/**
+ * @struct SlackBuildRepoData
+ * @brief Stores configuration data and SlackBuild entries for a SlackBuild repository.
+ */
+struct SlackBuildRepoData {
+    bool hasCategories = false;
+    QString mirrorUrl{};
+    QList<SlackBuildInfo> slackBuilds{};
+};
+
+/**
  * @struct ChecksumEntry
  * @brief Holds the resolved MD5 checksum and the original relative path parsed from CHECKSUMS.md5.
  */
@@ -85,11 +117,16 @@ public:
 
     [[nodiscard]] const QMap<QString, RepoData> &getAvailablePackages() const { return availableCache; }
 
+    [[nodiscard]] const QMap<QString, SlackBuildRepoData> &getAvailableSlackBuilds() const { return slackBuildCache; }
+
     [[nodiscard]] const QList<PkgInfo> &getOrphanPackages() const { return orphanCache; }
 
     [[nodiscard]] const QSet<QString> &getInstalledNames() const { return installedNamesCache; }
 
     [[nodiscard]] PkgInfo getPackageInfo(const QString &repo, const QString &package, const QString &version) const;
+
+    [[nodiscard]] SlackBuildInfo getSlackBuildInfo(const QString &repo, const QString &name,
+                                                   const QString &version) const;
 
     static QStringList listPackageFiles(const QString &name, const QString &version);
 
@@ -100,11 +137,16 @@ private:
                                   const QHash<QString, QString> &localPkgVersions, QSet<QString> &packagesFoundInRepos,
                                   QList<PkgInfo> &packageList, bool &outHasCats, const std::atomic<bool> *cancel);
 
+    static void parseRepoSlackBuilds(const QString &repoPath, const QString &repoName,
+                                     const QHash<QString, QString> &localPkgVersions, QList<SlackBuildInfo> &sbList,
+                                     bool &outHasCats, const std::atomic<bool> *cancel);
+
     static QHash<QString, ChecksumEntry> parseRepoChecksums(const QString &repoPath,
                                                             const std::atomic<bool> *cancel = nullptr);
 
     QHash<QString, QHash<QString, ChecksumEntry> > checksumCache{};
     QMap<QString, RepoData> availableCache{};
+    QMap<QString, SlackBuildRepoData> slackBuildCache{};
     QList<PkgInfo> orphanCache{};
     QSet<QString> installedNamesCache{};
 };
