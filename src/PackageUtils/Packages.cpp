@@ -157,17 +157,13 @@ namespace {
     QList<SlackBuildInfo> parseSlackBuildChunk(const char *data, const qsizetype start, const qsizetype end,
                                                const QString &repoName, const QString &expectedTag,
                                                const QHash<QString, QString> &localPkgVersions,
-                                               const QSet<QString> &packagesFoundInRepos, bool &outHasCats,
-                                               const std::atomic<bool> *cancel) {
+                                               const QSet<QString> &packagesFoundInRepos,
+                                               bool &outHasCats, const std::atomic<bool> *cancel) {
         QList<SlackBuildInfo> list;
         list.reserve(1024);
 
         SlackBuildInfo currentSb;
         bool processItem = false;
-
-        auto toString = [](const QByteArrayView view) {
-            return QString::fromUtf8(view.constData(), view.size());
-        };
 
         auto finalizeCurrent = [&] {
             if (!processItem) return;
@@ -218,7 +214,8 @@ namespace {
             if (lineView.startsWith("SLACKBUILD NAME:")) {
                 finalizeCurrent();
                 currentSb = SlackBuildInfo();
-                currentSb.name = toString(lineView.mid(16).trimmed());
+                const QByteArrayView val = lineView.mid(16).trimmed();
+                currentSb.name = QString::fromUtf8(val.constData(), val.size());
                 processItem = !currentSb.name.isEmpty();
                 continue;
             }
@@ -227,7 +224,8 @@ namespace {
                 continue;
 
             if (lineView.startsWith("SLACKBUILD LOCATION:")) {
-                const QString loc = toString(lineView.mid(20).trimmed());
+                const QByteArrayView val = lineView.mid(20).trimmed();
+                const QString loc = QString::fromUtf8(val.constData(), val.size());
                 currentSb.location = loc;
 
                 QString cleanLoc = loc;
@@ -242,21 +240,37 @@ namespace {
                                          ? QStringLiteral("SlackBuilds")
                                          : cat;
             } else if (lineView.startsWith("SLACKBUILD FILES:")) {
-                currentSb.files = toString(lineView.mid(17).trimmed());
+                const QByteArrayView val = lineView.mid(17).trimmed();
+                currentSb.files = QString::fromUtf8(val.constData(), val.size());
             } else if (lineView.startsWith("SLACKBUILD VERSION:")) {
-                currentSb.version = toString(lineView.mid(19).trimmed());
+                const QByteArrayView val = lineView.mid(19).trimmed();
+                currentSb.version = QString::fromUtf8(val.constData(), val.size());
             } else if (lineView.startsWith("SLACKBUILD DOWNLOAD:")) {
-                currentSb.download = toString(lineView.mid(20).trimmed());
+                if (const QByteArrayView val = lineView.mid(20).trimmed();
+                    val.compare(QByteArrayView("UNSUPPORTED"), Qt::CaseInsensitive) != 0) {
+                    currentSb.download = QString::fromUtf8(val.constData(), val.size());
+                    }
             } else if (lineView.startsWith("SLACKBUILD DOWNLOAD_x86_64:")) {
-                currentSb.downloadX86_64 = toString(lineView.mid(27).trimmed());
+                if (const QByteArrayView val = lineView.mid(27).trimmed();
+                    val.compare(QByteArrayView("UNSUPPORTED"), Qt::CaseInsensitive) != 0) {
+                    currentSb.downloadX86_64 = QString::fromUtf8(val.constData(), val.size());
+                    }
             } else if (lineView.startsWith("SLACKBUILD MD5SUM:")) {
-                currentSb.md5sum = toString(lineView.mid(18).trimmed());
+                if (const QByteArrayView val = lineView.mid(18).trimmed();
+                    val.compare(QByteArrayView("UNSUPPORTED"), Qt::CaseInsensitive) != 0) {
+                    currentSb.md5sum = QString::fromUtf8(val.constData(), val.size());
+                    }
             } else if (lineView.startsWith("SLACKBUILD MD5SUM_x86_64:")) {
-                currentSb.md5sumX86_64 = toString(lineView.mid(25).trimmed());
+                if (const QByteArrayView val = lineView.mid(25).trimmed();
+                    val.compare(QByteArrayView("UNSUPPORTED"), Qt::CaseInsensitive) != 0) {
+                    currentSb.md5sumX86_64 = QString::fromUtf8(val.constData(), val.size());
+                    }
             } else if (lineView.startsWith("SLACKBUILD REQUIRES:")) {
-                currentSb.required = toString(lineView.mid(20).trimmed());
+                const QByteArrayView val = lineView.mid(20).trimmed();
+                currentSb.required = QString::fromUtf8(val.constData(), val.size());
             } else if (lineView.startsWith("SLACKBUILD SHORT DESCRIPTION:")) {
-                const QString shortDesc = toString(lineView.mid(29).trimmed());
+                const QByteArrayView val = lineView.mid(29).trimmed();
+                const QString shortDesc = QString::fromUtf8(val.constData(), val.size());
                 currentSb.shortDesc = shortDesc;
 
                 const int openParen = static_cast<int>(shortDesc.indexOf(u'('));
