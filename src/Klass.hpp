@@ -37,6 +37,7 @@ struct QueuedTabData {
     QString tabTitle{};
     bool hasCategories{false};
     bool attachTestingEnabled{false};
+    bool isSlackBuild{false};
     QMap<QString, QString> mirrorMap{};
     QHash<PkgKey, RuleSt> ruleStatuses{};
     QList<PackageRowData> rows{};
