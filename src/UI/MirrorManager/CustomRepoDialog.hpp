@@ -42,12 +42,14 @@ public:
 
     [[nodiscard]] QString url() const { return urlEdit->text().trimmed(); }
 
+    [[nodiscard]] QString tag() const { return tagEdit ? tagEdit->text().trimmed() : QString{}; }
+
 private:
     void onAccept();
 
     QDialogButtonBox *buttonBox{};
     QFormLayout *formLayout{};
-    QLineEdit *nameEdit{}, *urlEdit{};
+    QLineEdit *nameEdit{}, *urlEdit{}, *tagEdit{};
     QVBoxLayout *mainLayout{};
 
     Mode mode;

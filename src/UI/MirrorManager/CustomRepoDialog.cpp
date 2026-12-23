@@ -31,8 +31,11 @@ CustomRepoDialog::CustomRepoDialog(const Mode mode, QWidget *parent) : Dialog(pa
         this->setWindowTitle(tr("Add SlackBuild Repository"));
         nameEdit = new QLineEdit(this);
         nameEdit->setPlaceholderText(tr("Repository Name"));
+        tagEdit = new QLineEdit(this);
+        tagEdit->setPlaceholderText(tr("Optional build tag (e.g., _custom)"));
         formLayout->addRow(tr("Repo Name") + ":", nameEdit);
         formLayout->addRow(tr("Repo URL") + ":", urlEdit);
+        formLayout->addRow(tr("Build Tag") + ":", tagEdit);
     } else {
         this->setWindowTitle(tr("Add Custom Repository"));
         nameEdit = new QLineEdit(this);
@@ -65,6 +68,12 @@ void CustomRepoDialog::onAccept() {
     if (url().isEmpty()) {
         QMessageBox::warning(this, tr("Input Error"), tr("URL cannot be empty."));
         urlEdit->setFocus();
+        return;
+    }
+
+    if (name().contains(u'=') || name().contains(u';') || url().contains(u'|') || url().contains(u';') ||
+        tag().contains(u'|') || tag().contains(u';')) {
+        QMessageBox::warning(this, tr("Input Error"), tr("Fields cannot contain '=', ';', or '|'."));
         return;
     }
 
