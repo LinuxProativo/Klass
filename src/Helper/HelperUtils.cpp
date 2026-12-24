@@ -1,6 +1,6 @@
 /**
  * @file HelperUtils.cpp
- * Implementation of helper utilities for network operations and database updates.
+ * @brief Implementation of helper utilities for network operations, database updates, and package/SlackBuild transactions.
  */
 
 #include <QDir>
@@ -237,14 +237,269 @@ void HelperUtils::performUpdate(QLocalSocket *socket, const bool resume) {
 }
 
 /**
- * @brief Processes the download and validation of packages for a transaction.
+ * @brief Downloads SLACKBUILD FILES and source archives into /var/lib/klass/slackbuilds/<name>/,
+ *        compiles via ./<name>.SlackBuild, and installs the generated package.
+ * @param socket Communication socket to GUI.
+ * @param task TaskManager instance for PTY command execution.
+ * @param pkg SlackBuild transaction descriptor.
+ * @param globalVerifyChecksum Global checksum verification flag from klass.conf.
+ * @param keepCache Whether generated .txz packages should remain cached in KLASS_PACKAGES.
+ * @param outErrorMsg Output error reason if build or verification fails.
+ * @return True if downloaded, build, and install succeeded; false otherwise.
+ */
+bool HelperUtils::processSlackBuildPkg(QLocalSocket *socket, TaskManager *task, const TransactionPkg &pkg,
+                                       const bool globalVerifyChecksum, const bool keepCache, QString &outErrorMsg) {
+    const bool isUpdateBuild = (pkg.action == QLatin1String("UPDATE_BUILD"));
+    const QString buildDir = KLASS_SLACKBUILDS + pkg.name + u'/';
+
+    socket->write(Protocol::OUTPUT + QByteArray("\nPreparing SlackBuild ") + pkg.name.toUtf8() +
+                  QByteArray(" (") + pkg.version.toUtf8() + QByteArray(")...") + Protocol::SEP);
+
+    if (isUpdateBuild && QDir(buildDir).exists())
+        QDir(buildDir).removeRecursively();
+
+    (void) QDir().mkpath(buildDir);
+
+    QString baseUrl = pkg.sbBaseUrl;
+    if (!baseUrl.isEmpty() && !baseUrl.endsWith(u'/'))
+        baseUrl += u'/';
+
+    QString cleanLoc = pkg.sbLocation;
+    if (cleanLoc.startsWith(QLatin1String("./")))
+        cleanLoc = cleanLoc.mid(2);
+    while (cleanLoc.startsWith(u'/'))
+        cleanLoc = cleanLoc.mid(1);
+    if (!cleanLoc.isEmpty() && !cleanLoc.endsWith(u'/'))
+        cleanLoc += u'/';
+
+    const QString sbFolderUrl = baseUrl + cleanLoc;
+    const QStringList sbFiles = pkg.sbFiles.split(u' ', Qt::SkipEmptyParts);
+    if (sbFiles.isEmpty()) {
+        outErrorMsg = QStringLiteral("Missing SLACKBUILD FILES for ") + pkg.name;
+        socket->write(Protocol::OUTPUT + QByteArray("ERROR: ") + outErrorMsg.toUtf8() + Protocol::SEP);
+        return false;
+    }
+
+    for (const QString &fileName: sbFiles) {
+        if (checkSocketCancellation(socket, operationCancelled))
+            return false;
+
+        const QString fileUrl = sbFolderUrl + fileName;
+        const QString filePath = buildDir + fileName;
+
+        if (!QFile::exists(filePath)) {
+            socket->write(Protocol::OUTPUT + QByteArray("    --> Downloading ") + fileName.toUtf8() + Protocol::SEP);
+            const auto res = Utils::download(QUrl(fileUrl), filePath, {}, [this, socket] {
+                return checkSocketCancellation(socket, operationCancelled);
+            });
+
+            if (operationCancelled)
+                return false;
+
+            if (!res.success) {
+                outErrorMsg = QStringLiteral("Failed to download SlackBuild file %1 for %2").arg(fileName, pkg.name);
+                socket->write(Protocol::OUTPUT + QByteArray("ERROR: ") + outErrorMsg.toUtf8() + Protocol::SEP);
+                return false;
+            }
+        }
+
+        if (fileName == pkg.name + QLatin1String(".SlackBuild")) {
+            QFile::setPermissions(filePath,
+                                  QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner |
+                                  QFileDevice::ReadGroup | QFileDevice::ExeGroup |
+                                  QFileDevice::ReadOther | QFileDevice::ExeOther);
+        }
+    }
+
+    const auto verif = RepoVerificationManager::getVerification(pkg.repo);
+    const bool checkChecksum = globalVerifyChecksum && verif.verifyChecksum;
+
+    const QStringList srcUrls = pkg.url.split(u' ', Qt::SkipEmptyParts);
+    const QStringList srcMd5s = pkg.md5.split(u' ', Qt::SkipEmptyParts);
+
+    for (int i = 0; i < srcUrls.size(); ++i) {
+        if (checkSocketCancellation(socket, operationCancelled))
+            return false;
+
+        const QString &srcUrl = srcUrls.at(i);
+        QString srcFileName = QUrl(srcUrl).fileName();
+        if (srcFileName.isEmpty())
+            srcFileName = srcUrl.mid(srcUrl.lastIndexOf(u'/') + 1);
+
+        const QString srcPath = buildDir + srcFileName;
+        const QString expectedMd5 = (i < srcMd5s.size()) ? srcMd5s.at(i).trimmed() : QString{};
+
+        if (checkChecksum && expectedMd5.isEmpty()) {
+            outErrorMsg = QStringLiteral("Missing checksum for source %1").arg(srcFileName);
+            socket->write(Protocol::OUTPUT + QByteArray("ERROR: ") + outErrorMsg.toUtf8() + Protocol::SEP +
+                          Protocol::VERIFY_ALERT + QByteArray("MISSING_PKG_CHECKSUM|") + pkg.repo.toUtf8() + "|" +
+                          srcFileName.toUtf8() + Protocol::SEP);
+            return false;
+        }
+
+        bool needDownload = true;
+        if (QFile::exists(srcPath)) {
+            if (checkChecksum) {
+                if (calculateLocalMd5(srcPath) == expectedMd5) {
+                    socket->write(Protocol::OUTPUT + QByteArray("    --> Source already downloaded and verified: ") +
+                                  srcFileName.toUtf8() + Protocol::SEP);
+                    needDownload = false;
+                } else {
+                    socket->write(
+                        Protocol::OUTPUT + QByteArray("    --> Local source checksum mismatch. Re-downloading: ") +
+                        srcFileName.toUtf8() + Protocol::SEP);
+                }
+            } else {
+                socket->write(Protocol::OUTPUT + QByteArray("    --> Source already exists locally: ") +
+                              srcFileName.toUtf8() + Protocol::SEP);
+                needDownload = false;
+            }
+        }
+
+        if (needDownload) {
+            socket->write(Protocol::OUTPUT + QByteArray("    --> Downloading source: ") + srcUrl.toUtf8() +
+                          Protocol::SEP);
+            const auto res = Utils::download(QUrl(srcUrl), srcPath, {}, [this, socket] {
+                return checkSocketCancellation(socket, operationCancelled);
+            });
+
+            if (operationCancelled)
+                return false;
+
+            if (!res.success) {
+                outErrorMsg = QStringLiteral("Failed to download source %1 for %2").arg(srcFileName, pkg.name);
+                socket->write(Protocol::OUTPUT + QByteArray("ERROR: ") + outErrorMsg.toUtf8() + Protocol::SEP);
+                return false;
+            }
+
+            if (checkChecksum && res.computedMd5 != expectedMd5) {
+                QFile::remove(srcPath);
+                outErrorMsg = QStringLiteral("Checksum mismatch for source %1").arg(srcFileName);
+                socket->write(Protocol::OUTPUT + QByteArray("ERROR: ") + outErrorMsg.toUtf8() + Protocol::SEP);
+                return false;
+            }
+
+            if (checkChecksum) {
+                socket->write(Protocol::OUTPUT + QByteArray("    --> Source checksum successfully validated.") +
+                              Protocol::SEP);
+            }
+        }
+    }
+
+    const QString pkgTargetDir = KLASS_PACKAGES + pkg.repo + u'/' + pkg.category + u'/';
+    const QString outputDir = pkgTargetDir + pkg.name + QStringLiteral("_sbout");
+    QDir(outputDir).removeRecursively();
+    (void) QDir().mkpath(outputDir);
+
+    auto runBuildTask = [&](const QString &cmd, const QStringList &args,
+                            const QString &workingDir, const QStringList &envVars) -> int {
+        int code = -1;
+        QEventLoop loop;
+        const auto conn = connect(task, &TaskManager::commandFinished, &loop, [&](const int exitCode) {
+            code = exitCode;
+            loop.quit();
+        });
+        task->startCommand(cmd, args, workingDir, envVars);
+        loop.exec();
+        disconnect(conn);
+        return code;
+    };
+
+    QStringList buildEnv;
+    buildEnv << QStringLiteral("OUTPUT=") + outputDir;
+    if (!pkg.sbTag.isEmpty())
+        buildEnv << QStringLiteral("TAG=") + pkg.sbTag;
+
+    socket->write(Protocol::OUTPUT + QByteArray("\nCompiling ") + pkg.name.toUtf8() +
+                  QByteArray(".SlackBuild...") + Protocol::SEP);
+    const int buildExit = runBuildTask(QStringLiteral("./%1.SlackBuild").arg(pkg.name), {}, buildDir, buildEnv);
+
+    if (operationCancelled) {
+        QDir(outputDir).removeRecursively();
+        return false;
+    }
+
+    if (buildExit != 0) {
+        QDir(outputDir).removeRecursively();
+        outErrorMsg = QStringLiteral("Compilation failed for %1 (exit code %2)").arg(pkg.name).arg(buildExit);
+        socket->write(Protocol::OUTPUT + QByteArray("ERROR: ") + outErrorMsg.toUtf8() + Protocol::SEP);
+        return false;
+    }
+
+    QString builtPkgPath;
+    const QStringList archiveFilters = {
+        QStringLiteral("*.txz"), QStringLiteral("*.tgz"), QStringLiteral("*.tlz"), QStringLiteral("*.tbz")
+    };
+
+    if (const QStringList outFiles = QDir(outputDir).entryList(archiveFilters, QDir::Files, QDir::Time);
+        !outFiles.isEmpty()) {
+        const QString &builtName = outFiles.first();
+        const QString finalPath = pkgTargetDir + builtName;
+        QFile::remove(finalPath);
+        if (QFile::rename(outputDir + u'/' + builtName, finalPath))
+            builtPkgPath = finalPath;
+        else
+            builtPkgPath = outputDir + u'/' + builtName;
+    } else {
+        const QStringList tmpFilters = {
+            QStringLiteral("%1-%2-*.txz").arg(pkg.name, pkg.version),
+            QStringLiteral("%1-%2-*.tgz").arg(pkg.name, pkg.version),
+            QStringLiteral("%1-%2-*.tlz").arg(pkg.name, pkg.version),
+            QStringLiteral("%1-%2-*.tbz").arg(pkg.name, pkg.version)
+        };
+        if (const QStringList tmpFiles = QDir(QStringLiteral("/tmp")).entryList(tmpFilters, QDir::Files, QDir::Time);
+            !tmpFiles.isEmpty()) {
+            const QString &builtName = tmpFiles.first();
+            const QString finalPath = pkgTargetDir + builtName;
+            QFile::remove(finalPath);
+            if (QFile::rename(QStringLiteral("/tmp/") + builtName, finalPath))
+                builtPkgPath = finalPath;
+            else
+                builtPkgPath = QStringLiteral("/tmp/") + builtName;
+        }
+    }
+
+    if (builtPkgPath.isEmpty() || !QFile::exists(builtPkgPath)) {
+        QDir(outputDir).removeRecursively();
+        outErrorMsg = QStringLiteral("Built package archive not found for ") + pkg.name;
+        socket->write(Protocol::OUTPUT + QByteArray("ERROR: ") + outErrorMsg.toUtf8() + Protocol::SEP);
+        return false;
+    }
+
+    QStringList installArgs;
+    if (pkg.action == QLatin1String("REBUILD"))
+        installArgs << QStringLiteral("--install-new") << QStringLiteral("--reinstall") << builtPkgPath;
+    else
+        installArgs << QStringLiteral("--install-new") << builtPkgPath;
+
+    const int installExit = runBuildTask(QStringLiteral("/sbin/upgradepkg"), installArgs, {}, {});
+    QDir(outputDir).removeRecursively();
+
+    if (!keepCache && builtPkgPath.startsWith(KLASS_PACKAGES))
+        QFile::remove(builtPkgPath);
+
+    if (operationCancelled)
+        return false;
+
+    if (installExit != 0) {
+        outErrorMsg = QStringLiteral("Failed to install built package %1 (exit code %2)").arg(pkg.name).arg(installExit);
+        socket->write(Protocol::OUTPUT + QByteArray("ERROR: ") + outErrorMsg.toUtf8() + Protocol::SEP);
+        return false;
+    }
+
+    return true;
+}
+
+/**
+ * @brief Processes the download, validation, compilation, and installation for a transaction.
  * @param socket Communication socket to GUI.
  * @param task TaskManager instance for dispatching final installation commands.
- * @param pkgs List of packages to be processed.
+ * @param pkgs List of packages and SlackBuilds to be processed.
  */
 void HelperUtils::processTransaction(QLocalSocket *socket, TaskManager *task, const QList<TransactionPkg> &pkgs) {
     socket->write(Protocol::OUTPUT + QByteArray("Starting transaction processing...") + Protocol::SEP);
     QStringList installList, reinstallList, removeList;
+    QList<TransactionPkg> slackBuildList;
     bool kernelOperated = false;
     bool txFailed = false;
     QString txErrorMsg;
@@ -252,6 +507,7 @@ void HelperUtils::processTransaction(QLocalSocket *socket, TaskManager *task, co
     AdminConfigManager adminConfig;
     const bool globalVerifyChecksum = adminConfig.verifyChecksum();
     const bool globalVerifySignature = adminConfig.verifySignature();
+    const bool keepCache = adminConfig.keepCache();
 
     for (const auto &pkg: pkgs) {
         if (socket->readAll().contains(Protocol::CANCEL_OPERATION)) {
@@ -261,6 +517,13 @@ void HelperUtils::processTransaction(QLocalSocket *socket, TaskManager *task, co
 
         if (pkg.name.startsWith(QLatin1String("kernel-"), Qt::CaseInsensitive))
             kernelOperated = true;
+
+        if (pkg.action == QLatin1String("BUILD") ||
+            pkg.action == QLatin1String("UPDATE_BUILD") ||
+            pkg.action == QLatin1String("REBUILD")) {
+            slackBuildList.append(pkg);
+            continue;
+        }
 
         if (pkg.action == QLatin1String("REMOVE")) {
             removeList.append(pkg.name);
@@ -311,8 +574,8 @@ void HelperUtils::processTransaction(QLocalSocket *socket, TaskManager *task, co
             txFailed = true;
             txErrorMsg = QStringLiteral("Missing signature (.asc) for ") + fileName;
             socket->write(Protocol::OUTPUT + QByteArray("ERROR: Missing signature (.asc) for ") + fileName.toUtf8() +
-                          ". Aborting." + Protocol::SEP + Protocol::VERIFY_ALERT + QByteArray("MISSING_PKG_ASC|") + pkg.
-                          repo.toUtf8() + "|" + fileName.toUtf8() + Protocol::SEP);
+                          ". Aborting." + Protocol::SEP + Protocol::VERIFY_ALERT + QByteArray("MISSING_PKG_ASC|") +
+                          pkg.repo.toUtf8() + "|" + fileName.toUtf8() + Protocol::SEP);
             break;
         }
 
@@ -458,12 +721,18 @@ void HelperUtils::processTransaction(QLocalSocket *socket, TaskManager *task, co
     socket->write(
         Protocol::OUTPUT + QByteArray("==================================================\n") + Protocol::SEP);
 
-    auto runTask = [&](const QString &cmd, const QStringList &args) {
+    auto runTask = [&](const QString &cmd, const QStringList &args) -> int {
+        int code = -1;
         QEventLoop loop;
-        connect(task, &TaskManager::commandFinished, &loop, &QEventLoop::quit);
+        const auto conn = connect(task, &TaskManager::commandFinished, &loop, [&](const int exitCode) {
+            code = exitCode;
+            loop.quit();
+        });
 
         task->startCommand(cmd, args);
         loop.exec();
+        disconnect(conn);
+        return code;
     };
 
     if (!removeList.isEmpty()) {
@@ -483,7 +752,7 @@ void HelperUtils::processTransaction(QLocalSocket *socket, TaskManager *task, co
     }
 
     if (!installList.isEmpty() || !reinstallList.isEmpty()) {
-        if (!adminConfig.keepCache()) {
+        if (!keepCache) {
             socket->write(Protocol::OUTPUT + QByteArray("\nCleaning downloaded packages cache...") + Protocol::SEP);
             if (QDir cacheDir(KLASS_PACKAGES); cacheDir.exists()) {
                 cacheDir.removeRecursively();
@@ -493,7 +762,26 @@ void HelperUtils::processTransaction(QLocalSocket *socket, TaskManager *task, co
         }
     }
 
-    if (!installList.isEmpty() || !reinstallList.isEmpty() || !removeList.isEmpty()) {
+    bool slackBuildModified = false;
+    for (const auto &sbPkg: slackBuildList) {
+        if (operationCancelled)
+            break;
+
+        if (!processSlackBuildPkg(socket, task, sbPkg, globalVerifyChecksum, keepCache, txErrorMsg)) {
+            if (!operationCancelled)
+                txFailed = true;
+            break;
+        }
+        slackBuildModified = true;
+    }
+
+    if (txFailed) {
+        socket->write(Protocol::LOG + QByteArray("Transaction Failed: ") + txErrorMsg.toUtf8() + Protocol::SEP +
+                      Protocol::TRANSACTION_FAILED + txErrorMsg.toUtf8() + Protocol::SEP);
+        return;
+    }
+
+    if (!installList.isEmpty() || !reinstallList.isEmpty() || !removeList.isEmpty() || slackBuildModified) {
         socket->write(Protocol::OUTPUT + QByteArray("\n==================================================") +
                       Protocol::SEP);
         socket->write(Protocol::OUTPUT + QByteArray("Running System Post-Configuration ...") + Protocol::SEP);
@@ -703,8 +991,8 @@ void HelperUtils::processTransaction(QLocalSocket *socket, TaskManager *task, co
                     const QStringList kernelFiles = bootDir.entryList({QStringLiteral("vmlinuz-*")}, QDir::Files,
                                                                       QDir::Name);
                     for (const QString &kName: kernelFiles) {
-                        if (kName.endsWith(QLatin1String(".bak")) || kName.endsWith(QLatin1String(".old")) || kName.
-                            endsWith(QLatin1String(".tmp")))
+                        if (kName.endsWith(QLatin1String(".bak")) || kName.endsWith(QLatin1String(".old")) ||
+                            kName.endsWith(QLatin1String(".tmp")))
                             continue;
                         safeCopy(QStringLiteral("/boot/") + kName, efiDir + u'/' + kName);
                     }
@@ -712,8 +1000,8 @@ void HelperUtils::processTransaction(QLocalSocket *socket, TaskManager *task, co
                     const QStringList initrdFiles = bootDir.entryList({QStringLiteral("initrd-*.gz")}, QDir::Files,
                                                                       QDir::Name);
                     for (const QString &iName: initrdFiles) {
-                        if (iName.endsWith(QLatin1String(".bak")) || iName.endsWith(QLatin1String(".old")) || iName.
-                            endsWith(QLatin1String(".tmp")))
+                        if (iName.endsWith(QLatin1String(".bak")) || iName.endsWith(QLatin1String(".old")) ||
+                            iName.endsWith(QLatin1String(".tmp")))
                             continue;
                         safeCopy(QStringLiteral("/boot/") + iName, efiDir + u'/' + iName);
                     }

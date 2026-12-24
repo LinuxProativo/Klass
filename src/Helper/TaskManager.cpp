@@ -11,6 +11,7 @@
 
 #include <pty.h>
 #include <sys/wait.h>
+#include <unistd.h>
 
 /**
  * @brief Constructs a task manager responsible for running commands inside a PTY.
@@ -42,19 +43,35 @@ TaskManager::~TaskManager() {
 }
 
 /**
- * @brief Starts a command attached to a pseudo-terminal.
- * @param cmd Executable name.
+ * @brief Starts a command attached to a pseudo-terminal with optional working directory and environment variables.
+ * @param cmd Executable name or relative path.
  * @param args Command arguments.
+ * @param workingDir Optional working directory applied in the child process before exec.
+ * @param envVars Optional KEY=VALUE entries exported in the child process environment.
  */
-void TaskManager::startCommand(const QString &cmd, const QStringList &args) {
+void TaskManager::startCommand(const QString &cmd, const QStringList &args,
+                               const QString &workingDir, const QStringList &envVars) {
     if (childPid > 0)
         return;
+
+    const QByteArray cwdBytes = workingDir.isEmpty() ? QByteArray{} : workingDir.toLocal8Bit();
+
+    QVector<QByteArray> cArgs;
+    cArgs.push_back(cmd.toUtf8());
+    for (const auto &arg: args)
+        cArgs.push_back(arg.toUtf8());
+
+    QVector<QByteArray> cEnv;
+    cEnv.reserve(envVars.size());
+    for (const auto &env: envVars)
+        cEnv.push_back(env.toUtf8());
 
     childPid = forkpty(&masterFd, nullptr, nullptr, nullptr);
 
     if (childPid < 0) {
         socket->write(Protocol::ERROR + "Failed to create PTY" + Protocol::SEP);
         childPid = -1;
+        emit commandFinished(-1);
         return;
     }
 
@@ -66,21 +83,21 @@ void TaskManager::startCommand(const QString &cmd, const QStringList &args) {
             tcsetattr(STDIN_FILENO, TCSANOW, &t);
         }
 
-        QVector<QByteArray> cArgs;
-        cArgs.push_back(cmd.toUtf8());
+        if (!cwdBytes.isEmpty()) {
+            if (chdir(cwdBytes.constData()) != 0)
+                _exit(EXIT_FAILURE);
+        }
 
-        for (const auto &arg: args)
-            cArgs.push_back(arg.toUtf8());
+        for (auto &kv: cEnv)
+            putenv(kv.data());
 
         QVector<char *> argv;
         argv.reserve(cArgs.size() + 1);
-
         for (auto &arg: cArgs)
             argv.push_back(arg.data());
-
         argv.push_back(nullptr);
-        execvp(argv[0], argv.data());
 
+        execvp(argv[0], argv.data());
         _exit(EXIT_FAILURE);
     }
 
@@ -92,6 +109,14 @@ void TaskManager::startCommand(const QString &cmd, const QStringList &args) {
 
         if (!cancelled && bytes > 0)
             socket->write(Protocol::TASK + QByteArray(buffer, bytes) + Protocol::SEP);
+
+        auto extractExitCode = [](const int status) {
+            if (WIFEXITED(status))
+                return WEXITSTATUS(status);
+            if (WIFSIGNALED(status))
+                return 128 + WTERMSIG(status);
+            return -1;
+        };
 
         if (bytes == 0 || (bytes < 0 && errno == EIO)) {
             int status = 0;
@@ -108,7 +133,7 @@ void TaskManager::startCommand(const QString &cmd, const QStringList &args) {
 
             masterFd = -1;
             childPid = -1;
-            emit commandFinished();
+            emit commandFinished(extractExitCode(status));
             return;
         }
 
@@ -127,7 +152,7 @@ void TaskManager::startCommand(const QString &cmd, const QStringList &args) {
 
             masterFd = -1;
             childPid = -1;
-            emit commandFinished();
+            emit commandFinished(extractExitCode(status));
         }
     });
 }

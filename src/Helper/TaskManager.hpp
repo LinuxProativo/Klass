@@ -21,14 +21,15 @@ public:
 
     ~TaskManager() override;
 
-    void startCommand(const QString &cmd, const QStringList &args);
+    void startCommand(const QString &cmd, const QStringList &args,
+                      const QString &workingDir = {}, const QStringList &envVars = {});
 
     void sendInput(const QByteArray &input) const;
 
     void cancelCommand();
 
 signals:
-    void commandFinished();
+    void commandFinished(int exitCode);
 
 private:
     QLocalSocket *socket{};

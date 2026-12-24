@@ -58,6 +58,10 @@ struct PendingPkg {
     QString dependencyOf{};
     QString previousVersion{};
     QString rulePattern{};
+    QString sbBaseUrl{};
+    QString sbLocation{};
+    QString sbFiles{};
+    QString sbTag{};
     bool isSlackBuild{false};
 };
 
@@ -165,7 +169,7 @@ private:
 
     [[nodiscard]] PendingPkg createPendingPackage(const QString &pkg, const QString &ver, const QString &repo) const;
 
-    [[nodiscard]] static PendingPkg createPendingSlackBuild(const SlackBuildInfo &sb, const QString &repo);
+    [[nodiscard]] PendingPkg createPendingSlackBuild(const SlackBuildInfo &sb, const QString &repo) const;
 
     [[nodiscard]] PendingPkg resolveBestUpdate(const QString &pkg, const QList<const PkgInfo *> &list,
                                                bool testing) const;

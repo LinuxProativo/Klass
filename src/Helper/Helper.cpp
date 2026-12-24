@@ -192,8 +192,10 @@ Helper::Helper(QObject *parent) : QObject(parent) {
                         for (const QString &pkgStr: actionBlock.mid(eqIdx + 1).split(',', Qt::SkipEmptyParts)) {
                             const QStringList parts = pkgStr.split('|');
                             transactionList.append({
-                                actionType, parts[0], parts[1], parts[2],
-                                parts[3], parts[4], parts[5], parts[6], parts[7]
+                                actionType,
+                                parts.value(0), parts.value(1), parts.value(2), parts.value(3),
+                                parts.value(4), parts.value(5), parts.value(6), parts.value(7),
+                                parts.value(8), parts.value(9), parts.value(10), parts.value(11)
                             });
                         }
                     }

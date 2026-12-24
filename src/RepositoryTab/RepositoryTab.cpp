@@ -634,7 +634,7 @@ PendingPkg RepositoryTab::createPendingPackage(const QString &pkg, const QString
  * @param repo Repository name hosting the SlackBuild.
  * @return Initialized PendingPkg descriptor with architecture-appropriate source download and MD5.
  */
-PendingPkg RepositoryTab::createPendingSlackBuild(const SlackBuildInfo &sb, const QString &repo) {
+PendingPkg RepositoryTab::createPendingSlackBuild(const SlackBuildInfo &sb, const QString &repo) const {
     PendingPkg pending;
     pending.name = sb.name;
     pending.version = sb.version;
@@ -645,6 +645,12 @@ PendingPkg RepositoryTab::createPendingSlackBuild(const SlackBuildInfo &sb, cons
     const bool useX86_64 = RepoUtils::detectArch() == QLatin1String("x86_64") && !sb.downloadX86_64.isEmpty();
     pending.fullDownloadUrl = useX86_64 ? sb.downloadX86_64 : sb.download;
     pending.md5sum = useX86_64 ? sb.md5sumX86_64 : sb.md5sum;
+
+    const auto &sbRepo = packagesManager->getAvailableSlackBuilds().value(repo);
+    pending.sbBaseUrl = sbRepo.mirrorUrl;
+    pending.sbLocation = sb.location;
+    pending.sbFiles = sb.files;
+    pending.sbTag = sbRepo.tag;
 
     return pending;
 }

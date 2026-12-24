@@ -393,12 +393,8 @@ void Klass::onApplyTransaction() {
     SummaryDialog summaryDialog(this);
     summaryDialog.loadTransaction(pendingInstalls, pendingUpdates, pendingReinstalls, pendingRemoves,
                                   pendingBuilds, pendingUpdateBuilds, pendingRebuilds);
-    if (summaryDialog.exec() == QDialog::Accepted) {
-        const bool hasBinaryOrRemove = !pendingInstalls.isEmpty() || !pendingUpdates.isEmpty() ||
-                                       !pendingReinstalls.isEmpty() || !pendingRemoves.isEmpty();
-        if (hasBinaryOrRemove)
-            helper->setupHelper(PendingAction::ProcessTransaction);
-    }
+    if (summaryDialog.exec() == QDialog::Accepted)
+        helper->setupHelper(PendingAction::ProcessTransaction);
 }
 
 /**
@@ -1561,6 +1557,12 @@ void Klass::onHelperReady() {
             payload += QByteArray("REINSTALL=") + Utils::serializePendingList(pendingReinstalls).toUtf8() + ';';
         if (!pendingRemoves.isEmpty())
             payload += QByteArray("REMOVE=") + Utils::serializePendingList(pendingRemoves).toUtf8() + ';';
+        if (!pendingBuilds.isEmpty())
+            payload += QByteArray("BUILD=") + Utils::serializePendingList(pendingBuilds).toUtf8() + ';';
+        if (!pendingUpdateBuilds.isEmpty())
+            payload += QByteArray("UPDATE_BUILD=") + Utils::serializePendingList(pendingUpdateBuilds).toUtf8() + ';';
+        if (!pendingRebuilds.isEmpty())
+            payload += QByteArray("REBUILD=") + Utils::serializePendingList(pendingRebuilds).toUtf8() + ';';
 
         helper->socket()->write(payload + Protocol::SEP);
     } else if (pending == PendingAction::SetOfficialBranches) {

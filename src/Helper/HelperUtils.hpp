@@ -13,7 +13,7 @@
 
 /**
  * @struct TransactionPkg
- * @brief Represents a package prepared for download and installation inside the Helper context.
+ * @brief Represents a package or SlackBuild prepared for download, compilation, and installation inside the Helper context.
  */
 struct TransactionPkg {
     QString action{};
@@ -25,6 +25,10 @@ struct TransactionPkg {
     QString ascUrl{};
     QString md5{};
     QString ascMd5{};
+    QString sbBaseUrl{};
+    QString sbLocation{};
+    QString sbFiles{};
+    QString sbTag{};
 };
 
 /**
@@ -53,6 +57,9 @@ private:
     static bool importGpgKey(const gpgme_ctx_t *ctx, const QString &keyPath);
 
     static bool verifyGpgSignature(const QString &ascPath, const QString &pkgPath, const QString &repoName);
+
+    bool processSlackBuildPkg(QLocalSocket *socket, TaskManager *task, const TransactionPkg &pkg,
+                              bool globalVerifyChecksum, bool keepCache, QString &outErrorMsg);
 
     QSet<QString> completedUpdateRepos{};
     bool operationCancelled{false};
