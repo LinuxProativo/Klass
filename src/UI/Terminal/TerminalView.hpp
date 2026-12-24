@@ -29,7 +29,7 @@ public:
 
     void appendTerminalText(const QString &text);
 
-    void deleteLastChar();
+    void deleteLastChar() const;
 
     void clearTerminal();
 

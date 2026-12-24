@@ -1,7 +1,7 @@
 /**
  * @file TerminalView.cpp
- * @brief Implementation of TerminalView with ANSI color interpretation, carriage return in-place progress bar handling,
- *        and block cursor rendering.
+ * @brief Implementation of TerminalView with ANSI CSI/OSC escape interpretation,
+ *        carriage return in-place progress bar handling, and block cursor rendering.
  */
 
 #include <QPainter>
@@ -200,14 +200,11 @@ void TerminalView::insertChunkHandlingCR(QTextCursor &cursor, const QString &chu
         const qsizetype crIdx = chunk.indexOf(u'\r', start);
 
         if (crIdx == -1) {
-            // Nenhum '\r' no restante do chunk
             if (atCarriageReturn) {
-                // Se o primeiro caractere for '\n', era um '\r\n' cortado entre chunks
                 if (chunk.at(start) == u'\n') {
                     cursor.insertText(QStringLiteral("\n"), currentFormat);
                     ++start;
                 } else {
-                    // Caractere normal: sobrescreve a linha atual (comportamento de terminal com wget/curl)
                     cursor.select(QTextCursor::LineUnderCursor);
                     cursor.removeSelectedText();
                 }
@@ -220,7 +217,6 @@ void TerminalView::insertChunkHandlingCR(QTextCursor &cursor, const QString &chu
             break;
         }
 
-        // Texto que antecede o '\r'
         if (crIdx > start) {
             if (atCarriageReturn) {
                 if (chunk.at(start) == u'\n') {
@@ -238,18 +234,14 @@ void TerminalView::insertChunkHandlingCR(QTextCursor &cursor, const QString &chu
             }
         }
 
-        // Agora estamos exatamente no '\r' em crIdx
         if (crIdx + 1 < total && chunk.at(crIdx + 1) == u'\n') {
-            // Sequência padrão de nova linha CRLF: avança linha normalmente sem sobrescrever
             cursor.insertText(QStringLiteral("\n"), currentFormat);
             atCarriageReturn = false;
             start = crIdx + 2;
         } else if (crIdx + 1 == total) {
-            // '\r' no final exato do chunk: aguarda próximo chunk para decidir se vem '\n' ou texto
             atCarriageReturn = true;
             start = total;
         } else {
-            // '\r' seguido imediatamente de texto (barra de progresso tipo wget)
             atCarriageReturn = true;
             start = crIdx + 1;
         }
@@ -257,7 +249,8 @@ void TerminalView::insertChunkHandlingCR(QTextCursor &cursor, const QString &chu
 }
 
 /**
- * @brief Appends text streaming from PTY, interpreting ANSI color escapes and carriage return overwrites.
+ * @brief Appends text streaming from PTY, interpreting ANSI color escapes (CSI),
+ *        hyperlinks/title commands (OSC), and carriage return overwrites.
  * @param text Raw incoming string chunk.
  */
 void TerminalView::appendTerminalText(const QString &text) {
@@ -275,46 +268,77 @@ void TerminalView::appendTerminalText(const QString &text) {
         const qsizetype len = input.size();
 
         while (i < len) {
-            const qsizetype escIdx = input.indexOf(u"\x1b[", i);
+            const qsizetype escIdx = input.indexOf(u'\x1b', i);
             if (escIdx == -1) {
-                if (input.endsWith(u'\x1b')) {
-                    pendingEscape = QStringLiteral("\x1b");
-                    input.chop(1);
-                }
                 insertChunkHandlingCR(cursor, input.mid(i));
                 break;
             }
 
-            // Insere texto que estava antes da sequência de escape
             if (escIdx > i) {
                 insertChunkHandlingCR(cursor, input.mid(i, escIdx - i));
             }
 
-            // Procura o terminador da sequência CSI (letras entre '@' (0x40) e '~' (0x7e))
-            qsizetype termIdx = escIdx + 2;
-            while (termIdx < len && (input.at(termIdx) < u'@' || input.at(termIdx) > u'~')) {
-                ++termIdx;
-            }
-
-            if (termIdx >= len) {
-                pendingEscape = input.mid(escIdx);
+            if (escIdx + 1 >= len) {
+                pendingEscape = QStringLiteral("\x1b");
                 break;
             }
 
-            const QChar command = input.at(termIdx);
-            const QString params = input.mid(escIdx + 2, termIdx - (escIdx + 2));
+            const QChar nextCh = input.at(escIdx + 1);
 
-            if (command == u'm') {
-                // SGR (Select Graphic Rendition) - Cores e estilos
-                applyAnsiCodes(params.split(u';', Qt::SkipEmptyParts));
-            } else if (command == u'K') {
-                // Erase in Line (\x1b[K / \x1b[0K): apaga da posição do cursor até o fim da linha
-                // Muito usado pelo wget/curl após um '\r' para limpar restos da linha anterior
-                cursor.movePosition(QTextCursor::EndOfBlock, QTextCursor::KeepAnchor);
-                cursor.removeSelectedText();
+            if (nextCh == u'[') {
+                qsizetype termIdx = escIdx + 2;
+                while (termIdx < len && (input.at(termIdx) < u'@' || input.at(termIdx) > u'~')) {
+                    ++termIdx;
+                }
+
+                if (termIdx >= len) {
+                    pendingEscape = input.mid(escIdx);
+                    break;
+                }
+
+                const QChar command = input.at(termIdx);
+                const QString params = input.mid(escIdx + 2, termIdx - (escIdx + 2));
+
+                if (command == u'm') {
+                    applyAnsiCodes(params.split(u';', Qt::SkipEmptyParts));
+                } else if (command == u'K') {
+                    cursor.movePosition(QTextCursor::EndOfBlock, QTextCursor::KeepAnchor);
+                    cursor.removeSelectedText();
+                }
+
+                i = termIdx + 1;
+                continue;
             }
 
-            i = termIdx + 1;
+            if (nextCh == u']') {
+                qsizetype termIdx = escIdx + 2;
+                bool foundTerm = false;
+                qsizetype termLen = 1;
+
+                while (termIdx < len) {
+                    if (input.at(termIdx) == u'\x07') {
+                        foundTerm = true;
+                        termLen = 1;
+                        break;
+                    }
+                    if (input.at(termIdx) == u'\x1b' && termIdx + 1 < len && input.at(termIdx + 1) == u'\\') {
+                        foundTerm = true;
+                        termLen = 2;
+                        break;
+                    }
+                    ++termIdx;
+                }
+
+                if (!foundTerm) {
+                    pendingEscape = input.mid(escIdx);
+                    break;
+                }
+
+                i = termIdx + termLen;
+                continue;
+            }
+
+            i = escIdx + 2;
         }
 
         cursor.endEditBlock();
@@ -324,7 +348,7 @@ void TerminalView::appendTerminalText(const QString &text) {
 /**
  * @brief Deletes the last character in the document, preserving the scroll position.
  */
-void TerminalView::deleteLastChar() {
+void TerminalView::deleteLastChar() const {
     withPreservedScroll([this] {
         QTextCursor cursor(document());
         cursor.movePosition(QTextCursor::End);
