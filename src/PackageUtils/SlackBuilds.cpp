@@ -251,7 +251,7 @@ namespace SlackBuilds {
             bool hasCats{false};
         };
 
-        QList<QFuture<WorkerResult>> futures;
+        QList<QFuture<WorkerResult> > futures;
         futures.reserve(boundaries.size());
 
         const char *rawBuf = content.constData();
@@ -322,7 +322,7 @@ namespace SlackBuilds {
             if (sbList.isEmpty())
                 continue;
 
-            cache.insert(repoName, {hasCats, sbUrl, std::move(sbList)});
+            cache.insert(repoName, {hasCats, sbUrl, sbTag, std::move(sbList)});
         }
 
         return cache;

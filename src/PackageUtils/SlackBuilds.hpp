@@ -41,6 +41,7 @@ struct SlackBuildInfo {
 struct SlackBuildRepoData {
     bool hasCategories = false;
     QString mirrorUrl{};
+    QString tag{};
     QList<SlackBuildInfo> slackBuilds{};
 };
 
