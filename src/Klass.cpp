@@ -619,17 +619,17 @@ void Klass::loadRepositoryTabs(const bool reloadPackages) {
     pendingReinstalls.squeeze();
     pendingRemoves.clear();
     pendingRemoves.squeeze();
-    globalByName.clear();
-    globalByName.squeeze();
-    allPackages.clear();
-    allPackages.squeeze();
-    orphanStorage.reset();
     pendingBuilds.clear();
     pendingBuilds.squeeze();
     pendingUpdateBuilds.clear();
     pendingUpdateBuilds.squeeze();
     pendingRebuilds.clear();
     pendingRebuilds.squeeze();
+    globalByName.clear();
+    globalByName.squeeze();
+    allPackages.clear();
+    allPackages.squeeze();
+    orphanStorage.reset();
 
     const quint64 gen = loadGeneration;
     auto cancelFlag = std::make_shared<std::atomic<bool> >(false);
@@ -735,17 +735,37 @@ void Klass::loadRepositoryTabs(const bool reloadPackages) {
                 }
             }
 
+            QSet<QString> activeSlackBuildTags;
+            if (const QString sbUrl = Mirrors::activeSlackBuild(); !sbUrl.isEmpty())
+                activeSlackBuildTags.insert(SLACKBUILD_OFFICIAL_TAG.toLower());
+
+            for (const auto &sbEntry: Mirrors::listActiveSlackBuilds()) {
+                if (!sbEntry.tag.isEmpty()) {
+                    QString tag = sbEntry.tag.trimmed().toLower();
+                    if (!tag.startsWith(u'_'))
+                        tag.prepend(u'_');
+                    activeSlackBuildTags.insert(tag);
+                }
+            }
+
             auto orphans = std::make_shared<QList<PkgInfo> >();
             orphans->reserve(allOrphans.size());
 
             for (const auto &inst: allOrphans) {
+                const QString installedTag = Utils::extractBuildTag(inst.version).toLower();
+                if (!installedTag.isEmpty()) {
+                    const QString normalizedTag = installedTag.startsWith(u'_') ? installedTag : (u'_' + installedTag);
+                    if (activeSlackBuildTags.contains(normalizedTag))
+                        continue;
+                }
+
                 QString resolvedRepo;
-                const QString installedTag = Utils::extractBuildTag(inst.version);
+                const QString originalTag = Utils::extractBuildTag(inst.version);
 
                 for (const QStringList &candidateRepos = pkgNameToRepos.value(inst.name);
                      const QString &rName: candidateRepos) {
-                    if (!installedTag.isEmpty()) {
-                        if (repoTagsCache.value(rName).contains(installedTag)) {
+                    if (!originalTag.isEmpty()) {
+                        if (repoTagsCache.value(rName).contains(originalTag)) {
                             resolvedRepo = rName;
                             break;
                         }
