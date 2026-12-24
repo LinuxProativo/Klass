@@ -209,6 +209,7 @@ private:
     std::shared_ptr<const QList<PkgInfo>> orphanStorage{};
     QHash<QString, QList<const PkgInfo *> > globalByName;
     QList<PendingPkg> pendingInstalls{}, pendingReinstalls{}, pendingRemoves{}, pendingUpdates{};
+    QList<PendingPkg> pendingBuilds{}, pendingUpdateBuilds{}, pendingRebuilds{};
     QList<const PkgInfo *> allPackages{};
     QList<QueuedTabData> queuedTabs{};
     QList<Mirrors::MirrorPlusEntry> pendingRepoEnable{};

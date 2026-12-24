@@ -34,6 +34,9 @@ enum class ActionType {
     Update,
     Reinstall,
     Remove,
+    Build,
+    UpdateBuild,
+    Rebuild,
     Unselect,
     Lock,
     Prioritize
@@ -41,7 +44,7 @@ enum class ActionType {
 
 /**
  * @struct PendingPkg
- * @brief Represents a package queued for installation or download.
+ * @brief Represents a package or SlackBuild queued for installation, compilation, or removal.
  */
 struct PendingPkg {
     QString name{};
@@ -55,6 +58,7 @@ struct PendingPkg {
     QString dependencyOf{};
     QString previousVersion{};
     QString rulePattern{};
+    bool isSlackBuild{false};
 };
 
 /**
@@ -124,6 +128,8 @@ private:
 
     void executeCommand(ActionType cmd);
 
+    void executeSlackBuildCommand(ActionType cmd);
+
     void onInstallShortcut() { executeCommand(ActionType::Install); }
 
     void onUpgradeShortcut() { executeCommand(ActionType::Update); }
@@ -131,6 +137,12 @@ private:
     void onReinstallShortcut() { executeCommand(ActionType::Reinstall); }
 
     void onRemoveShortcut() { executeCommand(ActionType::Remove); }
+
+    void onBuildShortcut() { executeCommand(ActionType::Build); }
+
+    void onUpdateBuildShortcut() { executeCommand(ActionType::UpdateBuild); }
+
+    void onRebuildShortcut() { executeCommand(ActionType::Rebuild); }
 
     void onLockShortcut() { executeCommand(ActionType::Lock); }
 
@@ -153,14 +165,23 @@ private:
 
     [[nodiscard]] PendingPkg createPendingPackage(const QString &pkg, const QString &ver, const QString &repo) const;
 
+    [[nodiscard]] static PendingPkg createPendingSlackBuild(const SlackBuildInfo &sb, const QString &repo);
+
     [[nodiscard]] PendingPkg resolveBestUpdate(const QString &pkg, const QList<const PkgInfo *> &list,
                                                bool testing) const;
 
     [[nodiscard]] PkgInfo findDependencyCandidate(const QString &depName, const QString &parentRepoName) const;
 
+    [[nodiscard]] SlackBuildInfo findSlackBuildDependencyCandidate(const QString &depName,
+                                                                   const QString &parentRepoName) const;
+
     void addInstallWithDependencies(const QString &pkgName, const QString &version, const QString &repoName,
                                     QSet<QString> &addedToInstall, QList<PendingPkg> &installBatch,
                                     const QString &parentName = {}) const;
+
+    void addBuildWithDependencies(const QString &sbName, const QString &version, const QString &repoName,
+                                  QSet<QString> &addedToBuild, QList<PendingPkg> &buildBatch,
+                                  const QString &parentName = {}) const;
 
     QAction *installAction{}, *upgradeAction{}, *reinstallAction{}, *rollbackAction{};
     QAction *removeAction{}, *lockAction{}, *priorityAct{}, *unselectAct{};

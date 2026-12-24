@@ -294,6 +294,15 @@ void Klass::handlePackageAction(const QList<PendingPkg> &pkgs, const ActionType 
     } else if (type == ActionType::Remove) {
         pendingRemoves.append(pkgs);
         status = PkgStatus::PendingRemove;
+    } else if (type == ActionType::Build) {
+        pendingBuilds.append(pkgs);
+        status = PkgStatus::PendingInstall;
+    } else if (type == ActionType::UpdateBuild) {
+        pendingUpdateBuilds.append(pkgs);
+        status = PkgStatus::PendingUpdate;
+    } else if (type == ActionType::Rebuild) {
+        pendingRebuilds.append(pkgs);
+        status = PkgStatus::PendingReinstall;
     } else return;
 
     notifyAllTabsBatch(pkgs, status);
@@ -362,9 +371,14 @@ void Klass::onSelectUpdates() {
  */
 void Klass::onApplyTransaction() {
     SummaryDialog summaryDialog(this);
-    summaryDialog.loadTransaction(pendingInstalls, pendingUpdates, pendingReinstalls, pendingRemoves);
-    if (summaryDialog.exec() == QDialog::Accepted)
-        helper->setupHelper(PendingAction::ProcessTransaction);
+    summaryDialog.loadTransaction(pendingInstalls, pendingUpdates, pendingReinstalls, pendingRemoves,
+                                  pendingBuilds, pendingUpdateBuilds, pendingRebuilds);
+    if (summaryDialog.exec() == QDialog::Accepted) {
+        const bool hasBinaryOrRemove = !pendingInstalls.isEmpty() || !pendingUpdates.isEmpty() ||
+                                       !pendingReinstalls.isEmpty() || !pendingRemoves.isEmpty();
+        if (hasBinaryOrRemove)
+            helper->setupHelper(PendingAction::ProcessTransaction);
+    }
 }
 
 /**
@@ -374,14 +388,20 @@ void Klass::onApplyTransaction() {
 void Klass::handlePackageUnselectBatch(const QList<PendingPkg> &pkgs) {
     if (pkgs.isEmpty()) return;
 
-    QSet<std::pair<QString, QString> > toRemove;
-    toRemove.reserve(pkgs.size());
-    for (const auto &pkg: pkgs)
-        toRemove.insert({pkg.name, pkg.version});
+    QSet<std::pair<QString, QString> > toRemoveBinary;
+    QSet<std::pair<QString, QString> > toRemoveSlackBuild;
+    for (const auto &pkg: pkgs) {
+        if (pkg.isSlackBuild)
+            toRemoveSlackBuild.insert({pkg.name, pkg.repoName});
+        else
+            toRemoveBinary.insert({pkg.name, pkg.version});
+    }
 
-    auto removeByDetails = [&toRemove](QList<PendingPkg> &list) {
-        list.removeIf([&toRemove](const PendingPkg &p) {
-            return toRemove.contains({p.name, p.version});
+    auto removeByDetails = [&](QList<PendingPkg> &list) {
+        list.removeIf([&](const PendingPkg &p) {
+            if (p.isSlackBuild)
+                return toRemoveSlackBuild.contains({p.name, p.repoName});
+            return toRemoveBinary.contains({p.name, p.version});
         });
     };
 
@@ -389,6 +409,9 @@ void Klass::handlePackageUnselectBatch(const QList<PendingPkg> &pkgs) {
     removeByDetails(pendingUpdates);
     removeByDetails(pendingReinstalls);
     removeByDetails(pendingRemoves);
+    removeByDetails(pendingBuilds);
+    removeByDetails(pendingUpdateBuilds);
+    removeByDetails(pendingRebuilds);
     notifyAllTabsBatch(pkgs, PkgStatus::Reset);
 }
 
@@ -585,6 +608,12 @@ void Klass::loadRepositoryTabs(const bool reloadPackages) {
     allPackages.clear();
     allPackages.squeeze();
     orphanStorage.reset();
+    pendingBuilds.clear();
+    pendingBuilds.squeeze();
+    pendingUpdateBuilds.clear();
+    pendingUpdateBuilds.squeeze();
+    pendingRebuilds.clear();
+    pendingRebuilds.squeeze();
 
     const quint64 gen = loadGeneration;
     auto cancelFlag = std::make_shared<std::atomic<bool> >(false);

@@ -1,5 +1,5 @@
 /**
- * @file SummaryDialog.hpp
+* @file SummaryDialog.hpp
  * @brief Header for summary of packages actions using TreeWidget (QTreeView based).
  */
 
@@ -15,7 +15,7 @@
 
 /**
  * @class SummaryDialog
- * @brief Dialog window that displays a structured staging summary of packages actions.
+ * @brief Dialog window that displays a structured staging summary of packages and SlackBuild actions.
  */
 class SummaryDialog : public Dialog {
     Q_OBJECT
@@ -26,7 +26,9 @@ public:
     ~SummaryDialog() override;
 
     void loadTransaction(const QList<PendingPkg> &installs, const QList<PendingPkg> &updates,
-                         const QList<PendingPkg> &reinstalls, const QList<PendingPkg> &removes);
+                         const QList<PendingPkg> &reinstalls, const QList<PendingPkg> &removes,
+                         const QList<PendingPkg> &builds = {}, const QList<PendingPkg> &updateBuilds = {},
+                         const QList<PendingPkg> &rebuilds = {});
 
     int exec() override;
 

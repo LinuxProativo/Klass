@@ -10,6 +10,7 @@
 #include <ContextMenu.hpp>
 #include <Debug.hpp>
 #include <Icon.hpp>
+#include <RepoUtils.hpp>
 #include <RepositoryTab.hpp>
 #include <RepositoryTabUtils.hpp>
 
@@ -117,26 +118,38 @@ RepositoryTab::~RepositoryTab() {
  */
 void RepositoryTab::setupActions() {
     const Icon::IconManager icon;
+
+    unselectAct = new QAction(icon.getIcon(Icon::Id::Unselect, QPalette().color(QPalette::Dark)), tr("Unselect"),
+                              this);
+    unselectAct->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_N));
+    unselectAct->setShortcutContext(Qt::WidgetWithChildrenShortcut);
+    packageTable->addAction(unselectAct);
+    connect(unselectAct, &QAction::triggered, this, &RepositoryTab::onUnselectShortcut);
+
+    removeAction = new QAction(icon.getIcon(Icon::Id::MarkRemove, COLOR_RED), tr("Remove"), this);
+    removeAction->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_D));
+    removeAction->setShortcutContext(Qt::WidgetWithChildrenShortcut);
+    packageTable->addAction(removeAction);
+    connect(removeAction, &QAction::triggered, this, &RepositoryTab::onRemoveShortcut);
+
     if (isSlackBuild) {
         buildAction = new QAction(icon.getIcon(Icon::Id::MarkInstall, COLOR_GREEN), tr("Build"), this);
         buildAction->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_I));
         buildAction->setShortcutContext(Qt::WidgetWithChildrenShortcut);
         packageTable->addAction(buildAction);
+        connect(buildAction, &QAction::triggered, this, &RepositoryTab::onBuildShortcut);
 
         updateBuildAction = new QAction(icon.getIcon(Icon::Id::MarkUpdate, COLOR_PURPLE), tr("Update Build"), this);
         updateBuildAction->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_U));
         updateBuildAction->setShortcutContext(Qt::WidgetWithChildrenShortcut);
         packageTable->addAction(updateBuildAction);
+        connect(updateBuildAction, &QAction::triggered, this, &RepositoryTab::onUpdateBuildShortcut);
 
         rebuildAction = new QAction(icon.getIcon(Icon::Id::MarkReinstall, COLOR_BLUE), tr("Rebuild"), this);
         rebuildAction->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_R));
         rebuildAction->setShortcutContext(Qt::WidgetWithChildrenShortcut);
         packageTable->addAction(rebuildAction);
-
-        removeAction = new QAction(icon.getIcon(Icon::Id::MarkRemove, COLOR_RED), tr("Remove"), this);
-        removeAction->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_D));
-        removeAction->setShortcutContext(Qt::WidgetWithChildrenShortcut);
-        packageTable->addAction(removeAction);
+        connect(rebuildAction, &QAction::triggered, this, &RepositoryTab::onRebuildShortcut);
         return;
     }
 
@@ -163,12 +176,6 @@ void RepositoryTab::setupActions() {
     rollbackAction->setShortcutContext(Qt::WidgetWithChildrenShortcut);
     packageTable->addAction(rollbackAction);
 
-    removeAction = new QAction(icon.getIcon(Icon::Id::MarkRemove, COLOR_RED), tr("Remove"), this);
-    removeAction->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_D));
-    removeAction->setShortcutContext(Qt::WidgetWithChildrenShortcut);
-    packageTable->addAction(removeAction);
-    connect(removeAction, &QAction::triggered, this, &RepositoryTab::onRemoveShortcut);
-
     lockAction = new QAction(icon.getIcon(Icon::Id::MarkBlock, COLOR_YELLOW), tr("Lock"), this);
     lockAction->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_L));
     lockAction->setShortcutContext(Qt::WidgetWithChildrenShortcut);
@@ -180,13 +187,6 @@ void RepositoryTab::setupActions() {
     priorityAct->setShortcutContext(Qt::WidgetWithChildrenShortcut);
     packageTable->addAction(priorityAct);
     connect(priorityAct, &QAction::triggered, this, &RepositoryTab::onPrioritizeShortcut);
-
-    unselectAct = new QAction(icon.getIcon(Icon::Id::Unselect, QPalette().color(QPalette::Dark)), tr("Unselect"),
-                              this);
-    unselectAct->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_N));
-    unselectAct->setShortcutContext(Qt::WidgetWithChildrenShortcut);
-    packageTable->addAction(unselectAct);
-    connect(unselectAct, &QAction::triggered, this, &RepositoryTab::onUnselectShortcut);
 }
 
 /**
@@ -629,6 +629,27 @@ PendingPkg RepositoryTab::createPendingPackage(const QString &pkg, const QString
 }
 
 /**
+ * @brief Constructs a pending SlackBuild descriptor from parsed SlackBuild metadata.
+ * @param sb Parsed SlackBuildInfo metadata.
+ * @param repo Repository name hosting the SlackBuild.
+ * @return Initialized PendingPkg descriptor with architecture-appropriate source download and MD5.
+ */
+PendingPkg RepositoryTab::createPendingSlackBuild(const SlackBuildInfo &sb, const QString &repo) {
+    PendingPkg pending;
+    pending.name = sb.name;
+    pending.version = sb.version;
+    pending.repoName = repo;
+    pending.category = sb.category;
+    pending.isSlackBuild = true;
+
+    const bool useX86_64 = RepoUtils::detectArch() == QLatin1String("x86_64") && !sb.downloadX86_64.isEmpty();
+    pending.fullDownloadUrl = useX86_64 ? sb.downloadX86_64 : sb.download;
+    pending.md5sum = useX86_64 ? sb.md5sumX86_64 : sb.md5sum;
+
+    return pending;
+}
+
+/**
  * @brief Resolves the best available update candidate for a given package among repository entries.
  * @param pkg Name of the package to resolve.
  * @param list List of candidate PkgInfo pointers associated with the package.
@@ -784,6 +805,8 @@ void RepositoryTab::showContextMenu(const QPoint &pos) {
         menu.addAction(updateBuildAction);
         menu.addAction(rebuildAction);
         menu.addAction(removeAction);
+        menu.addSeparator();
+        menu.addAction(unselectAct);
         menu.exec(packageTable->viewport()->mapToGlobal(pos));
         return;
     }
@@ -807,8 +830,10 @@ void RepositoryTab::showContextMenu(const QPoint &pos) {
  * @param cmd Which action to run.
  */
 void RepositoryTab::executeCommand(const ActionType cmd) {
-    if (isSlackBuild)
+    if (isSlackBuild) {
+        executeSlackBuildCommand(cmd);
         return;
+    }
 
     const QModelIndexList selectedProxyIndexes = packageTable->selectionModel()->selectedRows();
     if (selectedProxyIndexes.isEmpty())
@@ -971,12 +996,131 @@ void RepositoryTab::executeCommand(const ActionType cmd) {
 }
 
 /**
+ * @brief Handles Build, Update Build, Rebuild, Remove, and Unselect on SlackBuild tabs,
+ *        resolving SlackBuild dependencies recursively before forwarding batches to Klass.
+ * @param cmd SlackBuild action requested by shortcut or context menu.
+ */
+void RepositoryTab::executeSlackBuildCommand(const ActionType cmd) {
+    const QModelIndexList selectedProxyIndexes = packageTable->selectionModel()->selectedRows();
+    if (selectedProxyIndexes.isEmpty())
+        return;
+
+    QSet<int> selectedSourceRows;
+    selectedSourceRows.reserve(selectedProxyIndexes.size());
+    for (const QModelIndex &proxyIdx: selectedProxyIndexes)
+        selectedSourceRows.insert(proxyModel->mapToSource(proxyIdx).row());
+
+    const QString currentRepoContext = this->property("repoName").toString();
+
+    QList<PendingPkg> buildBatch, updateBuildBatch, rebuildBatch, removeBatch, unselectBatch;
+    QSet<QString> addedToBuild;
+
+    for (const int row: selectedSourceRows) {
+        if (row < 0 || row >= packageModel->rowCount())
+            continue;
+
+        const auto &rowData = packageModel->rowAt(row);
+        const QString &name = rowData.name;
+        const QString &ver = rowData.version;
+        const QString repo = !rowData.repoName.isEmpty() ? rowData.repoName : currentRepoContext;
+
+        if (cmd == ActionType::Unselect) {
+            if (rowData.pendingStatus == PkgStatus::Reset)
+                continue;
+
+            PendingPkg pending;
+            pending.name = name;
+            pending.version = !rowData.targetVersion.isEmpty() ? rowData.targetVersion : ver;
+            pending.repoName = !rowData.targetRepo.isEmpty() ? rowData.targetRepo : repo;
+            pending.isSlackBuild = true;
+            unselectBatch.append(std::move(pending));
+            continue;
+        }
+
+        if (cmd == ActionType::Remove) {
+            if (!rowData.isInstalled)
+                continue;
+
+            PendingPkg pending;
+            pending.name = name;
+            pending.version = ver;
+            pending.repoName = repo;
+            pending.isSlackBuild = true;
+            removeBatch.append(std::move(pending));
+            continue;
+        }
+
+        const SlackBuildInfo sb = packagesManager->getSlackBuildInfo(repo, name, ver);
+        if (sb.name.isEmpty())
+            continue;
+
+        if (cmd == ActionType::Build) {
+            if (rowData.isInstalled)
+                continue;
+
+            addBuildWithDependencies(sb.name, sb.version, repo, addedToBuild, buildBatch);
+            continue;
+        }
+
+        if (cmd == ActionType::UpdateBuild) {
+            if (!rowData.isInstalled)
+                continue;
+
+            if (SlackBuilds::extractUpstreamVersion(sb.installedVersion) == sb.version)
+                continue;
+
+            PendingPkg pending = createPendingSlackBuild(sb, repo);
+            pending.previousVersion = sb.installedVersion;
+            updateBuildBatch.append(std::move(pending));
+            addedToBuild.insert(sb.name);
+
+            if (!sb.required.trimmed().isEmpty()) {
+                for (const QString &rawDep: sb.required.split(u' ', Qt::SkipEmptyParts)) {
+                    const QString depName = rawDep.trimmed();
+                    if (depName.isEmpty() || depName.startsWith(u'%') || addedToBuild.contains(depName))
+                        continue;
+
+                    if (packagesManager->getInstalledNames().contains(depName))
+                        continue;
+
+                    const SlackBuildInfo depSb = findSlackBuildDependencyCandidate(depName, repo);
+                    if (depSb.name.isEmpty() || depSb.isInstalled)
+                        continue;
+
+                    addBuildWithDependencies(depSb.name, depSb.version, depSb.repoName,
+                                             addedToBuild, buildBatch, sb.name);
+                }
+            }
+            continue;
+        }
+
+        if (cmd == ActionType::Rebuild) {
+            if (!rowData.isInstalled)
+                continue;
+
+            rebuildBatch.append(createPendingSlackBuild(sb, repo));
+        }
+    }
+
+    if (!buildBatch.isEmpty())
+        emit packageActionRequested(buildBatch, ActionType::Build);
+    if (!updateBuildBatch.isEmpty())
+        emit packageActionRequested(updateBuildBatch, ActionType::UpdateBuild);
+    if (!rebuildBatch.isEmpty())
+        emit packageActionRequested(rebuildBatch, ActionType::Rebuild);
+    if (!removeBatch.isEmpty())
+        emit packageActionRequested(removeBatch, ActionType::Remove);
+    if (!unselectBatch.isEmpty())
+        emit packageUnselectRequested(unselectBatch);
+}
+
+/**
  * @brief Applies a status to many packages using a single view lock/unlock cycle.
  * @param pkgs The batch of packages to update.
  * @param st The pending action state (empty restores the default installed/available state).
  */
 void RepositoryTab::updatePackageStatusBatch(const QList<PendingPkg> &pkgs, const PkgStatus st) const {
-    if (isSlackBuild || pkgs.isEmpty())
+    if (pkgs.isEmpty())
         return;
 
     const bool attachTestingEnabled = this->property("attachTesting").toBool();
@@ -985,6 +1129,9 @@ void RepositoryTab::updatePackageStatusBatch(const QList<PendingPkg> &pkgs, cons
     packageTable->block();
 
     for (const auto &pkg: pkgs) {
+        if (pkg.isSlackBuild != isSlackBuild)
+            continue;
+
         for (const auto candidateRows = nameRowIndex.values(pkg.name); const int row: candidateRows) {
             if (row < 0 || row >= packageModel->rowCount())
                 continue;
@@ -993,34 +1140,39 @@ void RepositoryTab::updatePackageStatusBatch(const QList<PendingPkg> &pkgs, cons
             if (rowData.name != pkg.name)
                 continue;
 
-            const auto &pkgsInfo = rowData.pkgList;
-            bool belongsToThisRow = pkgsInfo.isEmpty();
-            for (const auto *p: pkgsInfo) {
-                if (p->repoName == pkg.repoName) {
-                    belongsToThisRow = true;
-                    break;
-                }
-            }
-
-            if (!belongsToThisRow && isUpdateRelated) {
-                bool rowIsHierarchy = false;
+            bool belongsToThisRow = false;
+            if (isSlackBuild) {
+                belongsToThisRow = (rowData.repoName == pkg.repoName);
+            } else {
+                const auto &pkgsInfo = rowData.pkgList;
+                belongsToThisRow = pkgsInfo.isEmpty();
                 for (const auto *p: pkgsInfo) {
-                    if (SlackUtils::isHierarchyRepo(p->repoName)) {
-                        rowIsHierarchy = true;
+                    if (p->repoName == pkg.repoName) {
+                        belongsToThisRow = true;
                         break;
                     }
                 }
 
-                if (rowIsHierarchy) {
-                    const bool rowIsTestingOnly = RepositoryTabUtils::isTestingOnly(pkgsInfo);
-                    const bool pkgIsTesting = SlackUtils::isTestingRepo(pkg.repoName);
-                    const bool pkgIsPatches = SlackUtils::isPatchesRepo(pkg.repoName);
+                if (!belongsToThisRow && isUpdateRelated) {
+                    bool rowIsHierarchy = false;
+                    for (const auto *p: pkgsInfo) {
+                        if (SlackUtils::isHierarchyRepo(p->repoName)) {
+                            rowIsHierarchy = true;
+                            break;
+                        }
+                    }
 
-                    if (attachTestingEnabled) {
-                        if (pkgIsPatches || pkgIsTesting)
+                    if (rowIsHierarchy) {
+                        const bool rowIsTestingOnly = RepositoryTabUtils::isTestingOnly(pkgsInfo);
+                        const bool pkgIsTesting = SlackUtils::isTestingRepo(pkg.repoName);
+                        const bool pkgIsPatches = SlackUtils::isPatchesRepo(pkg.repoName);
+
+                        if (attachTestingEnabled) {
+                            if (pkgIsPatches || pkgIsTesting)
+                                belongsToThisRow = true;
+                        } else if (pkgIsTesting || (pkgIsPatches && !rowIsTestingOnly)) {
                             belongsToThisRow = true;
-                    } else if (pkgIsTesting || (pkgIsPatches && !rowIsTestingOnly)) {
-                        belongsToThisRow = true;
+                        }
                     }
                 }
             }
@@ -1134,6 +1286,46 @@ PkgInfo RepositoryTab::findDependencyCandidate(const QString &depName, const QSt
 }
 
 /**
+ * @brief Searches SlackBuild repositories for a dependency matching @p depName.
+ *        Prioritizes @p parentRepoName, then SLACKBUILD_OFFICIAL, then other active SlackBuild repositories.
+ * @param depName Name of the required SlackBuild dependency.
+ * @param parentRepoName Repository hosting the parent SlackBuild.
+ * @return Matching SlackBuildInfo entry, or empty if not found.
+ */
+SlackBuildInfo RepositoryTab::findSlackBuildDependencyCandidate(const QString &depName,
+                                                                const QString &parentRepoName) const {
+    const auto &sbRepos = packagesManager->getAvailableSlackBuilds();
+
+    if (const auto it = sbRepos.constFind(parentRepoName); it != sbRepos.constEnd()) {
+        for (const auto &sb: it.value().slackBuilds) {
+            if (sb.name == depName)
+                return sb;
+        }
+    }
+
+    if (parentRepoName != SLACKBUILD_OFFICIAL) {
+        if (const auto it = sbRepos.constFind(SLACKBUILD_OFFICIAL); it != sbRepos.constEnd()) {
+            for (const auto &sb: it.value().slackBuilds) {
+                if (sb.name == depName)
+                    return sb;
+            }
+        }
+    }
+
+    for (auto it = sbRepos.cbegin(); it != sbRepos.cend(); ++it) {
+        if (it.key() == parentRepoName || it.key() == SLACKBUILD_OFFICIAL)
+            continue;
+
+        for (const auto &sb: it.value().slackBuilds) {
+            if (sb.name == depName)
+                return sb;
+        }
+    }
+
+    return SlackBuildInfo{};
+}
+
+/**
  * @brief Recursively schedules a package and all its unresolved dependencies for installation.
  * @param pkgName The name of the package to be installed.
  * @param version The version of the package.
@@ -1173,6 +1365,50 @@ void RepositoryTab::addInstallWithDependencies(const QString &pkgName, const QSt
 
             addInstallWithDependencies(depCandidate.name, depCandidate.version, depCandidate.repoName,
                                        addedToInstall, installBatch, pkgName);
+        }
+    }
+}
+
+/**
+ * @brief Recursively schedules a SlackBuild and all its uninstalled SlackBuild dependencies for compilation.
+ * @param sbName Name of the SlackBuild to schedule.
+ * @param version SlackBuild repository version.
+ * @param repoName Repository hosting the SlackBuild.
+ * @param addedToBuild Set tracking SlackBuild names already processed to avoid duplicates and cycles.
+ * @param buildBatch Output list receiving queued PendingPkg entries.
+ * @param parentName Parent SlackBuild name that required this dependency (empty for root selection).
+ */
+void RepositoryTab::addBuildWithDependencies(const QString &sbName, const QString &version,
+                                             const QString &repoName, QSet<QString> &addedToBuild,
+                                             QList<PendingPkg> &buildBatch, const QString &parentName) const {
+    if (addedToBuild.contains(sbName))
+        return;
+
+    addedToBuild.insert(sbName);
+
+    const SlackBuildInfo sb = packagesManager->getSlackBuildInfo(repoName, sbName, version);
+    if (sb.name.isEmpty())
+        return;
+
+    PendingPkg pending = createPendingSlackBuild(sb, repoName);
+    pending.dependencyOf = parentName;
+    buildBatch.append(std::move(pending));
+
+    if (!sb.required.trimmed().isEmpty()) {
+        for (const QString &rawDep: sb.required.split(u' ', Qt::SkipEmptyParts)) {
+            const QString depName = rawDep.trimmed();
+            if (depName.isEmpty() || depName.startsWith(u'%') || addedToBuild.contains(depName))
+                continue;
+
+            if (packagesManager->getInstalledNames().contains(depName))
+                continue;
+
+            const SlackBuildInfo depSb = findSlackBuildDependencyCandidate(depName, repoName);
+            if (depSb.name.isEmpty() || depSb.isInstalled)
+                continue;
+
+            addBuildWithDependencies(depSb.name, depSb.version, depSb.repoName,
+                                     addedToBuild, buildBatch, sbName);
         }
     }
 }

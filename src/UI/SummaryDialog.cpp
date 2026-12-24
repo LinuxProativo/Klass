@@ -99,24 +99,33 @@ SummaryDialog::~SummaryDialog() {
 }
 
 /**
- * @brief Rebuilds the summary tree from the current pending queues.
+ * @brief Rebuilds the summary tree from the current pending binary and SlackBuild queues.
  * @param installs List of packages queued for installation (including dependencies).
  * @param updates List of packages queued for upgrade.
  * @param reinstalls List of packages queued for reinstallation.
  * @param removes List of packages queued for removal.
+ * @param builds List of SlackBuilds queued for compilation (including dependencies).
+ * @param updateBuilds List of SlackBuilds queued for update compilation.
+ * @param rebuilds List of SlackBuilds queued for rebuild.
  */
 void SummaryDialog::loadTransaction(const QList<PendingPkg> &installs, const QList<PendingPkg> &updates,
-                                    const QList<PendingPkg> &reinstalls, const QList<PendingPkg> &removes) {
+                                    const QList<PendingPkg> &reinstalls, const QList<PendingPkg> &removes,
+                                    const QList<PendingPkg> &builds, const QList<PendingPkg> &updateBuilds,
+                                    const QList<PendingPkg> &rebuilds) {
     summaryModel->clear();
 
     const int installCount = addInstallGroup(tr("To Install"), installs);
     const int updateCount = addGroup(tr("To Upgrade"), updates);
     const int reinstallCount = addGroup(tr("To Reinstall"), reinstalls);
+    const int buildCount = addInstallGroup(tr("To Build"), builds);
+    const int updateBuildCount = addGroup(tr("To Update Build"), updateBuilds);
+    const int rebuildCount = addGroup(tr("To Rebuild"), rebuilds);
     const int removeCount = addGroup(tr("To Remove"), removes);
 
     summaryTree->expandAll();
 
-    totalCount = installCount + updateCount + reinstallCount + removeCount;
+    totalCount = installCount + updateCount + reinstallCount + buildCount + updateBuildCount + rebuildCount +
+                 removeCount;
     totalStatsLabel->setText(tr("Pending package changes") + QStringLiteral(": %1.").arg(totalCount));
     confirmBtn->setEnabled(totalCount > 0);
 }
@@ -139,9 +148,9 @@ int SummaryDialog::exec() {
 }
 
 /**
- * @brief Populates the tree model with installation packages, resolving dependency hierarchies.
+ * @brief Populates the tree model with installation/build packages, resolving dependency hierarchies.
  * @param title Section title displayed as the root tree item.
- * @param pkgs List of packages queued for installation.
+ * @param pkgs List of packages queued for installation or compilation.
  * @return Number of packages added to the group.
  */
 int SummaryDialog::addInstallGroup(const QString &title, const QList<PendingPkg> &pkgs) const {
@@ -184,8 +193,8 @@ int SummaryDialog::addInstallGroup(const QString &title, const QList<PendingPkg>
         }
 
         for (const auto &pkg: remaining) {
-            repoBranch->
-                    appendRow(new QStandardItem(formatPackageLabel(pkg) + QStringLiteral(" — ") + tr("dependency")));
+            repoBranch->appendRow(new QStandardItem(
+                formatPackageLabel(pkg) + QStringLiteral(" — ") + tr("dependency of %1").arg(pkg.dependencyOf)));
         }
     }
 
