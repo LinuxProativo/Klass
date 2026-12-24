@@ -269,13 +269,36 @@ void Klass::handlePackageAction(const QList<PendingPkg> &pkgs, const ActionType 
         return;
 
     if (type == ActionType::Lock || type == ActionType::Prioritize) {
-        const QString ruleType = (type == ActionType::Lock) ? EXCEPT : PRIORITY;
+        const QString ruleType = type == ActionType::Lock ? EXCEPT : PRIORITY;
         pendingRules.clear();
         pendingRules.reserve(pkgs.size());
         for (const auto &pkg: pkgs)
             pendingRules.append({ruleType, pkg.repoName, BY_PKG, pkg.rulePattern});
 
         helper->setupHelper(PendingAction::AddRules);
+        return;
+    }
+
+    if (type == ActionType::Build) {
+        QSet<QPair<QString, QString> > alreadyInBuilds;
+        alreadyInBuilds.reserve(pendingBuilds.size());
+        for (const auto &b: std::as_const(pendingBuilds))
+            alreadyInBuilds.insert({b.name, b.repoName});
+
+        QList<PendingPkg> newBuilds;
+        newBuilds.reserve(pkgs.size());
+        for (const auto &pkg: pkgs) {
+            if (!alreadyInBuilds.contains({pkg.name, pkg.repoName})) {
+                alreadyInBuilds.insert({pkg.name, pkg.repoName});
+                newBuilds.append(pkg);
+            }
+        }
+
+        if (!newBuilds.isEmpty()) {
+            handlePackageUnselectBatch(newBuilds);
+            pendingBuilds.append(newBuilds);
+            notifyAllTabsBatch(newBuilds, PkgStatus::PendingInstall);
+        }
         return;
     }
 
@@ -294,9 +317,6 @@ void Klass::handlePackageAction(const QList<PendingPkg> &pkgs, const ActionType 
     } else if (type == ActionType::Remove) {
         pendingRemoves.append(pkgs);
         status = PkgStatus::PendingRemove;
-    } else if (type == ActionType::Build) {
-        pendingBuilds.append(pkgs);
-        status = PkgStatus::PendingInstall;
     } else if (type == ActionType::UpdateBuild) {
         pendingUpdateBuilds.append(pkgs);
         status = PkgStatus::PendingUpdate;

@@ -996,8 +996,7 @@ void RepositoryTab::executeCommand(const ActionType cmd) {
 }
 
 /**
- * @brief Handles Build, Update Build, Rebuild, Remove, and Unselect on SlackBuild tabs,
- *        resolving SlackBuild dependencies recursively before forwarding batches to Klass.
+ * @brief Handles Build, Update Build, Rebuild, Remove, and Unselect on SlackBuild tabs.
  * @param cmd SlackBuild action requested by shortcut or context menu.
  */
 void RepositoryTab::executeSlackBuildCommand(const ActionType cmd) {
@@ -1013,7 +1012,7 @@ void RepositoryTab::executeSlackBuildCommand(const ActionType cmd) {
     const QString currentRepoContext = this->property("repoName").toString();
 
     QList<PendingPkg> buildBatch, updateBuildBatch, rebuildBatch, removeBatch, unselectBatch;
-    QSet<QString> addedToBuild;
+    QSet<QString> addedToBuild, visiting;
 
     for (const int row: selectedSourceRows) {
         if (row < 0 || row >= packageModel->rowCount())
@@ -1058,7 +1057,7 @@ void RepositoryTab::executeSlackBuildCommand(const ActionType cmd) {
             if (rowData.isInstalled)
                 continue;
 
-            addBuildWithDependencies(sb.name, sb.version, repo, addedToBuild, buildBatch);
+            addBuildWithDependencies(sb.name, sb.version, repo, addedToBuild, visiting, buildBatch);
             continue;
         }
 
@@ -1069,16 +1068,13 @@ void RepositoryTab::executeSlackBuildCommand(const ActionType cmd) {
             if (SlackBuilds::extractUpstreamVersion(sb.installedVersion) == sb.version)
                 continue;
 
-            PendingPkg pending = createPendingSlackBuild(sb, repo);
-            pending.previousVersion = sb.installedVersion;
-            updateBuildBatch.append(std::move(pending));
-            addedToBuild.insert(sb.name);
-
             if (!sb.required.trimmed().isEmpty()) {
                 for (const QString &rawDep: sb.required.split(u' ', Qt::SkipEmptyParts)) {
                     const QString depName = rawDep.trimmed();
-                    if (depName.isEmpty() || depName.startsWith(u'%') || addedToBuild.contains(depName))
+                    if (depName.isEmpty() || depName.startsWith(u'%') ||
+                        addedToBuild.contains(depName) || visiting.contains(depName)) {
                         continue;
+                    }
 
                     if (packagesManager->getInstalledNames().contains(depName))
                         continue;
@@ -1088,9 +1084,14 @@ void RepositoryTab::executeSlackBuildCommand(const ActionType cmd) {
                         continue;
 
                     addBuildWithDependencies(depSb.name, depSb.version, depSb.repoName,
-                                             addedToBuild, buildBatch, sb.name);
+                                             addedToBuild, visiting, buildBatch, sb.name);
                 }
             }
+
+            addedToBuild.insert(sb.name);
+            PendingPkg pending = createPendingSlackBuild(sb, repo);
+            pending.previousVersion = sb.installedVersion;
+            updateBuildBatch.append(std::move(pending));
             continue;
         }
 
@@ -1370,35 +1371,36 @@ void RepositoryTab::addInstallWithDependencies(const QString &pkgName, const QSt
 }
 
 /**
- * @brief Recursively schedules a SlackBuild and all its uninstalled SlackBuild dependencies for compilation.
+ * @brief Recursively schedules uninstalled SlackBuild dependencies in bottom-up compilation order (post-order),
+ *        so deepest dependencies are appended before the packages that require them.
  * @param sbName Name of the SlackBuild to schedule.
  * @param version SlackBuild repository version.
  * @param repoName Repository hosting the SlackBuild.
- * @param addedToBuild Set tracking SlackBuild names already processed to avoid duplicates and cycles.
- * @param buildBatch Output list receiving queued PendingPkg entries.
+ * @param addedToBuild Set tracking SlackBuild names already appended to avoid duplicates.
+ * @param visiting Set tracking the active DFS path to prevent cycles.
+ * @param buildBatch Output list receiving queued PendingPkg entries in compilation order.
  * @param parentName Parent SlackBuild name that required this dependency (empty for root selection).
  */
 void RepositoryTab::addBuildWithDependencies(const QString &sbName, const QString &version,
                                              const QString &repoName, QSet<QString> &addedToBuild,
-                                             QList<PendingPkg> &buildBatch, const QString &parentName) const {
-    if (addedToBuild.contains(sbName))
+                                             QSet<QString> &visiting, QList<PendingPkg> &buildBatch,
+                                             const QString &parentName) const {
+    if (addedToBuild.contains(sbName) || visiting.contains(sbName))
         return;
-
-    addedToBuild.insert(sbName);
 
     const SlackBuildInfo sb = packagesManager->getSlackBuildInfo(repoName, sbName, version);
     if (sb.name.isEmpty())
         return;
 
-    PendingPkg pending = createPendingSlackBuild(sb, repoName);
-    pending.dependencyOf = parentName;
-    buildBatch.append(std::move(pending));
+    visiting.insert(sbName);
 
     if (!sb.required.trimmed().isEmpty()) {
         for (const QString &rawDep: sb.required.split(u' ', Qt::SkipEmptyParts)) {
             const QString depName = rawDep.trimmed();
-            if (depName.isEmpty() || depName.startsWith(u'%') || addedToBuild.contains(depName))
+            if (depName.isEmpty() || depName.startsWith(u'%') ||
+                addedToBuild.contains(depName) || visiting.contains(depName)) {
                 continue;
+            }
 
             if (packagesManager->getInstalledNames().contains(depName))
                 continue;
@@ -1408,7 +1410,14 @@ void RepositoryTab::addBuildWithDependencies(const QString &sbName, const QStrin
                 continue;
 
             addBuildWithDependencies(depSb.name, depSb.version, depSb.repoName,
-                                     addedToBuild, buildBatch, sbName);
+                                     addedToBuild, visiting, buildBatch, sbName);
         }
     }
+
+    visiting.remove(sbName);
+    addedToBuild.insert(sbName);
+
+    PendingPkg pending = createPendingSlackBuild(sb, repoName);
+    pending.dependencyOf = parentName;
+    buildBatch.append(std::move(pending));
 }

@@ -180,8 +180,8 @@ private:
                                     const QString &parentName = {}) const;
 
     void addBuildWithDependencies(const QString &sbName, const QString &version, const QString &repoName,
-                                  QSet<QString> &addedToBuild, QList<PendingPkg> &buildBatch,
-                                  const QString &parentName = {}) const;
+                                  QSet<QString> &addedToBuild, QSet<QString> &visiting,
+                                  QList<PendingPkg> &buildBatch, const QString &parentName = {}) const;
 
     QAction *installAction{}, *upgradeAction{}, *reinstallAction{}, *rollbackAction{};
     QAction *removeAction{}, *lockAction{}, *priorityAct{}, *unselectAct{};
