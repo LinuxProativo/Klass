@@ -95,7 +95,7 @@ void Terminal::setFailed(const bool v) {
  */
 void Terminal::onRetryClicked() {
     inputBuffer.clear();
-    terminalView->clear();
+    terminalView->clearTerminal();
     terminalView->setCursorBlinking(true);
     finished = false;
     failed = false;
@@ -111,7 +111,7 @@ void Terminal::resetTerminal() {
     this->setWindowTitle("Generic Terminal");
 
     inputBuffer.clear();
-    terminalView->clear();
+    terminalView->clearTerminal();
     terminalView->setCursorBlinking(false);
     finished = false;
     failed = false;
