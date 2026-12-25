@@ -1,3 +1,20 @@
+Fri Dec 25 10:24:14 -03 2026:
+    - KNOWN BUG: Does not indicate updates unless merged for the Official Repository.
+    - Implemented color and special character parsing in the embedded terminal.
+    - Added message dialog for the Update process.
+    - Added preventive fix against accidental removal of configuration files.
+    - Optimized performance through multiprocessing.
+    - Added initial support for SlackBuilds management.
+    - Implemented new statusbar messages.
+    - Added extra features for security management and verification.
+    - Added an additional mirror.
+    - Centralized Slackware-specific functions.
+    - Completed a full review of code descriptions/comments.
+    - Fixed several minor bugs.
+    - Fixed issues related to application shutdown.
+    - Refactored socket control system and unified communication protocols.
+    - Refactored multiple parts of the application for consistency.
+    - Removed unnecessary destructors.
 Fri Dec 18 12:41:49 -03 2026:
     - Added refinements and additional dialogs for package operations.
     - Added a themed TextEdit class.
