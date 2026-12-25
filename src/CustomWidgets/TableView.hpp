@@ -6,11 +6,11 @@
 #ifndef TABLEVIEW_HPP
 #define TABLEVIEW_HPP
 
-#include <QTableView>
+#include <TableStyler.hpp>
 
 /**
  * @class TableView
- * @brief Custom QTableView wrapper providing standardized behavior and styling.
+ * @brief Custom QTableView wrapper providing standardized behavior, keyboard navigation, clipboard copy, and styling.
  */
 class TableView : public QTableView {
     Q_OBJECT
@@ -18,11 +18,16 @@ class TableView : public QTableView {
 public:
     explicit TableView(QWidget *parent = nullptr);
 
-    void setShowHorizontalGrid(bool show);
+    void setShowHorizontalGrid(bool show)  { TableStyler::setHorizontalGrid(this, show); }
+
+    void copySelectedRowsText() const;
 
     void block();
 
     void ublock();
+
+protected:
+    void keyPressEvent(QKeyEvent *event) override;
 };
 
 #endif

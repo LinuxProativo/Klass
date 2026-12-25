@@ -51,7 +51,7 @@ void TableStyle::drawItemBackground(const QStyleOption *option, QPainter *painte
             QStyleOptionViewItem hoverOpt = vopt ? *vopt : QStyleOptionViewItem();
             if (!vopt)
                 static_cast<QStyleOption &>(hoverOpt) = *option;
-            hoverOpt.state &= ~State_Selected;
+            hoverOpt.state &= ~(State_Selected | State_HasFocus);
             hoverOpt.backgroundBrush = Qt::NoBrush;
             s->drawPrimitive(PE_PanelItemViewItem, &hoverOpt, painter, widget);
         }
@@ -189,6 +189,9 @@ QPalette TableStyle::standardPalette() const {
  */
 void TableStyle::drawPrimitive(const PrimitiveElement element, const QStyleOption *option, QPainter *painter,
                                const QWidget *widget) const {
+    if (element == PE_FrameFocusRect)
+        return;
+
     if (element == PE_IndicatorHeaderArrow && option) {
         const auto *hdr = qstyleoption_cast<const QStyleOptionHeader *>(option);
         const bool sortUp = hdr ? hdr->sortIndicator == QStyleOptionHeader::SortUp : option->state & State_UpArrow;
@@ -226,7 +229,15 @@ void TableStyle::drawPrimitive(const PrimitiveElement element, const QStyleOptio
         if (option->state & State_Selected) {
             drawItemBackground(option, painter, widget);
         } else if (const QStyle *s = baseStyle()) {
-            s->drawPrimitive(element, option, painter, widget);
+            if (const auto *vopt = qstyleoption_cast<const QStyleOptionViewItem *>(option)) {
+                QStyleOptionViewItem cleanOpt(*vopt);
+                cleanOpt.state &= ~State_HasFocus;
+                s->drawPrimitive(element, &cleanOpt, painter, widget);
+            } else {
+                QStyleOption cleanOpt(*option);
+                cleanOpt.state &= ~State_HasFocus;
+                s->drawPrimitive(element, &cleanOpt, painter, widget);
+            }
         }
 
         if (widget && widget->property("__tableHorizontalGrid").toBool()) {
@@ -258,13 +269,15 @@ void TableStyle::drawPrimitive(const PrimitiveElement element, const QStyleOptio
 void TableStyle::drawControl(const ControlElement element, const QStyleOption *option, QPainter *painter,
                              const QWidget *widget) const {
     if (element == CE_ItemViewItem && option) {
-        if (const auto *vopt = qstyleoption_cast<const QStyleOptionViewItem *>(option);
-            vopt && vopt->state & State_Selected) {
-            drawItemBackground(vopt, painter, widget);
-
+        if (const auto *vopt = qstyleoption_cast<const QStyleOptionViewItem *>(option)) {
             QStyleOptionViewItem contentOpt(*vopt);
-            contentOpt.state &= ~(State_Selected | State_MouseOver);
-            contentOpt.backgroundBrush = Qt::NoBrush;
+            if (vopt->state & State_Selected) {
+                drawItemBackground(vopt, painter, widget);
+                contentOpt.state &= ~(State_Selected | State_MouseOver | State_HasFocus);
+                contentOpt.backgroundBrush = Qt::NoBrush;
+            } else {
+                contentOpt.state &= ~State_HasFocus;
+            }
             if (const QStyle *s = baseStyle())
                 s->drawControl(element, &contentOpt, painter, widget);
         } else if (const QStyle *s = baseStyle()) {
