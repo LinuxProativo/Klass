@@ -1235,25 +1235,29 @@ void Klass::handleVerificationAlert(const QString &alertType, const QString &rep
 
         QString message;
         if (alertType == QLatin1String("CHECKSUM_SIG_ERROR")) {
-            message = tr("Verification of CHECKSUMS signature failed for repository '%1' (%2).\n\n"
-                        "Choose what you want to do:")
-                    .arg(repo, detail);
+            message = tr("Verification of CHECKSUMS signature failed.") + QStringLiteral("\n\n") +
+                      tr("Repository") + QStringLiteral(": %1\n").arg(repo) +
+                      tr("File") + QStringLiteral(": %1\n\n").arg(detail) +
+                      tr("Choose what you want to do:");
         } else if (alertType == QLatin1String("MISSING_CHECKSUM_FILE")) {
-            message = tr("No CHECKSUMS.md5 file was found in repository '%1'.\n\n"
-                        "If you still want to use this repository, you can disable verification or remove it:")
-                    .arg(repo);
+            message = tr("No CHECKSUMS.md5 file was found.") + QStringLiteral("\n\n") +
+                      tr("Repository") + QStringLiteral(": %1\n\n").arg(repo) +
+                      tr("If you still want to use this repository, you can disable verification or remove it:");
         } else if (alertType == QLatin1String("MISSING_PKG_ASC")) {
-            message = tr("No OpenPGP signature (.asc) was found for package '%1' in repository '%2'.\n\n"
-                        "Choose what you want to do:")
-                    .arg(detail, repo);
+            message = tr("No OpenPGP signature (.asc) was found.") + QStringLiteral("\n\n") +
+                      tr("Package") + QStringLiteral(": %1\n").arg(detail) +
+                      tr("Repository") + QStringLiteral(": %1\n\n").arg(repo) +
+                      tr("Choose what you want to do:");
         } else if (alertType == QLatin1String("MISSING_PKG_CHECKSUM")) {
-            message = tr("No checksum was found for package '%1' in repository '%2'.\n\n"
-                        "If you still want to use this package anyway, you can disable verification or remove the repository:")
-                    .arg(detail, repo);
+            message = tr("No checksum was found.") + QStringLiteral("\n\n") +
+                      tr("Package") + QStringLiteral(": %1\n").arg(detail) +
+                      tr("Repository") + QStringLiteral(": %1\n\n").arg(repo) +
+                      tr("If you still want to use this package anyway, you can disable verification or remove the repository:");
         } else if (alertType == QLatin1String("PKG_SIG_ERROR")) {
-            message = tr("OpenPGP signature verification failed for package '%1' in repository '%2'.\n\n"
-                        "Choose what you want to do:")
-                    .arg(detail, repo);
+            message = tr("OpenPGP signature verification failed.") + QStringLiteral("\n\n") +
+                      tr("Package") + QStringLiteral(": %1\n").arg(detail) +
+                      tr("Repository") + QStringLiteral(": %1\n\n").arg(repo) +
+                      tr("Choose what you want to do:");
         } else {
             return;
         }

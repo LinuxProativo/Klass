@@ -193,8 +193,8 @@ int SummaryDialog::addInstallGroup(const QString &title, const QList<PendingPkg>
         }
 
         for (const auto &pkg: remaining) {
-            repoBranch->appendRow(new QStandardItem(
-                formatPackageLabel(pkg) + QStringLiteral(" — ") + tr("dependency of %1").arg(pkg.dependencyOf)));
+            repoBranch->appendRow(new QStandardItem(formatPackageLabel(pkg) + QStringLiteral(" — ") +
+                                                    tr("dependency of") + QStringLiteral(" ") + pkg.dependencyOf));
         }
     }
 
