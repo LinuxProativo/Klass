@@ -419,6 +419,19 @@ void Packages::loadPackages(const bool withChecksums, const std::atomic<bool> *c
     if (cancel && cancel->load(std::memory_order_relaxed))
         return;
 
+    QSet<QString> activeSlackBuildTags;
+    if (const QString sbUrl = Mirrors::activeSlackBuild(); !sbUrl.isEmpty())
+        activeSlackBuildTags.insert(SLACKBUILD_OFFICIAL_TAG.toLower());
+
+    for (const auto &sbEntry: Mirrors::listActiveSlackBuilds()) {
+        if (!sbEntry.tag.isEmpty()) {
+            QString tag = sbEntry.tag.trimmed().toLower();
+            if (!tag.startsWith(u'_'))
+                tag.prepend(u'_');
+            activeSlackBuildTags.insert(tag);
+        }
+    }
+
     orphanCache.reserve(qMax(0, localPkgPaths.size() - packagesFoundInRepos.size()));
     for (auto it = localPkgPaths.constBegin(); it != localPkgPaths.constEnd(); ++it) {
         if (cancel && cancel->load(std::memory_order_relaxed))
@@ -429,10 +442,18 @@ void Packages::loadPackages(const bool withChecksums, const std::atomic<bool> *c
         if (packagesFoundInRepos.contains(pkgName))
             continue;
 
+        const QString installedVer = localPkgVersions.value(pkgName);
+        const QString installedTag = Utils::extractBuildTag(installedVer).toLower();
+        if (!installedTag.isEmpty()) {
+            const QString normalizedTag = installedTag.startsWith(u'_') ? installedTag : (u'_' + installedTag);
+            if (activeSlackBuildTags.contains(normalizedTag))
+                continue;
+        }
+
         PkgInfo pkg;
         pkg.isInstalled = true;
         pkg.name = pkgName;
-        pkg.version = localPkgVersions.value(pkgName);
+        pkg.version = installedVer;
         pkg.repoName = SLACK_OTHERS;
 
         if (QFile file(it.value()); file.open(QIODevice::ReadOnly | QIODevice::Text)) {

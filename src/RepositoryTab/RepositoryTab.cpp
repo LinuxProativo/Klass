@@ -114,7 +114,7 @@ RepositoryTab::~RepositoryTab() {
 }
 
 /**
- * @brief Creates context menu and shortcut actions appropriate for binary or SlackBuild tabs.
+ * @brief Creates context menu and shortcut actions appropriate for binary, SlackBuild, and mixed tabs.
  */
 void RepositoryTab::setupActions() {
     const Icon::IconManager icon;
@@ -132,24 +132,27 @@ void RepositoryTab::setupActions() {
     packageTable->addAction(removeAction);
     connect(removeAction, &QAction::triggered, this, &RepositoryTab::onRemoveShortcut);
 
+    buildAction = new QAction(icon.getIcon(Icon::Id::MarkInstall, COLOR_GREEN), tr("Build"), this);
+    connect(buildAction, &QAction::triggered, this, &RepositoryTab::onBuildShortcut);
+
+    updateBuildAction = new QAction(icon.getIcon(Icon::Id::MarkUpdate, COLOR_PURPLE), tr("Update Build"), this);
+    connect(updateBuildAction, &QAction::triggered, this, &RepositoryTab::onUpdateBuildShortcut);
+
+    rebuildAction = new QAction(icon.getIcon(Icon::Id::MarkReinstall, COLOR_BLUE), tr("Rebuild"), this);
+    connect(rebuildAction, &QAction::triggered, this, &RepositoryTab::onRebuildShortcut);
+
     if (isSlackBuild) {
-        buildAction = new QAction(icon.getIcon(Icon::Id::MarkInstall, COLOR_GREEN), tr("Build"), this);
         buildAction->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_I));
         buildAction->setShortcutContext(Qt::WidgetWithChildrenShortcut);
         packageTable->addAction(buildAction);
-        connect(buildAction, &QAction::triggered, this, &RepositoryTab::onBuildShortcut);
 
-        updateBuildAction = new QAction(icon.getIcon(Icon::Id::MarkUpdate, COLOR_PURPLE), tr("Update Build"), this);
         updateBuildAction->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_U));
         updateBuildAction->setShortcutContext(Qt::WidgetWithChildrenShortcut);
         packageTable->addAction(updateBuildAction);
-        connect(updateBuildAction, &QAction::triggered, this, &RepositoryTab::onUpdateBuildShortcut);
 
-        rebuildAction = new QAction(icon.getIcon(Icon::Id::MarkReinstall, COLOR_BLUE), tr("Rebuild"), this);
         rebuildAction->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_R));
         rebuildAction->setShortcutContext(Qt::WidgetWithChildrenShortcut);
         packageTable->addAction(rebuildAction);
-        connect(rebuildAction, &QAction::triggered, this, &RepositoryTab::onRebuildShortcut);
         return;
     }
 
@@ -308,8 +311,9 @@ void RepositoryTab::onSelectionChanged(const QItemSelection &selected, const QIt
     const int row = sourceIndex.row();
     if (row < 0 || row >= packageModel->rowCount()) return;
 
-    detailsController->showDetails(packageModel->rowAt(row), this->property("repoName").toString(),
-                                   mirrorMap, isSlackBuild);
+    const auto &rowData = packageModel->rowAt(row);
+    detailsController->showDetails(rowData, this->property("repoName").toString(),
+                                   mirrorMap, rowData.isSlackBuild);
 }
 
 /**
@@ -443,6 +447,7 @@ QList<PackageRowData> RepositoryTab::buildSlackBuildTableRows(const QList<SlackB
         row.category = sb.category;
         row.repoName = sb.repoName;
         row.isInstalled = sb.isInstalled;
+        row.isSlackBuild = true;
         row.hasUpdate = false;
         rows.append(std::move(row));
 
@@ -735,7 +740,7 @@ PendingPkg RepositoryTab::resolveBestUpdate(const QString &pkg, const QList<cons
 }
 
 /**
- * @brief Scans every row currently in this tab and resolves an available update, if any, for each.
+ * @brief Scans every binary row currently in this tab and resolves an available update, if any, for each.
  * @return List of PendingPkg update entries resolved for this tab.
  */
 QList<PendingPkg> RepositoryTab::collectAvailableUpdates() const {
@@ -748,7 +753,7 @@ QList<PendingPkg> RepositoryTab::collectAvailableUpdates() const {
 
     for (int row = 0; row < count; ++row) {
         const auto &rowData = packageModel->rowAt(row);
-        if (rowData.status == PkgStatus::Excluded || rowData.pkgList.isEmpty())
+        if (rowData.isSlackBuild || rowData.status == PkgStatus::Excluded || rowData.pkgList.isEmpty())
             continue;
 
         if (PendingPkg update = resolveBestUpdate(rowData.name, rowData.pkgList, false); !update.name.isEmpty())
@@ -798,15 +803,28 @@ QList<PendingPkg> RepositoryTab::collectNewInstalls() const {
 }
 
 /**
- * @brief Shows the context menu for the repository tab at the given position.
+ * @brief Shows the context menu for the repository tab at the given position, adapting to binary/SlackBuild selection.
  * @param pos The local coordinates where the context menu should be displayed.
  */
 void RepositoryTab::showContextMenu(const QPoint &pos) {
-    if (packageTable->selectionModel()->selectedRows().isEmpty())
+    const QModelIndexList selectedRows = packageTable->selectionModel()->selectedRows();
+    if (selectedRows.isEmpty())
         return;
 
+    bool hasSlackBuildRow = false;
+    bool hasBinaryRow = false;
+    for (const QModelIndex &proxyIdx: selectedRows) {
+        const int row = proxyModel->mapToSource(proxyIdx).row();
+        if (row < 0 || row >= packageModel->rowCount())
+            continue;
+        if (packageModel->rowAt(row).isSlackBuild)
+            hasSlackBuildRow = true;
+        else
+            hasBinaryRow = true;
+    }
+
     ContextMenu menu(this);
-    if (isSlackBuild) {
+    if (isSlackBuild || (hasSlackBuildRow && !hasBinaryRow)) {
         menu.addAction(buildAction);
         menu.addAction(updateBuildAction);
         menu.addAction(rebuildAction);
@@ -817,15 +835,26 @@ void RepositoryTab::showContextMenu(const QPoint &pos) {
         return;
     }
 
-    menu.addAction(installAction);
-    menu.addAction(upgradeAction);
-    menu.addAction(reinstallAction);
-    // menu.addAction(rollbackAction); // TODO NO ACTIVE
+    if (hasBinaryRow) {
+        menu.addAction(installAction);
+        menu.addAction(upgradeAction);
+        menu.addAction(reinstallAction);
+        // menu.addAction(rollbackAction); // TODO NO ACTIVE
+    }
+    if (hasSlackBuildRow) {
+        if (hasBinaryRow)
+            menu.addSeparator();
+        menu.addAction(buildAction);
+        menu.addAction(updateBuildAction);
+        menu.addAction(rebuildAction);
+    }
     menu.addAction(removeAction);
-    menu.addSeparator();
-    ContextMenu *adminMenu = menu.addContextMenu(tr("Administrative Actions"));
-    adminMenu->addAction(lockAction);
-    adminMenu->addAction(priorityAct);
+    if (hasBinaryRow) {
+        menu.addSeparator();
+        ContextMenu *adminMenu = menu.addContextMenu(tr("Administrative Actions"));
+        adminMenu->addAction(lockAction);
+        adminMenu->addAction(priorityAct);
+    }
     menu.addSeparator();
     menu.addAction(unselectAct);
     menu.exec(packageTable->viewport()->mapToGlobal(pos));
@@ -836,7 +865,7 @@ void RepositoryTab::showContextMenu(const QPoint &pos) {
  * @param cmd Which action to run.
  */
 void RepositoryTab::executeCommand(const ActionType cmd) {
-    if (isSlackBuild) {
+    if (isSlackBuild || cmd == ActionType::Build || cmd == ActionType::UpdateBuild || cmd == ActionType::Rebuild) {
         executeSlackBuildCommand(cmd);
         return;
     }
@@ -848,8 +877,24 @@ void RepositoryTab::executeCommand(const ActionType cmd) {
     QSet<int> selectedSourceRows;
     selectedSourceRows.reserve(selectedProxyIndexes.size());
 
-    for (const QModelIndex &proxyIdx: selectedProxyIndexes)
-        selectedSourceRows.insert(proxyModel->mapToSource(proxyIdx).row());
+    bool hasSlackBuildRow = false;
+    for (const QModelIndex &proxyIdx: selectedProxyIndexes) {
+        const int srcRow = proxyModel->mapToSource(proxyIdx).row();
+        selectedSourceRows.insert(srcRow);
+        if (srcRow >= 0 && srcRow < packageModel->rowCount() && packageModel->rowAt(srcRow).isSlackBuild)
+            hasSlackBuildRow = true;
+    }
+
+    if (hasSlackBuildRow) {
+        if (cmd == ActionType::Install)
+            executeSlackBuildCommand(ActionType::Build);
+        else if (cmd == ActionType::Update)
+            executeSlackBuildCommand(ActionType::UpdateBuild);
+        else if (cmd == ActionType::Reinstall)
+            executeSlackBuildCommand(ActionType::Rebuild);
+        else if (cmd == ActionType::Remove || cmd == ActionType::Unselect)
+            executeSlackBuildCommand(cmd);
+    }
 
     const QString currentRepoContext = this->property("repoName").toString();
 
@@ -862,7 +907,7 @@ void RepositoryTab::executeCommand(const ActionType cmd) {
             continue;
 
         const auto &rowData = packageModel->rowAt(row);
-        if (rowData.status == PkgStatus::Excluded)
+        if (rowData.isSlackBuild || rowData.status == PkgStatus::Excluded)
             continue;
 
         const QString pkg = rowData.name;
@@ -1002,7 +1047,8 @@ void RepositoryTab::executeCommand(const ActionType cmd) {
 }
 
 /**
- * @brief Handles Build, Update Build, Rebuild, Remove, and Unselect on SlackBuild tabs.
+ * @brief Handles Build, Update Build, Rebuild, Remove, and Unselect on SlackBuild rows,
+ *        resolving SlackBuild dependencies recursively in bottom-up compilation order.
  * @param cmd SlackBuild action requested by shortcut or context menu.
  */
 void RepositoryTab::executeSlackBuildCommand(const ActionType cmd) {
@@ -1025,6 +1071,9 @@ void RepositoryTab::executeSlackBuildCommand(const ActionType cmd) {
             continue;
 
         const auto &rowData = packageModel->rowAt(row);
+        if (!rowData.isSlackBuild)
+            continue;
+
         const QString &name = rowData.name;
         const QString &ver = rowData.version;
         const QString repo = !rowData.repoName.isEmpty() ? rowData.repoName : currentRepoContext;
@@ -1136,19 +1185,16 @@ void RepositoryTab::updatePackageStatusBatch(const QList<PendingPkg> &pkgs, cons
     packageTable->block();
 
     for (const auto &pkg: pkgs) {
-        if (pkg.isSlackBuild != isSlackBuild)
-            continue;
-
         for (const auto candidateRows = nameRowIndex.values(pkg.name); const int row: candidateRows) {
             if (row < 0 || row >= packageModel->rowCount())
                 continue;
 
             auto &rowData = packageModel->rowAt(row);
-            if (rowData.name != pkg.name)
+            if (rowData.name != pkg.name || rowData.isSlackBuild != pkg.isSlackBuild)
                 continue;
 
             bool belongsToThisRow = false;
-            if (isSlackBuild) {
+            if (rowData.isSlackBuild) {
                 belongsToThisRow = (rowData.repoName == pkg.repoName);
             } else {
                 const auto &pkgsInfo = rowData.pkgList;
@@ -1207,7 +1253,7 @@ void RepositoryTab::updatePackageStatusBatch(const QList<PendingPkg> &pkgs, cons
 }
 
 /**
- * @brief Re-evaluates exception and priority rules across all loaded rows in place.
+ * @brief Re-evaluates exception and priority rules across all loaded binary rows in place.
  */
 void RepositoryTab::refreshTable() const {
     if (isSlackBuild)
@@ -1222,6 +1268,9 @@ void RepositoryTab::refreshTable() const {
 
     for (int row = 0; row < count; ++row) {
         auto &r = packageModel->rowAt(row);
+        if (r.isSlackBuild)
+            continue;
+
         bool rowHasPriorityWinner = false;
 
         for (const auto *pkg: r.pkgList) {

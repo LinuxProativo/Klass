@@ -71,6 +71,10 @@ public:
 
     [[nodiscard]] bool pendingDatabaseUpdate() const;
 
+    void includeSlackBuildsInAll(bool b);
+
+    [[nodiscard]] bool includeSlackBuildsInAll() const;
+
 private:
     [[nodiscard]] QPoint center() const { return rect.center() - win->frameGeometry().center(); }
 

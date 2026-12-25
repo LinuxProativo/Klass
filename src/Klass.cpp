@@ -637,6 +637,7 @@ void Klass::loadRepositoryTabs(const bool reloadPackages) {
 
     const bool attachPatchesEnabled = settingsManager && settingsManager->attachPatches();
     const bool attachTestingEnabled = settingsManager && settingsManager->attachTesting();
+    const bool includeSlackBuildsEnabled = settingsManager && settingsManager->includeSlackBuildsInAll();
     const QString initialSearch = searchBar->text().trimmed();
     const auto initialFilter = static_cast<StatusFilter>(statusFilterCombo->currentData().toInt());
 
@@ -654,7 +655,8 @@ void Klass::loadRepositoryTabs(const bool reloadPackages) {
     QPointer allTabPtr(allTab);
 
     loadThread = QThread::create(
-        [this, gen, reloadPackages, attachPatchesEnabled, attachTestingEnabled, cancelFlag, allTabPtr] {
+        [this, gen, reloadPackages, attachPatchesEnabled, attachTestingEnabled, includeSlackBuildsEnabled, cancelFlag,
+            allTabPtr] {
             auto isCancelled = [&cancelFlag] {
                 return cancelFlag->load(std::memory_order_relaxed);
             };
@@ -806,6 +808,23 @@ void Klass::loadRepositoryTabs(const bool reloadPackages) {
                     attachTestingEnabled,
                     ruleStatuses,
                     nullptr);
+
+                if (includeSlackBuildsEnabled) {
+                    const auto &sbMap = packagesManager->getAvailableSlackBuilds();
+                    for (auto it = sbMap.cbegin(); it != sbMap.cend(); ++it) {
+                        if (isCancelled())
+                            return;
+
+                        if (it.value().slackBuilds.isEmpty())
+                            continue;
+
+                        allRows.append(RepositoryTab::buildSlackBuildTableRows(it.value().slackBuilds, nullptr));
+                    }
+
+                    std::ranges::sort(allRows, [](const PackageRowData &a, const PackageRowData &b) {
+                        return QString::compare(a.name, b.name, Qt::CaseSensitive) < 0;
+                    });
+                }
 
                 if (isCancelled())
                     return;

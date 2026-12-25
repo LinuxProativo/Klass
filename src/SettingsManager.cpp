@@ -212,3 +212,19 @@ void SettingsManager::pendingDatabaseUpdate(const bool b) {
 bool SettingsManager::pendingDatabaseUpdate() const {
     return this->value("PendingDatabaseUpdate", false).toBool();
 }
+
+/**
+ * @brief Sets whether SlackBuilds are included in the 'All Packages' tab.
+ * @param b True to display SlackBuilds inside 'All Packages', false otherwise.
+ */
+void SettingsManager::includeSlackBuildsInAll(const bool b) {
+    this->setValue("IncludeSlackBuildsInAll", b);
+}
+
+/**
+ * @brief Retrieves whether SlackBuilds are included in the 'All Packages' tab.
+ * @return False by default.
+ */
+bool SettingsManager::includeSlackBuildsInAll() const {
+    return this->value("IncludeSlackBuildsInAll", false).toBool();
+}

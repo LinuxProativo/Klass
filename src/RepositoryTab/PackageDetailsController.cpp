@@ -176,7 +176,9 @@ void PackageDetailsController::renderSlackBuildInfo(const PackageRowData &rowDat
     const QString &name = rowData.name;
     const QString &version = rowData.version;
     const SlackBuildInfo sb = packagesManager->getSlackBuildInfo(repoName, name, version);
-    const QString mirrorUrl = mirrorMap.value(repoName, QString{});
+    QString mirrorUrl = packagesManager->getAvailableSlackBuilds().value(repoName).mirrorUrl;
+    if (mirrorUrl.isEmpty())
+        mirrorUrl = mirrorMap.value(repoName, QString{});
 
     const QStringList labels = {
         tr("SlackBuild Name") + ":",

@@ -78,10 +78,12 @@ private:
 
     void onBakOrigOverwriteToggled(bool checked) const;
 
+    void onIncludeSlackBuildsToggled(bool checked);
+
     QCheckBox *autostartCheckBox{}, *startMaximizedCB{}, *startMinimizedCB{};
     QCheckBox *confirmUpdateCB{}, *officialUpdatesOnlyCB{}, *ckOnlyOfficialUpdateCB{};
-    QCheckBox *attachPatchesCB{}, *attachTestingCB{}, *verifySignatureCB{}, *verifyChecksumCB{};
-    QCheckBox *bakOrigOverwriteCB{}, *keepCacheCB{};
+    QCheckBox *attachPatchesCB{}, *attachTestingCB{}, *includeSlackBuildsCB{}, *verifySignatureCB{};
+    QCheckBox *bakOrigOverwriteCB{}, *keepCacheCB{}, *verifyChecksumCB{};
     QComboBox *downloadMethodCombo{}, *checksumComboBox{};
     QFrame *hLine{};
     QGroupBox *verificationGroup{}, *cacheGroup{}, *postInstallGroup{}, *startupGroup{};

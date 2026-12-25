@@ -32,6 +32,7 @@ struct PackageRowData {
     bool isPrioritized{false};
     bool hasUpdate{false};
     bool isInstalled{false};
+    bool isSlackBuild{false};
 };
 
 Q_DECLARE_METATYPE(QList<const PkgInfo*>)

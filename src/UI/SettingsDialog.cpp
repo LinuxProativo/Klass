@@ -81,9 +81,14 @@ SettingsDialog::SettingsDialog(QWidget *parent) : Dialog(parent, Qt::Application
     attachTestingCB->setChecked(settingsManager->attachTesting());
     connect(attachTestingCB, &QCheckBox::toggled, this, &SettingsDialog::onAttachTestingToggled);
 
+    includeSlackBuildsCB = new QCheckBox(tr("Include SlackBuilds in 'All Packages' tab"), repoGroup);
+    includeSlackBuildsCB->setChecked(settingsManager->includeSlackBuildsInAll());
+    connect(includeSlackBuildsCB, &QCheckBox::toggled, this, &SettingsDialog::onIncludeSlackBuildsToggled);
+
     repoLayout = new QVBoxLayout(repoGroup);
     repoLayout->addWidget(attachPatchesCB);
     repoLayout->addWidget(attachTestingCB);
+    repoLayout->addWidget(includeSlackBuildsCB);
 
     interfaceLayout = new QVBoxLayout(interfaceTab);
     interfaceLayout->addWidget(startupGroup);
@@ -437,4 +442,13 @@ void SettingsDialog::onPostInstallItemChanged(const QListWidgetItem *item) {
     candidate.setPostInstallTask(task, isChecked);
     syncAdminWidgets();
     emit adminConfigSaveRequested(candidate.serializePayload());
+}
+
+/**
+ * @brief Slot triggered immediately when including SlackBuilds in 'All Packages' is toggled.
+ * @param checked True if enabled, false otherwise.
+ */
+void SettingsDialog::onIncludeSlackBuildsToggled(const bool checked) {
+    settingsManager->includeSlackBuildsInAll(checked);
+    emit settingsChanged();
 }
