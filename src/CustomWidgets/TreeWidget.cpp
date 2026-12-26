@@ -1,6 +1,6 @@
 /**
  * @file TreeWidget.cpp
- * @brief Implementation of TreeWidget adapted to QTreeView with clipboard support.
+ * @brief Implementation of TreeWidget adapted to QTreeView with keyboard navigation and clipboard support.
  */
 
 #include <QApplication>
@@ -21,7 +21,7 @@ TreeWidget::TreeWidget(QWidget *parent) : QTreeView(parent) {
     this->setAutoFillBackground(true);
     this->viewport()->setBackgroundRole(QPalette::Base);
     this->viewport()->setAutoFillBackground(true);
-    this->setFocusPolicy(Qt::NoFocus);
+    this->setFocusPolicy(Qt::StrongFocus);
     this->setRootIsDecorated(true);
     this->setUniformRowHeights(true);
     this->setSelectionMode(ExtendedSelection);
@@ -81,7 +81,7 @@ void TreeWidget::copySelectedItemsText() const {
 }
 
 /**
- * @brief Handles key press events to support copying selected items.
+ * @brief Handles key press events for copy, select all, and emits clicked() when Up/Down navigation changes row.
  * @param event Event for pressed key.
  */
 void TreeWidget::keyPressEvent(QKeyEvent *event) {
@@ -91,5 +91,20 @@ void TreeWidget::keyPressEvent(QKeyEvent *event) {
         return;
     }
 
+    if (event->matches(QKeySequence::SelectAll)) {
+        selectAll();
+        event->accept();
+        return;
+    }
+
+    const QModelIndex before = currentIndex();
     QTreeView::keyPressEvent(event);
+
+    if (const QModelIndex after = currentIndex(); after.isValid() && after != before) {
+        if (event->key() == Qt::Key_Up || event->key() == Qt::Key_Down ||
+            event->key() == Qt::Key_PageUp || event->key() == Qt::Key_PageDown ||
+            event->key() == Qt::Key_Home || event->key() == Qt::Key_End) {
+            emit clicked(after);
+        }
+    }
 }
