@@ -316,9 +316,9 @@ void RepositoryTab::onVersionChanged(const QModelIndex &pIndex, const int vIndex
         PkgStatus packageState;
         if (status == RuleSt::Excluded) {
             packageState = PkgStatus::Excluded;
-        } else if (pendingStatus == PkgStatus::PendingUpdate &&
+        } else if ((pendingStatus == PkgStatus::PendingUpdate || pendingStatus == PkgStatus::PendingRollback) &&
                    (nPkg->isInstalled || nPkg->version == rowData.targetVersion)) {
-            packageState = PkgStatus::PendingUpdate;
+            packageState = pendingStatus;
         } else if (pendingStatus != PkgStatus::Reset && nPkg->version == rowData.targetVersion) {
             packageState = pendingStatus;
         } else if (nPkg->isInstalled) {
