@@ -18,14 +18,20 @@
 
 > VERSÃO STABLE
 >
-> - Não há tentativa de autoreinstalação de modulos dkms adicionais.
-> - Não há verificações automatizadas relacionadas ao uso de NVIDIA.
-> - Não há uma configuração de pós-instalação para o VMWare.
-> - Pós-instalação opcional ao gerar initrd será removido nas versões para Slackware 16.
+> Próximas versões terão suporte padrão ao Slackware 15 descontinuado e será priorizado o suporte
+> ao slackware 16.
+> 
+> - Suporte inicial ao SlackBuild, o básico já funciona.
+> - Suporte experimental a roolback, não é necessariamente downgrade, é reversão para instalação padrão.
+> - Recurso de gerar initrd será removido nas versões para Slackware 16.
+> - Recurso update-grub já é feito no Current e será removido nas versões para Slackware 16.
 >
-> Recursos para as próximas versões:
+> **Possíveis recursos para as próximas versões:**
+> 
+> - Ferramenta de configuração manual de modulos dkms adicionais ao kernel.
+> - Ferramenta de configuração de drivers NVIDIA, se necessário.
+> - Se possível, implementação de pós-instalação para o VMWare.
 > - Opção de proceder com a atualização do sistema logo após o update.
-> - Rollback em caso de necessidade.
 > - Comandos externos para download (wget e aria2c).
 > - Menu para atualizar a base de dados sem abrir a interface.
 > - Atualização da lista de pacotes na interface via parametro --list-update.
@@ -34,115 +40,181 @@
 > - Suporte a checksum SHA256SUM.
 
 O **Klass** (Slac**K**ware c**LASS**ification Package Manager) é um gerenciador de
-pacote gráfico desenvolvido em `C++ moderno`, usando como interface gráfica o `Qt`.
-Ele foi desenvolvido visando facilitar o gerenciamento de pacotes no **Slackware**,
-reduzir a possibilidade de quebrar o sistema e facilitar a manutenção de um sistema
-minimalista, melhorando o controle do usuário sobre o sistema e pacotes instalados.
+pacotes gráfico desenvolvido em `C++ moderno` utilizando o framework `Qt`. Ele foi
+projetado para simplificar a administração de pacotes no **Slackware**, reduzir os
+riscos de instabilidade ou quebra do sistema e facilitar a manutenção de instalações
+minimalistas, oferecendo ao usuário controle total e transparente sobre todos os
+componentes instalados.
 
-No `Slackware Current`, ele ajuda o usuário a não esquecer de instalar novos pacotes
-adicionados em categorias específicas, evitando possíveis problemas com falta
-de dependência. Já no `Slackware Stable`, ele ajuda a visualizar pacotes disponíveis
-para atualização. E para o usuário que deseja usar a ramificação testing, é possível
-gerenciá-lo com muita facilidade, ajudando a previnir quebras no sistema.
+Para quem utiliza o `Slackware Current`, o gerenciador auxilia na identificação
+imediata de novos pacotes adicionados a categorias específicas do sistema. Isso evita
+que pacotes essenciais sejam esquecidos durante a rotina de atualização e previne
+problemas causados pela falta de dependências. Já no `Slackware Stable`, a ferramenta
+oferece uma visualização clara e organizada de todas as atualizações de segurança e
+correções disponíveis. Além disso, usuários que desejam experimentar pacotes da
+ramificação `testing` contam com opções que ajuda no gerenciamento desses pacotes com
+segurança e praticidade, minimizando riscos à integridade do ambiente.
 
-O gerenciador tem suporte de exibição por categoria e o controle de atualização foi
-feito para levar em conta uma lista de prioridades e bloqueio, e também as últimas
-atualizações por repositórios, e não as últimas atualizações de pacotes no geral,
-o que evita possíveis riscos de quebra do sistema e também reduz a probabilidade
-de quebra de pacotes de terceiros instalados no sistema porque misturou os pacotes
-de diferentes repositórios. Você também pode gerir as atualizações de
-repositórios individualmente se você quiser.
+A interface conta com suporte completo à exibição organizada por categorias, tornando
+a navegação intuitiva e eficiente. O sistema de atualizações foi estruturado para
+respeitar regras de prioridade e listas de bloqueio configuradas pelo usuário, além
+de analisar as atualizações mais recentes de forma isolada por repositório, em vez
+de misturar a lista geral de pacotes. Isso impede conflitos entre diferentes fontes
+de software e reduz drasticamente a possibilidade de quebrar pacotes de terceiros
+instalados na máquina. Caso prefira, o usuário também pode gerenciar e atualizar
+cada repositório individualmente.
+
+Para completar a experiência, o **Klass** integra recursos que permitem gerenciar
+**SlackBuilds** com extrema facilidade, centralizando a preparação, instalação e
+manutenção de softwares adicionais da comunidade usando um fluxo único e
+descomplicado.
 
 ## 🪶 Filosofia
 
-Como sabemos, a principal filosofia original do Slackware é o `KISS`
-(**K**eep **I**t **S**imple, **S**tupid) que, na prática, se traduz no famoso estilo
-`DIY` (**D**o **I**t **Y**ourself), ou seja, **faça você mesmo**. A distribuição
-geralmente evita utilitários gráficos de configuração e ferramentas de automatização
-complexas, exigindo que o usuário interaja diretamente com arquivos de texto e linhas
-de comando.
+Como sabemos, a principal filosofia original do **Slackware** é o princípio `KISS`
+(**K**eep **I**t **S**imple, **S**tupid) que, na prática, se traduz no clássico
+estilo `DIY` (**D**o **I**t **Y**ourself), ou seja, **faça você mesmo**.
+Por essa razão, a distribuição tradicionalmente evita utilitários gráficos pesados
+e abstrações que escondem o funcionamento interno do sistema, incentivando o
+usuário a manter o domínio total sobre arquivos de configuração e linhas de comando.
 
-A ideia de um gerenciador de pacotes gráficos parece contrário a essa filosofia. No
-entanto, essa ferramenta não tenta fazer nada complexo e sem intervenção prévia do
-usuário, respeitando a filosofia original do Slackware. A única automação é uma simples
-verificação de atualização da base de dados dos repositórios, para que o usuário decida
-se vai atualizar a base de dados e o sistema ou não, o que é algo simples.
+À primeira vista, a proposta de um gerenciador de pacotes gráfico pode parecer
+oposta a essa filosofia. No entanto, o **Klass** foi concebido exatamente para
+respeitar os pilares fundamentais do Slackware, atuando apenas como um facilitador
+visual e nunca como uma caixa preta que toma decisões ocultas. A ferramenta não
+realiza modificações complexas nem aplica mudanças no sistema sem a autorização
+explícita do usuário.
 
-A interface mantém uma experiência original de terminal no processo de atualização da
-base de dados, como se você estivesse fazendo isso via terminal mesmo. O gerenciamento
-geral dos pacotes (instalação, atualização, etc) segue a mesma lógica.
+A única automação presente no aplicativo é uma verificação discreta para checar se
+existem novidades na base de dados dos repositórios configurados. Esse aviso serve
+apenas para informar o usuário, deixando totalmente para o usuário a decisão de
+sincronizar os repositórios e aplicar as atualizações no sistema quando achar
+conveniente.
+
+Além disso, a interface preserva a experiência e a familiaridade de um ambiente de
+linha de comando. Durante a atualização da base de dados, o usuário acompanha o processo
+com a mesma clareza e saída detalhada de um terminal tradicional. Toda a rotina de
+gerenciamento de pacotes, incluindo instalações, remoções e atualizações, segue
+rigorosamente essa mesma lógica: oferecer organização e praticidade visual sem abdicar
+do controle absoluto e da simplicidade que definem o Slackware.
 
 ## ✨ Funcionalidades
 
 - **🪄 Atualização do DataBase**  
   Verificação automática de atualizações da base de dados de todos os repositórios
   configurados. O usuário decide se vai atualizar a base de dados e o sistema. Não
-  terá nenhuma opção para tentar automatizar esse processo, pois isso exigiria um
-  helper privilegiado em segundo plano desde a inicialização do sistema, além da
-  dificuldade de depurar depois, qualquer possibilidade de quebra do sistema por 
-  conta de uma regra mal definida, por exemplo.
+  existe nenhuma opção para automatizar esse processo, pois isso exigiria um *helper*
+  privilegiado rodando em segundo plano desde a inicialização do sistema, além da
+  dificuldade de depurar posteriormente qualquer possibilidade de quebra por conta
+  de uma regra mal definida, por exemplo.
 
 - **🔄 Atualização do Sistema**  
-  A atualização do sistema vai funcionar levando em conta as atualizações de
-  pacotes por repositório e não por versão mais alta disponível entre todos os
-  repositórios configurados. Em relação ao repositório oficial, `testing`
-  **(se configurado)** prioriza `patches`, que prioriza os pacotes oficiais
-  originais, já que no Slackware Stable, as atualizações ficam em `patches`.
-  Repositórios de terceiros não se misturam, ao instalar/atualizar os pacotes,
-  as dependências são buscadas apenas naquele repositório em que o pacote se encontra,
-  pois assim é mais garantido que vai funcionar. Qualquer decisão diferente dessa,
-  cabe ao usuário decidir manualmente e se preciso, criar as devidas regras.
+  A atualização do sistema funciona levando em conta as atualizações de pacotes
+  por repositório, e não pela versão mais alta disponível entre todos os repositórios 
+  configurados. Em relação ao repositório oficial, `testing` **(se configurado)**
+  prioriza `patches`, que por sua vez prioriza os pacotes oficiais originais, já que
+  no Slackware Stable as atualizações ficam em `patches`. Repositórios de terceiros
+  não se misturam: ao instalar ou atualizar os pacotes, as dependências são buscadas
+  apenas no mesmo repositório em que o pacote se encontra, garantindo maior
+  compatibilidade e estabilidade. Qualquer decisão diferente dessa cabe ao usuário
+  definir manualmente e se for preciso, criando as devidas regras.
 
 - **🌍 Configuração da Mirror Oficial**  
-  O projeto se aproveita da lista conveniente do  `slackpkg` em `/etc/slackpkg/mirrors`
-  para montar uma lista de repositórios disponíveis e já aproveita e faz um teste de
-  latência que mostra as melhores opções de espelhos com o menor tempo de resposta,
-  facilitando a escolha da mirror mais adequada. Além disso, uma mirror oficial
-  diferente pode ser adicionada manualmente.
+  O projeto aproveita a lista conveniente do `slackpkg` em `/etc/slackpkg/mirrors`
+  para montar uma relação de repositórios disponíveis e executa um teste de latência
+  que exibe os espelhos com o menor tempo de resposta, facilitando a escolha da
+  *mirror* mais adequada. Também permite habilitar ou desabilitar facilmente as
+  ramificações oficiais `pasture`, `testing` e `extra` (`patches` sempre estará ativo),
+  além de oferecer suporte para adicionar uma *mirror* oficial manualmente.
 
 - **📂 Suporte a Repositórios de Terceiros**  
-  Foram testados uma série de repositórios de terceiros que podem ser selecionados
-  usando uma lista que vai mostrar as opções compatíveis com o seu sistema. Não
-  achei necessário implementar testes de latência nesse caso. Também será possível
-  adicionar repositórios adicionais manualmente.
+  O programa conta com uma lista prévia de repositórios de terceiros devidamente
+  testados, exibindo apenas as opções compatíveis com a versão do seu sistema.
+  Para esses repositórios não foram implementados testes de latência. Também é
+  possível cadastrar repositórios adicionais manualmente.
 
-- **🔝 Gerenciamento de Prioridades e Excessões**  
-  Função importante e útil para adicionar algumas regras de excessões que podem ser
-  por pacote ou por categoria, também pode priorizar pacotes por repositório,
-  útil para priorizar um pacote de terceiro acima de um pacote do repositório oficial
-  do Slackware, por exemplo, ffmpeg.
+- **🏗️ Configuração de SlackBuilds (Oficial e Terceiros)**  
+  Suporte integrado para configurar tanto a *mirror* oficial do SlackBuilds.org
+  (SBo) quanto repositórios de SlackBuilds de terceiros, facilitando a busca,
+  preparação, compilação e manutenção de softwares da comunidade diretamente
+  pela interface.
+
+- **🔐 Configurações de Verificações de Segurança**  
+  Controle granular sobre a integridade e autenticidade dos pacotes baixados.
+  Todas as opções são ativas por padrão, mas o usuário pode desativar ou
+  ajustar verificações de *checksum* MD5 dos pacotes, validação de assinatura
+  GPG dos pacotes individuais e verificação de assinatura da lista de
+  *checksums* dos repositórios.
+
+- **🔝 Gerenciamento de Prioridades e Exceções**  
+  Permite adicionar regras de exceções e bloqueios por pacote ou por categoria.
+  Também possibilita priorizar pacotes por repositório, recurso ideal para sobrepor
+  um pacote de terceiro acima de um pacote oficial do Slackware como o `ffmpeg`,
+  por exemplo.
+
+- **👁️ Modos de Visualização**  
+  Essa função ordena o catálogo em diferentes filtros de visualização para
+  facilitar a navegação e a visualização de operações pendentes:
+    - 📌 **Todos os pacotes**;
+    - 📌 **Instalados**;
+    - 📌 **Não instalados**;
+    - 📌 **Atualizações**;
+    - 📌 **Pacotes bloqueados**;
+    - 📌 **Pacotes priorizados**;
+    - 📌 **Pacotes com ações pendentes**.
+
+- **🔍 Pesquisa Avançada**  
+  O gerenciador conta com uma barra de pesquisa dinâmica e instantânea que filtra os
+  resultados em tempo real conforme você digita. A busca respeita o contexto da aba 
+  selecionada na lista de pacotes, permitindo localizar softwares específicos,
+  inclusive entre os itens instalados, disponíveis ou com atualizações pendentes,
+  por exemplo, além de possibilitar o refinamento da consulta dentro de categorias
+  individuais do sistema ou de repositórios específicos.
+
+- **📊 Barra de Status**  
+  O programa conta com uma barra de status completa que exibe em tempo real todas as
+  informações essenciais sobre o estado dos repositórios, pacotes e operações em
+  andamento para agilizar o gerenciamento dos pacotes.
 
 - **🚀 Configuração de Pós-Instalação**  
-  O programa conta com algumas opções de pós-instalações que podem ser configurados
-  para ser executado após a instalação dos pacotes ou atualização do sistema. O
-  usuário poderá acessar as configurações do programa e escolher quais opções de
-  pós-instalação faz sentido para ele.
+  O programa oferece rotinas úteis de pós-instalação que podem ser executadas
+  automaticamente após a instalação de pacotes ou atualização do sistema. O usuário
+  pode acessar as configurações e escolher exatamente quais ações fazem sentido
+  para o seu ambiente.
 
 - **🛠️ Gerenciamento de Arquivos de Configuração (.new)**  
-  Agora o programa conta com suporte integrado para localizar, revisar e gerenciar
-  os arquivos de configuração `.new` gerados após as atualizações do Slackware. O
-  usuário pode comparar as diferenças diretamente pela interface e decidir se deseja
-  manter o arquivo atual, ou aplicar o novo criando um backup `.orig` para segurança.
+  Suporte integrado para localizar, revisar e gerenciar os arquivos de configuração
+  `.new` gerados após as atualizações do Slackware. O usuário pode comparar as
+  diferenças diretamente pela interface e decidir se deseja manter o arquivo atual
+  ou aplicar o novo, criando automaticamente por padrão, um backup `.orig` por
+  segurança para o caso de uma possível reversão.
 
 - **📜 Visualizador de Changelogs dos Repositórios**  
-  O programa também possui um visualizador integrado para acompanhar os históricos
-  de alterações (*changelogs*) de todos os repositórios configurados, facilitando a
-  consulta do que foi adicionado, atualizado ou corrigido antes mesmo de aplicar as
-  atualizações no sistema.
+  Visualizador integrado para acompanhar os históricos de alterações (*changelogs*)
+  de todos os repositórios configurados, facilitando a consulta detalhada do que foi
+  adicionado, atualizado, corrigido ou removido antes mesmo de aplicar qualquer
+  alteração no sistema.
 
 - **📦 Gerenciamento de Pacotes Disponíveis até o Momento**
 
-  - **Instalação:** Suporte a instalação com busca de dependências adicionais. Usa
-    `upgradepkg --install-new` para instalar.
+    - 📌 **Instalação:** Suporte à instalação com busca de dependências adicionais.
+      Utiliza `upgradepkg --install-new` para instalar.
 
-  - **Atualização:** Suporte a atualização com busca de possíveis novas dependências.
-    Usa `upgradepkg --install-new` para atualizar.
+    - 📌 **Atualização:** Suporte à atualização com busca de possíveis novas dependências.
+      Utiliza `upgradepkg --install-new` para atualizar.
 
-  - **Reinstalação:** Suporte e reinstalação de pacotes se disponível em cache ou
-    espelho oficial. Usa `upgradepkg --install-new --reinstall` para reinstalar.
+    - 📌 **Reinstalação:** Suporte à reinstalação de pacotes caso estejam disponíveis em
+      cache ou no espelho oficial. Utiliza `upgradepkg --install-new --reinstall`
+      para reinstalar.
 
-  - **Desinstalação:** Suporte básico de pacotes, não tenta caçar pacotes desnecessários.
-    Remover pacotes desnecessários é por conta do usuário. Usa `removepkg` para remover.
+    - 📌 **Rollback:** Recurso dedicado para restaurar os pacotes originais oficiais do
+      sistema caso um pacote de terceiro ou de outra ramificação precise ser revertido
+      para o estado padrão da distribuição (não se tratando necessariamente de um
+      simples *downgrade* de versão).
+
+    - 📌 **Desinstalação:** Suporte básico de remoção de pacotes sem tentar caçar
+      dependências órfãs automaticamente, mantendo a limpeza de pacotes desnecessários
+      sob total controle do usuário. Utiliza `removepkg` para remover.
 
 ## 🧩 Dependências
 
@@ -150,14 +222,24 @@ O Klass pode ser considerado um front-end para o `pkgtools`. Ele é feito para f
 no `Slackware` sem dependências adicionais. Mas para um sistema minimalista, é necessário
 garantir alguns requisitos:
 
-- **cmake:** Necessário apenas para compilação do programa.
-- **pkgtools:** Gerenciador de pacotes do Slackware. (Nem precisava pontuar).
-- **slackpkg:** É sério, devido ao acesso ao `/etc/slackpkg/mirrors`. (Duvido que
-alguém seria doido de mexer nesses pacotes, mas vale o aviso).
-- **libnotify:** Suporte a notificação.
-- **gpgme:** Verificação de chave GPG e assinatura.
-- **polkit:** Pacote do binário pkexec.
-- **qt6:** Para a Interface gráfica.
+- **cmake >= 3.27:** Necessário para compilação do programa.
+- **gpgme:** Verificação criptográfica OpenPGP para validar assinaturas `.asc`.
+- **libarchive:** Para o instalador validar pacotes Slackware `.txz, .tgz, .tbz, .tlz`.
+- **libnotify:** Notificações nativas da área de trabalho.
+- **pkgtools:** Gerenciador de pacotes do Slackware.
+- **polkit:** Binário `/usr/bin/pkexec`, daemon polkitd e bibliotecas de autorização.
+- **slackpkg:** Acesso ao `/etc/slackpkg/mirrors`.
+  (Duvido que alguém seja doido de mexer, mas vale o aviso).
+- **qt6:** Toolkit para a interface gráfica.
+- **zlib:** Descompressão em memória (junto ao mmap) dos arquivos `.gz`.
+
+> #### OBSERVAÇÃO:
+>
+> - `polkit` depende do `dbus`, `pam` e `shadow` para funcionar.
+>
+> - Dependendo da interface, é necessário um agente polkit: 
+>   - **KDE Plasma:** `polkit-kde-agent-1` e `polkit-qt-1`.
+>   - **XFCE:** `polkit-gnome`.
 
 ## 📥 Compilação e Instalação
 
@@ -203,45 +285,87 @@ Essa versão do Slackbuild já faz a instalação e atualização do pacote no s
 
 ## ⭐️ Experiência de usuário
 
-A interface, a arquitetura e o comportamento do programa é pensado em experiência de
-usuário e redução de curva de aprendizagem. Dentre os principais:
+A interface, a arquitetura e o comportamento do **Klass** foram projetados com foco
+total na experiência do usuário e na redução da curva de aprendizado, tornando a
+administração do Slackware fluida mesmo para quem está começando. Entre os principais
+destaques estão:
 
-- O programa foi pensado para ter uma interface minimalista e simplificada.
-- O programa possui um ícone na área de notificação e pode ser cunfigurado para iniciar
-  junto ao sistema, além de pussuir uma barra de status que facilita na visualização das
-  operações que precisam ser feitas no sistema.
-- Geralmente, só é necessário digitar a senha de superusuário apenas uma vez quando
-  necessárioé soliciado, pois isso inicia um helper privilegiado que só tem o seu
-  privilégio revogado imediatamente aṕos finalizar o programa ou fechar para a área
-  de notificação. Assim, não precisa digitar a senha sempre. 
-- As informações de pacotes nas tabs de `Informações` e `Arquivos` são facilmente
-  copiáveis, caso você precise copiar alguma informação que possa ser útil.
-- Pacotes baixados manualmente também podem ser instalados facilmente usando o 
-  instalador de pacotes que vem imbutido no klass.
-- **EM BREVE:** Pacotes deb e rpm poderão ser convertidos e instalados facilmente.
-- **EM BREVE:** AppImage poderão ser intregrados com facilidade.
-- **EM BREVE:** Pacotes Slackbuilds poderão ser gerenciados de forma simplificada. 
+- **🎨 Interface minimalista e intuitiva**  
+  O visual do programa foi pensado para ser limpo, direto e simplificado, evitando
+  poluição visual e apresentando apenas as informações e ferramentas realmente
+  relevantes para cada tarefa.
+
+- **🔔 Integração com o sistema e barra de status**  
+  O aplicativo conta com um ícone na área de notificação (*system tray*) e pode ser
+  configurado para iniciar automaticamente junto ao sistema. Somado a isso, a barra
+  de status mantém visíveis de forma clara todas as operações pendentes e o
+  estado atual dos repositórios.
+
+- **🔑 Autenticação inteligente e segura**  
+  Na maioria das vezes, você precisará digitar a senha de superusuário apenas uma
+  única vez durante a sessão. Ao autenticar, o programa inicia um *helper* privilegiado
+  temporário que elimina a necessidade de redigitar senhas a cada ação, revogando
+  esses privilégios imediatamente assim que o aplicativo é encerrado ou minimizado
+  para a área de notificação.
+
+- **📋 Inspeção prática e cópia rápida**  
+  Todos os detalhes técnicos e listagens exibidos nas abas de `Informações` e `Arquivos`
+  de cada pacote são facilmente selecionáveis e copiáveis, agilizando diagnósticos,
+  buscas por caminhos de instalação ou consultas rápidas.
+
+- **📦 Suporte completo a SlackBuilds**  
+  Os pacotes e scripts do SlackBuilds contam com gerenciamento simplificado e integrado
+  diretamente na interface, permitindo pesquisar, preparar e instalar softwares da
+  comunidade sem complicações.
+
+- **💿 Instalador embutido para pacotes locais**  
+  Pacotes `.txz` ou `.tgz` baixados manualmente da internet podem ser abertos e instalados
+  com facilidade através do instalador de pacotes nativo integrado ao próprio **Klass**.
+
+- **🚧 EM BREVE — Conversão de pacotes externos**  
+  Pacotes nos formatos `.deb` e `.rpm` poderão ser convertidos e instalados no sistema de
+  maneira simples e assistida.
+
+- **🚧 EM BREVE — Gerenciamento de AppImages**  
+  Suporte dedicado para integrar, organizar e gerenciar aplicativos no formato `AppImage`
+  ao menu do sistema com facilidade.
 
 ## ⚙️ Comportamento e Configurações
 
-O gerenciador de pacotes Klass usa o diretório /var/lib/klass para baixar a base de dados
-e fazer o download dos pacotes para a instalação:
+Para manter a organização e seguir os padrões do sistema Linux, o gerenciador de pacotes
+**Klass** utiliza o diretório `/var/lib/klass` como área principal de armazenamento
+para as bases de dados sincronizadas e para o cache local de pacotes e scripts:
 
-- `/var/lib/klass/database`  
-  Onde são baixados a dase de dados de pacotes dos repositórios, cada um em seu
-  próprio diretório.
+- **`/var/lib/klass/database`**  
+  Diretório onde são armazenadas as bases de dados e listas de pacotes sincronizadas
+  de todos os repositórios binários configurados, mantendo cada repositório isolado
+  no seu próprio subdiretório.
 
-- `/var/lib/klass/packages`  
-  Onde são baixados os pacotes para a instalação ou atualização, também separados por
-  repositório.
+- **`/var/lib/klass/packages`**  
+  Local destinado ao cache de download dos pacotes binários (`.txz` e `.tgz`) baixados
+  para instalação, atualização ou reinstalação, também devidamente separados por
+  repositório de origem.
 
-- `/etc/klass/klass.conf`  
-  Onde ficam as configurações do gerenciador de pacotes, que devem ser definidos
-  globalmente para o modo linha de comando (FUTURAMENTE).
+- **`/var/lib/klass/database_slackbuilds`**  
+  Armazena os índices, metadados e árvores de diretórios sincronizadas dos
+  repositórios do SlackBuilds.org (SBo) e de repositórios de SlackBuilds de terceiros.
 
-- `$HOME/.config/Klass/Klass.conf`  
-  Opções relacionados a interface e opções que não devem ser manipulados via helper
-  privilegiado.
+- **`/var/lib/klass/slackbuilds`**  
+  Área de trabalho e cache onde os arquivos fonte, scripts `.SlackBuild` e pacotes
+  compilados localmente são baixados, preparados e construídos antes da
+  instalação no sistema.
+
+- **`/etc/klass/klass.conf`**  
+  Arquivo principal de configurações globais do gerenciador de pacotes. Concentra
+  as regras de repositórios, prioridades, bloqueios e verificações de segurança que
+  afetam o sistema como um todo, preparando o terreno para um futuro suporte nativo
+  em modo linha de comando (CLI).
+
+- **`$HOME/.config/Klass/Klass.conf`**  
+  Arquivo de configurações individuais do usuário. Guarda preferências visuais da
+  interface, estado das janelas, opções de inicialização na bandeja do sistema
+  e demais ajustes pessoais que não exigem privilégios administrativos
+  para serem manipulados.
 
 ## 📟 Economia de memória
 
@@ -255,29 +379,43 @@ for p in $(pgrep klass); do cat /proc/$p/status | grep -i VmRSS; done
 
 ## 🛠️ Opções de Tarefas de Pós-Instalação Disponíveis
 
-Ferramentas oficiais do Slackware não costumavam automatizar muitas operações de
-pós-configurações. Mas o **Klass** pode executar rotinas administrativas de forma
-totalmente automatizada após a conclusão de transações de pacotes. Essas rotinas
-garantem a integridade das bibliotecas do sistema, menus gráficos, índices de manuais,
-módulos de terceiros e carregadores de boot.
+As ferramentas oficiais do Slackware tradicionalmente não automatizam diversas operações
+de configuração posterior, deixando a cargo do administrador executar comandos manuais
+conforme a necessidade. No entanto, com a evolução da distribuição no **Slackware 16**
+(e no *Current*), o próprio sistema já realiza algumas dessas tarefas nativamente:
 
-As opções são configuráveis na aba **Ações Administrativas** nas configurações do
-aplicativo para que o usuário decida quais opções fazem mais sentido ativar.
+- **⚙️ Geração de imagem inicial (`mkinitrd`)**  
+  Executada automaticamente pelo script de instalação (`doinst.sh`) dos pacotes oficiais
+  de kernel, pois o Slackware 16 não conta mais com o `kernel-huge`.
 
-### Manutenção Geral do Sistema
+- **📋 Atualização do GRUB (`update-grub`)**  
+  Acionada automaticamente pelo `doinst.sh` após a instalação ou atualização dos pacotes
+  oficiais de kernel.
 
-Executadas sempre que pacotes são adicionados, atualizados ou removidos:
+- **🔄 Bibliotecas compartilhadas (`ldconfig`)**  
+  Executada nativamente pelos utilitários do `pkgtools` durante as rotinas de
+  gerenciamento de pacotes.
 
-1. **Atualizar banco de dados MIME (`update-mime-database`)**
+Para complementar esse comportamento nativo e cobrir cenários personalizados, pacotes de
+terceiros ou outros carregadores de inicialização, o **Klass** permite executar rotinas
+administrativas adicionais de forma automatizada após a conclusão das transações de
+pacotes. Essas tarefas garantem a integridade dos menus gráficos, caches de ícones e
+fontes, índices de manuais, módulos externos e bootloaders como `LILO` ou `ELILO`.
+
+Todas essas opções ficam centralizadas na aba **Ações Administrativas** nas configurações
+do aplicativo, dando total liberdade para que o usuário escolha exatamente quais tarefas
+fazem sentido ativar no seu ambiente.
+
+1. **Atualizar índice de páginas de manual (`mandb`)**
+    - **Comando:** `/usr/bin/mandb -q`  
+      Reconstrói o índice do banco de dados das páginas de manual (`man`),
+      permitindo pesquisas rápidas via terminal.
+
+2. **Atualizar banco de dados MIME (`update-mime-database`)**
     - **Comando:** `/usr/bin/update-mime-database /usr/share/mime`  
       Registra e padroniza as associações de tipos de arquivo (MIME types)
       do sistema para que os gerenciadores de arquivos e aplicações
       identifiquem novos formatos.
-    
-2. **Atualizar índice de páginas de manual (`mandb`)**
-    - **Comando:** `/usr/bin/mandb -q`  
-      Reconstrói o índice do banco de dados das páginas de manual (`man`),
-      permitindo pesquisas rápidas via terminal.
 
 3. **Atualizar banco de dados de arquivos Desktop (`update-desktop-database`)**
     - **Comando:** `/usr/bin/update-desktop-database -q`  
@@ -289,17 +427,7 @@ Executadas sempre que pacotes são adicionados, atualizados ou removidos:
       Regenera o arquivo `icon-theme.cache` do tema base, otimizando o consumo de
       memória e acelerando o carregamento visual dos ícones nas aplicações.
 
-### Manutenção Específica de Kernel
-
-Disparadas automaticamente e em ordem prioritária caso a transação envolva pacotes
-de **Kernel (`kernel-*`)**:
-
-5. **Atualizar carregador de boot GRUB (`grub-mkconfig`)**
-    - **Comando:** `/usr/sbin/grub-mkconfig -o /boot/grub/grub.cfg`  
-      Detecta dinamicamente todos os kernels e sistemas operacionais instalados
-      na máquina e regrava o arquivo de configuração `/boot/grub/grub.cfg`.
-
-6. **Atualizar carregador de boot LILO (`lilo`) com suporte multi-kernel**
+5. **Atualizar carregador de boot LILO (`lilo`) com suporte multi-kernel**
     - **Comando:** `/sbin/lilo` (com varredura dinâmica e teste preventivo)  
       Varre `/boot/vmlinuz-*` e `/boot/initrd-*.gz`, gerando novas entradas no
       `/etc/lilo.conf` para versões de kernel ainda não cadastradas
@@ -307,7 +435,7 @@ de **Kernel (`kernel-*`)**:
       (`/sbin/lilo -t`) e, somente após confirmação de integridade, grava o
       novo mapa na MBR do disco.
 
-7. **Atualizar carregador de boot ELILO (Sincronização UEFI multi-kernel)**
+6. **Atualizar carregador de boot ELILO (Sincronização UEFI multikernel)**
     - **Comando:** Sincronização automatizada para `/boot/efi/EFI/Slackware/`  
       Projeta o suporte nativo a múltiplos kernels em sistemas UEFI com ELILO:
       - Copia kernels (`vmlinuz-*`) e initrds (`initrd-*.gz`) para o diretório EFI
@@ -316,7 +444,7 @@ de **Kernel (`kernel-*`)**:
       - Analisa e atualiza o `/boot/efi/EFI/Slackware/elilo.conf`, criando seções
         de boot individuais para cada versão de kernel mapeada.
 
-8. **Recompilar módulos do VirtualBox (`vboxconfig` / `rcvboxdrv`)**
+7. **Recompilar módulos do VirtualBox (`vboxconfig` / `rcvboxdrv`)**
     - **Comando:** `/sbin/vboxconfig` (com fallback para `/sbin/rcvboxdrv setup` ou `/etc/rc.d/rc.vboxdrv setup`)  
       Recompila e recarrega os módulos de driver do VirtualBox
       (`vboxdrv`, `vboxnetflt`, `vboxnetadp`) contra os cabeçalhos (`kernel-headers`)
@@ -417,9 +545,6 @@ para garantir que o Helper seja utilizado apenas pelo próprio programa. Dentre 
 ## 🚀 Futuras Funcionalidades
 
 Segue as implementações para o futuro:
-  - Melhorias na interface.
-  - Suporte a Rollback de pacotes.
-  - Suporte a gerenciamento de Slackbuilds nativo.
   - Conversão e instalação de pacotes RPM.
   - Conversão e instalação de pacotes DEB.
   - Suporte a Integração de Binários AppImage.
@@ -432,7 +557,7 @@ Segue as implementações para o futuro:
   - Verificação de dependencias estimadas via ldd e binários.
   - Plugin de configuração e instalação de drivers nvidia.
   - Suporte a checksum mais seguros se disponíveis.
-  - Remoção de pacotes obsoletos oficiais, para o current. 
+  - Remoção de pacotes obsoletos oficiais para o current. 
 
 A remoção de pacotes obsoletos vai ignorar por padrão pacotes de terceiros e só
 vai agir em pacotes sem tag e tags tipo _slack*. Para quem criar os próprios pacotes,
@@ -447,11 +572,11 @@ adicionar as suas próprias tags ajudam a evitar remoções acidentais.
 > Sei que tem gente que usa no Slackware e não vive sem, mesmos termos acima.
 >
 > **INTEGRAÇÃO SNAP:**  
-> Eu já vi gente (pelo menos um) querendo isso no Slackware. Systemd, Esquece.
+> Eu já vi gente (pelo menos um) querendo isso no Slackware. Não vai Rolar.
 
 ## Contrubuição
 
-Contribuições são bem-vindas.
+Liberado contribuições relacionado a bugs e instabilidades e podem ser reportados em Issues.
 
 ## 📬 Contato & Suporte
 
