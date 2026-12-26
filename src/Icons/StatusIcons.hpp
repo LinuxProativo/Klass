@@ -22,6 +22,7 @@ enum class PkgStatus {
     PendingInstall,
     PendingUpdate,
     PendingReinstall,
+    PendingRollback,
     PendingRemove,
     Count
 };

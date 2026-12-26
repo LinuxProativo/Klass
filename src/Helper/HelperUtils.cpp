@@ -482,7 +482,8 @@ bool HelperUtils::processSlackBuildPkg(QLocalSocket *socket, TaskManager *task, 
         return false;
 
     if (installExit != 0) {
-        outErrorMsg = QStringLiteral("Failed to install built package %1 (exit code %2)").arg(pkg.name).arg(installExit);
+        outErrorMsg = QStringLiteral("Failed to install built package %1 (exit code %2)").arg(pkg.name).
+                arg(installExit);
         socket->write(Protocol::OUTPUT + QByteArray("ERROR: ") + outErrorMsg.toUtf8() + Protocol::SEP);
         return false;
     }
@@ -695,7 +696,8 @@ void HelperUtils::processTransaction(QLocalSocket *socket, TaskManager *task, co
 
         if (operationCancelled) break; //NOLINT
 
-        if (pkg.action == QLatin1String("INSTALL") || pkg.action == QLatin1String("UPDATE")) {
+        if (pkg.action == QLatin1String("INSTALL") || pkg.action == QLatin1String("UPDATE") ||
+            pkg.action == QLatin1String("ROLLBACK")) {
             installList.append(savePath);
         } else if (pkg.action == QLatin1String("REINSTALL")) {
             reinstallList.append(savePath);

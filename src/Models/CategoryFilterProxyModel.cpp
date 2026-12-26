@@ -107,6 +107,7 @@ bool CategoryFilterProxyModel::filterAcceptsRow(const int sourceRow, const QMode
                 if (pkgStatus != PkgStatus::PendingInstall &&
                     pkgStatus != PkgStatus::PendingUpdate &&
                     pkgStatus != PkgStatus::PendingReinstall &&
+                    pkgStatus != PkgStatus::PendingRollback &&
                     pkgStatus != PkgStatus::PendingRemove) {
                     return false;
                 }

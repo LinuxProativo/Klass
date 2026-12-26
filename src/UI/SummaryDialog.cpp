@@ -109,14 +109,15 @@ SummaryDialog::~SummaryDialog() {
  * @param rebuilds List of SlackBuilds queued for rebuild.
  */
 void SummaryDialog::loadTransaction(const QList<PendingPkg> &installs, const QList<PendingPkg> &updates,
-                                    const QList<PendingPkg> &reinstalls, const QList<PendingPkg> &removes,
-                                    const QList<PendingPkg> &builds, const QList<PendingPkg> &updateBuilds,
-                                    const QList<PendingPkg> &rebuilds) {
+                                    const QList<PendingPkg> &reinstalls, const QList<PendingPkg> &rollbacks,
+                                    const QList<PendingPkg> &removes, const QList<PendingPkg> &builds,
+                                    const QList<PendingPkg> &updateBuilds, const QList<PendingPkg> &rebuilds) {
     summaryModel->clear();
 
     const int installCount = addInstallGroup(tr("To Install"), installs);
     const int updateCount = addGroup(tr("To Upgrade"), updates);
     const int reinstallCount = addGroup(tr("To Reinstall"), reinstalls);
+    const int rollbackCount = addGroup(tr("To Rollback"), rollbacks);
     const int buildCount = addInstallGroup(tr("To Build"), builds);
     const int updateBuildCount = addGroup(tr("To Update Build"), updateBuilds);
     const int rebuildCount = addGroup(tr("To Rebuild"), rebuilds);
@@ -124,8 +125,8 @@ void SummaryDialog::loadTransaction(const QList<PendingPkg> &installs, const QLi
 
     summaryTree->expandAll();
 
-    totalCount = installCount + updateCount + reinstallCount + buildCount + updateBuildCount + rebuildCount +
-                 removeCount;
+    totalCount = installCount + updateCount + reinstallCount + rollbackCount + buildCount +
+                 updateBuildCount + rebuildCount + removeCount;
     totalStatsLabel->setText(tr("Pending package changes") + QStringLiteral(": %1.").arg(totalCount));
     confirmBtn->setEnabled(totalCount > 0);
 }

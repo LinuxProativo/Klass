@@ -231,6 +231,7 @@ void Klass::applyStatusFilterToAllTabs() const {
 void Klass::connectTabSignals(const RepositoryTab *tab) const {
     connect(tab, &RepositoryTab::packageActionRequested, this, &Klass::handlePackageAction);
     connect(tab, &RepositoryTab::packageUnselectRequested, this, &Klass::handlePackageUnselectBatch);
+    connect(tab, &RepositoryTab::unselectAllRequested, this, &Klass::handleUnselectAll);
 }
 
 /**
@@ -314,6 +315,9 @@ void Klass::handlePackageAction(const QList<PendingPkg> &pkgs, const ActionType 
     } else if (type == ActionType::Reinstall) {
         pendingReinstalls.append(pkgs);
         status = PkgStatus::PendingReinstall;
+    } else if (type == ActionType::Rollback) {
+        pendingRollbacks.append(pkgs);
+        status = PkgStatus::PendingRollback;
     } else if (type == ActionType::Remove) {
         pendingRemoves.append(pkgs);
         status = PkgStatus::PendingRemove;
@@ -391,8 +395,8 @@ void Klass::onSelectUpdates() {
  */
 void Klass::onApplyTransaction() {
     SummaryDialog summaryDialog(this);
-    summaryDialog.loadTransaction(pendingInstalls, pendingUpdates, pendingReinstalls, pendingRemoves,
-                                  pendingBuilds, pendingUpdateBuilds, pendingRebuilds);
+    summaryDialog.loadTransaction(pendingInstalls, pendingUpdates, pendingReinstalls, pendingRollbacks,
+                                  pendingRemoves, pendingBuilds, pendingUpdateBuilds, pendingRebuilds);
     if (summaryDialog.exec() == QDialog::Accepted)
         helper->setupHelper(PendingAction::ProcessTransaction);
 }
@@ -429,6 +433,36 @@ void Klass::handlePackageUnselectBatch(const QList<PendingPkg> &pkgs) {
     removeByDetails(pendingUpdateBuilds);
     removeByDetails(pendingRebuilds);
     notifyAllTabsBatch(pkgs, PkgStatus::Reset);
+}
+
+/**
+ * @brief Clears all pending binary and SlackBuild queues and resets status icons across every tab.
+ */
+void Klass::handleUnselectAll() {
+    QList<PendingPkg> allPending;
+    allPending.reserve(pendingInstalls.size() + pendingUpdates.size() + pendingReinstalls.size() +
+                       pendingRemoves.size() + pendingBuilds.size() + pendingUpdateBuilds.size() +
+                       pendingRebuilds.size());
+    allPending.append(pendingInstalls);
+    allPending.append(pendingUpdates);
+    allPending.append(pendingReinstalls);
+    allPending.append(pendingRemoves);
+    allPending.append(pendingBuilds);
+    allPending.append(pendingUpdateBuilds);
+    allPending.append(pendingRebuilds);
+
+    if (allPending.isEmpty())
+        return;
+
+    pendingInstalls.clear();
+    pendingUpdates.clear();
+    pendingReinstalls.clear();
+    pendingRemoves.clear();
+    pendingBuilds.clear();
+    pendingUpdateBuilds.clear();
+    pendingRebuilds.clear();
+
+    notifyAllTabsBatch(allPending, PkgStatus::Reset);
 }
 
 /**

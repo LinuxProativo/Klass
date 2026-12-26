@@ -31,6 +31,7 @@ void StatusIcons::init() {
     icons[static_cast<size_t>(PkgStatus::PendingInstall)] = iconFactory.getIcon(Icon::Id::MarkInstall, COLOR_GREEN);
     icons[static_cast<size_t>(PkgStatus::PendingUpdate)] = iconFactory.getIcon(Icon::Id::MarkUpdate, COLOR_PURPLE);
     icons[static_cast<size_t>(PkgStatus::PendingReinstall)] = iconFactory.getIcon(Icon::Id::MarkReinstall, COLOR_BLUE);
+    icons[static_cast<size_t>(PkgStatus::PendingRollback)] = iconFactory.getIcon(Icon::Id::MarkRollback, COLOR_ORANGE);
     icons[static_cast<size_t>(PkgStatus::PendingRemove)] = iconFactory.getIcon(Icon::Id::MarkRemove, COLOR_RED);
     initialized = true;
 }

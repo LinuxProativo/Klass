@@ -33,6 +33,7 @@ enum class ActionType {
     Install,
     Update,
     Reinstall,
+    Rollback,
     Remove,
     Build,
     UpdateBuild,
@@ -125,7 +126,13 @@ signals:
 
     void batchLoadingFinished();
 
+    void unselectAllRequested();
+
 private:
+    [[nodiscard]] bool canRollbackRow(const PackageRowData &rowData) const;
+
+    [[nodiscard]] PendingPkg resolveRollback(const QString &pkg, const QList<const PkgInfo *> &list) const;
+
     void setupActions();
 
     void onAsyncDataReady();
@@ -139,6 +146,8 @@ private:
     void onUpgradeShortcut() { executeCommand(ActionType::Update); }
 
     void onReinstallShortcut() { executeCommand(ActionType::Reinstall); }
+
+    void onRollbackShortcut() { executeCommand(ActionType::Rollback); }
 
     void onRemoveShortcut() { executeCommand(ActionType::Remove); }
 
@@ -188,7 +197,7 @@ private:
                                   QList<PendingPkg> &buildBatch, const QString &parentName = {}) const;
 
     QAction *installAction{}, *upgradeAction{}, *reinstallAction{}, *rollbackAction{};
-    QAction *removeAction{}, *lockAction{}, *priorityAct{}, *unselectAct{};
+    QAction *removeAction{}, *lockAction{}, *priorityAct{}, *unselectAct{}, *unselectAllAct{};
     QAction *buildAction{}, *updateBuildAction{}, *rebuildAction{};
     QSplitter *splitter{};
     QTabWidget *detailsTab{};

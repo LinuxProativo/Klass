@@ -79,6 +79,8 @@ private:
 
     void handlePackageUnselectBatch(const QList<PendingPkg> &pkgs);
 
+    void handleUnselectAll();
+
     void notifyAllTabsBatch(const QList<PendingPkg> &pkgs, PkgStatus status) const;
 
     void reloadRules() const;
@@ -208,7 +210,7 @@ private:
 
     std::shared_ptr<const QList<PkgInfo>> orphanStorage{};
     QHash<QString, QList<const PkgInfo *> > globalByName;
-    QList<PendingPkg> pendingInstalls{}, pendingReinstalls{}, pendingRemoves{}, pendingUpdates{};
+    QList<PendingPkg> pendingInstalls{}, pendingReinstalls{}, pendingRollbacks{}, pendingRemoves{}, pendingUpdates{};
     QList<PendingPkg> pendingBuilds{}, pendingUpdateBuilds{}, pendingRebuilds{};
     QList<const PkgInfo *> allPackages{};
     QList<QueuedTabData> queuedTabs{};

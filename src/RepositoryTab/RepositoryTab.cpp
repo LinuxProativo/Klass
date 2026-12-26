@@ -126,6 +126,13 @@ void RepositoryTab::setupActions() {
     packageTable->addAction(unselectAct);
     connect(unselectAct, &QAction::triggered, this, &RepositoryTab::onUnselectShortcut);
 
+    unselectAllAct = new QAction(icon.getIcon(Icon::Id::Unselect, QPalette().color(QPalette::Dark)),
+                                 tr("Unselect All"), this);
+    unselectAllAct->setShortcut(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_N));
+    unselectAllAct->setShortcutContext(Qt::WidgetWithChildrenShortcut);
+    packageTable->addAction(unselectAllAct);
+    connect(unselectAllAct, &QAction::triggered, this, &RepositoryTab::unselectAllRequested);
+
     removeAction = new QAction(icon.getIcon(Icon::Id::MarkRemove, COLOR_RED), tr("Remove"), this);
     removeAction->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_D));
     removeAction->setShortcutContext(Qt::WidgetWithChildrenShortcut);
@@ -178,6 +185,7 @@ void RepositoryTab::setupActions() {
     rollbackAction->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_B));
     rollbackAction->setShortcutContext(Qt::WidgetWithChildrenShortcut);
     packageTable->addAction(rollbackAction);
+    connect(rollbackAction, &QAction::triggered, this, &RepositoryTab::onRollbackShortcut);
 
     lockAction = new QAction(icon.getIcon(Icon::Id::MarkBlock, COLOR_YELLOW), tr("Lock"), this);
     lockAction->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_L));
@@ -190,6 +198,71 @@ void RepositoryTab::setupActions() {
     priorityAct->setShortcutContext(Qt::WidgetWithChildrenShortcut);
     packageTable->addAction(priorityAct);
     connect(priorityAct, &QAction::triggered, this, &RepositoryTab::onPrioritizeShortcut);
+}
+
+/**
+ * @brief Resolves a rollback candidate to the base Slackware repository when a package
+ *        is currently installed from Slackware-Patches or Slackware-Testing.
+ * @param pkg Package base name.
+ * @param list Candidate PkgInfo pointers belonging to the table row.
+ * @return PendingPkg targeting SLACK_OFICIAL if rollback is eligible, or empty PendingPkg otherwise.
+ */
+PendingPkg RepositoryTab::resolveRollback(const QString &pkg, const QList<const PkgInfo *> &list) const {
+    const QString tabRepo = this->property("repoName").toString();
+    if (tabRepo != ALL_REPOSITORIES && !SlackUtils::isHierarchyRepo(tabRepo))
+        return PendingPkg{};
+
+    bool rowHasHierarchy = false;
+    for (const auto *p: list) {
+        if (SlackUtils::isHierarchyRepo(p->repoName)) {
+            rowHasHierarchy = true;
+            break;
+        }
+    }
+    if (!rowHasHierarchy)
+        return PendingPkg{};
+
+    const QList<const PkgInfo *> *sourceList = &list;
+    if (globalByName) {
+        if (const auto it = globalByName->constFind(pkg); it != globalByName->constEnd())
+            sourceList = &it.value();
+    }
+
+    const PkgInfo *installedUpdate = nullptr;
+    const PkgInfo *baseSlackware = nullptr;
+
+    for (const auto *p: *sourceList) {
+        if (!SlackUtils::isHierarchyRepo(p->repoName))
+            continue;
+
+        if (ruleStatuses.value({p->name, p->version, p->repoName}, RuleSt::Normal) == RuleSt::Excluded)
+            continue;
+
+        if (p->isInstalled && (SlackUtils::isPatchesRepo(p->repoName) || SlackUtils::isTestingRepo(p->repoName))) {
+            installedUpdate = p;
+        } else if (!p->isInstalled && SlackUtils::isOfficialBase(p->repoName)) {
+            baseSlackware = p;
+        }
+    }
+
+    if (!installedUpdate || !baseSlackware || baseSlackware->version == installedUpdate->version)
+        return PendingPkg{};
+
+    PendingPkg pending = createPendingPackage(baseSlackware->name, baseSlackware->version, baseSlackware->repoName);
+    pending.previousVersion = installedUpdate->version;
+    return pending;
+}
+
+/**
+ * @brief Returns true if @p rowData is eligible to roll back to the base Slackware repository.
+ * @param rowData Row snapshot to evaluate.
+ * @return True if rollback candidate exists, false otherwise.
+ */
+bool RepositoryTab::canRollbackRow(const PackageRowData &rowData) const {
+    if (rowData.isSlackBuild || rowData.status == PkgStatus::Excluded || rowData.pkgList.isEmpty())
+        return false;
+
+    return !resolveRollback(rowData.name, rowData.pkgList).name.isEmpty();
 }
 
 /**
@@ -813,14 +886,19 @@ void RepositoryTab::showContextMenu(const QPoint &pos) {
 
     bool hasSlackBuildRow = false;
     bool hasBinaryRow = false;
+    bool hasRollbackCandidate = false;
     for (const QModelIndex &proxyIdx: selectedRows) {
         const int row = proxyModel->mapToSource(proxyIdx).row();
         if (row < 0 || row >= packageModel->rowCount())
             continue;
-        if (packageModel->rowAt(row).isSlackBuild)
+        const auto &rowData = packageModel->rowAt(row);
+        if (rowData.isSlackBuild) {
             hasSlackBuildRow = true;
-        else
+        } else {
             hasBinaryRow = true;
+            if (!hasRollbackCandidate && canRollbackRow(rowData))
+                hasRollbackCandidate = true;
+        }
     }
 
     ContextMenu menu(this);
@@ -831,6 +909,7 @@ void RepositoryTab::showContextMenu(const QPoint &pos) {
         menu.addAction(removeAction);
         menu.addSeparator();
         menu.addAction(unselectAct);
+        menu.addAction(unselectAllAct);
         menu.exec(packageTable->viewport()->mapToGlobal(pos));
         return;
     }
@@ -839,7 +918,8 @@ void RepositoryTab::showContextMenu(const QPoint &pos) {
         menu.addAction(installAction);
         menu.addAction(upgradeAction);
         menu.addAction(reinstallAction);
-        // menu.addAction(rollbackAction); // TODO NO ACTIVE
+        if (hasRollbackCandidate)
+            menu.addAction(rollbackAction);
     }
     if (hasSlackBuildRow) {
         if (hasBinaryRow)
@@ -857,6 +937,7 @@ void RepositoryTab::showContextMenu(const QPoint &pos) {
     }
     menu.addSeparator();
     menu.addAction(unselectAct);
+    menu.addAction(unselectAllAct);
     menu.exec(packageTable->viewport()->mapToGlobal(pos));
 }
 
@@ -898,7 +979,7 @@ void RepositoryTab::executeCommand(const ActionType cmd) {
 
     const QString currentRepoContext = this->property("repoName").toString();
 
-    QList<PendingPkg> installBatch, updateBatch, reinstallBatch, removeBatch, unselectBatch;
+    QList<PendingPkg> installBatch, updateBatch, reinstallBatch, rollbackBatch, removeBatch, unselectBatch;
     QList<PendingPkg> lockBatch, priorityBatch;
     QSet<QString> addedToInstall, addedRuleKeys;
 
@@ -1024,6 +1105,12 @@ void RepositoryTab::executeCommand(const ActionType cmd) {
             continue;
         }
 
+        if (cmd == ActionType::Rollback) {
+            if (PendingPkg rb = resolveRollback(pkg, pkgList); !rb.name.isEmpty())
+                rollbackBatch.append(std::move(rb));
+            continue;
+        }
+
         if (cmd == ActionType::Update) {
             if (PendingPkg update = resolveBestUpdate(pkg, pkgList, true); !update.name.isEmpty())
                 updateBatch.append(std::move(update));
@@ -1036,6 +1123,8 @@ void RepositoryTab::executeCommand(const ActionType cmd) {
         emit packageActionRequested(updateBatch, ActionType::Update);
     if (!reinstallBatch.isEmpty())
         emit packageActionRequested(reinstallBatch, ActionType::Reinstall);
+    if (!rollbackBatch.isEmpty())
+        emit packageActionRequested(rollbackBatch, ActionType::Rollback);
     if (!removeBatch.isEmpty())
         emit packageActionRequested(removeBatch, ActionType::Remove);
     if (!unselectBatch.isEmpty())
@@ -1180,8 +1269,8 @@ void RepositoryTab::updatePackageStatusBatch(const QList<PendingPkg> &pkgs, cons
         return;
 
     const bool attachTestingEnabled = this->property("attachTesting").toBool();
-    const bool isUpdateRelated = st == PkgStatus::Reset || st == PkgStatus::PendingUpdate;
-
+    const bool isUpdateRelated = st == PkgStatus::Reset || st == PkgStatus::PendingUpdate ||
+                                 st == PkgStatus::PendingRollback;
     packageTable->block();
 
     for (const auto &pkg: pkgs) {
@@ -1221,9 +1310,10 @@ void RepositoryTab::updatePackageStatusBatch(const QList<PendingPkg> &pkgs, cons
                         const bool pkgIsPatches = SlackUtils::isPatchesRepo(pkg.repoName);
 
                         if (attachTestingEnabled) {
-                            if (pkgIsPatches || pkgIsTesting)
+                            if (pkgIsPatches || pkgIsTesting || SlackUtils::isOfficialBase(pkg.repoName))
                                 belongsToThisRow = true;
-                        } else if (pkgIsTesting || (pkgIsPatches && !rowIsTestingOnly)) {
+                        } else if (pkgIsTesting || (pkgIsPatches && !rowIsTestingOnly) ||
+                                   SlackUtils::isOfficialBase(pkg.repoName)) {
                             belongsToThisRow = true;
                         }
                     }
