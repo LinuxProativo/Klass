@@ -4,7 +4,6 @@
  */
 
 #include <Dialog.hpp>
-#include <Utils.hpp>
 
 /**
  * @brief Constructs the custom dialog.
