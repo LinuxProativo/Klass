@@ -70,6 +70,7 @@ include_directories(
         src/UI/NewConfigDialog
         src/UI/RulesDialog
         src/UI/Terminal
+        src/Utils
 )
 
 file(GLOB_RECURSE SRC_FILES CONFIGURE_DEPENDS
