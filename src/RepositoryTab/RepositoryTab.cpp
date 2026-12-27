@@ -269,7 +269,8 @@ void RepositoryTab::onVersionChanged(const QModelIndex &pIndex, const int vIndex
         rowData.category = categorySource;
         rowData.isInstalled = nPkg->isInstalled;
         const QSet<QString> *instNames = packagesManager ? &packagesManager->getInstalledNames() : nullptr;
-        rowData.hasUpdate = RepositoryTabUtils::computeHasUpdate(rowData.pkgList, globalByName, instNames);
+        rowData.hasUpdate = status != RuleSt::Excluded &&
+                            RepositoryTabUtils::computeHasUpdate(rowData.pkgList, globalByName, instNames);
         QString targetRepoName = nPkg->repoName;
         if (nPkg->isInstalled) {
             for (const auto *pkg: pkgList) {
@@ -414,8 +415,7 @@ QList<PackageRowData> RepositoryTab::buildTableRows(const QList<const PkgInfo *>
         }
         row.repoName = initialRepo;
         row.pkgList = pkgVersions;
-        row.hasUpdate = RepositoryTabUtils::computeHasUpdate(row.pkgList, globalByName, installedNames);
-
+        row.hasUpdate = !isExcluded && RepositoryTabUtils::computeHasUpdate(row.pkgList, globalByName, installedNames);
         rows.append(std::move(row));
 
         if (outSortedCategories && !categorySource.isEmpty())
@@ -1312,6 +1312,8 @@ void RepositoryTab::refreshTable() const {
     const int count = packageModel->rowCount();
     packageTable->block();
 
+    const QSet<QString> *instNames = packagesManager ? &packagesManager->getInstalledNames() : nullptr;
+
     for (int row = 0; row < count; ++row) {
         auto &r = packageModel->rowAt(row);
         if (r.isSlackBuild)
@@ -1336,6 +1338,7 @@ void RepositoryTab::refreshTable() const {
         }
 
         r.isPrioritized = rowHasPriorityWinner;
+        r.hasUpdate = !isExcluded && RepositoryTabUtils::computeHasUpdate(r.pkgList, globalByName, instNames);
         packageModel->notifyRowChanged(row);
     }
 

@@ -102,11 +102,7 @@ bool RulesManager::addRules(const QList<RuleEntry> &rules) {
             continue;
 
         const QString header = rule.type == EXCEPT ? EXCEPTION_HEADER : PRIORITY_HEADER;
-        if (const int idx = static_cast<int>(lines.indexOf(header)); idx != -1) {
-            lines.insert(idx + 1, targetLine);
-        } else {
-            lines.append(targetLine);
-        }
+        RepoUtils::insertUnderSection(lines, header, targetLine);
 
         existing.insert(targetLine);
         modified = true;
@@ -141,14 +137,19 @@ bool RulesManager::editRule(const RuleEntry &oldRule, const RuleEntry &newRule) 
 
 /**
  * @brief Resolves exception and priority rules across the cross-repository package universe.
+ *        Official update branches (Patches/Testing) always inherit base Slackware categories and rules
+ *        even when repository tabs are not merged.
  * @param allPkgs List of pointers to package metadata across all loaded repositories.
  * @param r List of user-defined exception and priority rules.
- * @param attachPatches True if Slackware-Patches is merged into the official Slackware repository.
- * @param attachTesting True if Slackware-Testing is merged into the official Slackware repository.
+ * @param attachPatches Legacy merge flag (kept for signature compatibility).
+ * @param attachTesting Legacy merge flag (kept for signature compatibility).
  * @return QHash mapping each composite package key to its resolved RuleSt status.
  */
 QHash<PkgKey, RuleSt> RulesManager::resolveStatuses(const QList<const PkgInfo *> &allPkgs, const QList<RuleEntry> &r,
                                                     const bool attachPatches, const bool attachTesting) {
+    Q_UNUSED(attachPatches)
+    Q_UNUSED(attachTesting)
+
     if (r.isEmpty())
         return {};
 
@@ -171,21 +172,17 @@ QHash<PkgKey, RuleSt> RulesManager::resolveStatuses(const QList<const PkgInfo *>
     }
 
     QHash<QString, QString> officialCategories;
-    if (attachPatches || attachTesting) {
-        officialCategories.reserve(allPkgs.size());
-        for (const auto *pkg: allPkgs) {
-            if (SlackUtils::isOfficialBase(pkg->repoName) && !pkg->category.isEmpty())
-                officialCategories.insert(pkg->name, pkg->category);
-        }
+    officialCategories.reserve(allPkgs.size());
+    for (const auto *pkg: allPkgs) {
+        if (SlackUtils::isOfficialBase(pkg->repoName) && !pkg->category.isEmpty())
+            officialCategories.insert(pkg->name, pkg->category);
     }
 
     auto matchesException = [&](const CompiledRule &cRule, const PkgInfo *pkg) -> bool {
         if (matchesCompiledRule(cRule, pkg->name, pkg->version, pkg->category, pkg->repoName))
             return true;
 
-        const bool isMergedPatch = attachPatches && SlackUtils::isPatchesRepo(pkg->repoName);
-        const bool isMergedTesting = attachTesting && SlackUtils::isTestingRepo(pkg->repoName);
-        if (!isMergedPatch && !isMergedTesting)
+        if (!SlackUtils::isPatchesRepo(pkg->repoName) && !SlackUtils::isTestingRepo(pkg->repoName))
             return false;
 
         const QString effectiveCat = officialCategories.value(pkg->name, pkg->category);
