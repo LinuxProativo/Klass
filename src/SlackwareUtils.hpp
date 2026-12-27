@@ -31,6 +31,7 @@ inline const auto SLACKBUILD_OFFICIAL = QStringLiteral("SlackBuild");
 inline const auto SLACKBUILD_OFFICIAL_TAG = QStringLiteral("_SBo");
 inline const auto SLACK_OTHERS = QStringLiteral("Uncategorized");
 inline const auto ALL_REPOSITORIES = QStringLiteral("Multiple");
+inline const auto OFFICIAL_REPOSITORIES = QStringLiteral("Official");
 
 // Colors
 inline constexpr auto COLOR_PURPLE = QColor(134, 67, 194);

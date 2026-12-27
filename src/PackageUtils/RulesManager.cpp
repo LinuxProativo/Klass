@@ -20,7 +20,8 @@ bool RulesManager::matchesCompiledRule(const CompiledRule &cRule, const QString 
                                        const QString &cat, const QString &repo) {
     const RuleEntry &rule = cRule.entry;
 
-    if (!cRule.isAllRepo && !rule.repo.isEmpty() && rule.repo != repo)
+    if (!cRule.isAllRepo && !(cRule.isOfficialRepo && SlackUtils::isOfficialRepo(repo)) && !rule.repo.isEmpty() &&
+        rule.repo != repo)
         return false;
 
     if (!cRule.isPackageScope) {
@@ -160,8 +161,9 @@ QHash<PkgKey, RuleSt> RulesManager::resolveStatuses(const QList<const PkgInfo *>
     for (const RuleEntry &rule: r) {
         CompiledRule cRule;
         cRule.entry = rule;
-        cRule.isPackageScope = (rule.scope == BY_PKG);
-        cRule.isAllRepo = (rule.repo == ALL_REPOSITORIES);
+        cRule.isPackageScope = rule.scope == BY_PKG;
+        cRule.isAllRepo = rule.repo == ALL_REPOSITORIES;
+        cRule.isOfficialRepo = rule.repo == OFFICIAL_REPOSITORIES;
         cRule.regex = QRegularExpression(rule.rule, QRegularExpression::CaseInsensitiveOption);
         cRule.isRegexValid = cRule.regex.isValid() && !rule.rule.trimmed().isEmpty();
 

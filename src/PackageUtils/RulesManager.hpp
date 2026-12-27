@@ -44,6 +44,7 @@ struct CompiledRule {
     QRegularExpression regex;
     bool isPackageScope{false};
     bool isAllRepo{false};
+    bool isOfficialRepo{false};
     bool isRegexValid{false};
 };
 

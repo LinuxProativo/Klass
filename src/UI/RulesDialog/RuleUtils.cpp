@@ -17,6 +17,9 @@ namespace RuleUtils {
         if (repo == ALL_REPOSITORIES)
             return QObject::tr("Any Repository");
 
+        if (repo == OFFICIAL_REPOSITORIES)
+            return QObject::tr("Official Repos");
+
         if (repo == SLACK_OTHERS)
             return QObject::tr("Others");
 
@@ -27,14 +30,16 @@ namespace RuleUtils {
      * @brief Populates a repository QComboBox with formatted names and standard fallback items.
      * @param combo The QComboBox to populate.
      * @param repos List of repository identifiers.
-     * @param includeAllOption Whether to include the "Any Repository" (all) entry at top.
+     * @param includeAllOption Whether to include the "Any Repository" (all) and "Official Repos" entries at top.
      */
     void populateRepoCombo(QComboBox *combo, const QStringList &repos, const bool includeAllOption) {
         combo->blockSignals(true);
         combo->clear();
 
-        if (includeAllOption)
+        if (includeAllOption) {
             combo->addItem(QObject::tr("Any Repository"), ALL_REPOSITORIES);
+            combo->addItem(QObject::tr("Official Repos"), OFFICIAL_REPOSITORIES);
+        }
 
         for (const QString &repo: repos)
             combo->addItem(repo, repo);
