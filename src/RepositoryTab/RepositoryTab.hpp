@@ -89,10 +89,9 @@ public:
 
     ~RepositoryTab() override;
 
-    static QList<PackageRowData> buildTableRows(const QList<const PkgInfo *> &pkgs,
-                                                const QString &repoContext,
-                                                bool attachTestingEnabled,
+    static QList<PackageRowData> buildTableRows(const QList<const PkgInfo *> &pkgs, const QString &repoContext,
                                                 const QHash<PkgKey, RuleSt> &ruleStatuses,
+                                                const QHash<QString, QList<const PkgInfo *> > *globalByName = nullptr,
                                                 QStringList *outSortedCategories = nullptr);
 
     static QList<PackageRowData> buildSlackBuildTableRows(const QList<SlackBuildInfo> &slackBuilds,
@@ -171,17 +170,13 @@ private:
 
     void onSelectionChanged(const QItemSelection &selected, const QItemSelection &deselected) const;
 
-    [[nodiscard]] int getRepoPriority(const QString &repo, bool rowIsTestingOnly) const;
-
-    [[nodiscard]] QList<const PkgInfo *> resolveCand(const QString &pkg, const QList<const PkgInfo *> &fallback,
-                                                     bool testing) const;
+    [[nodiscard]] QList<const PkgInfo *> resolveCand(const QString &pkg, const QList<const PkgInfo *> &fallback) const;
 
     [[nodiscard]] PendingPkg createPendingPackage(const QString &pkg, const QString &ver, const QString &repo) const;
 
     [[nodiscard]] PendingPkg createPendingSlackBuild(const SlackBuildInfo &sb, const QString &repo) const;
 
-    [[nodiscard]] PendingPkg resolveBestUpdate(const QString &pkg, const QList<const PkgInfo *> &list,
-                                               bool testing) const;
+    [[nodiscard]] PendingPkg resolveBestUpdate(const QString &pkg, const QList<const PkgInfo *> &list) const;
 
     [[nodiscard]] PkgInfo findDependencyCandidate(const QString &depName, const QString &parentRepoName) const;
 

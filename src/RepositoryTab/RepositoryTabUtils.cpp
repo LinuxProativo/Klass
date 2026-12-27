@@ -3,7 +3,6 @@
  * @brief Implementation of static helpers for the RepositoryTab.
  */
 
-#include <QVersionNumber>
 #include <RepositoryTabUtils.hpp>
 
 namespace RepositoryTabUtils {
@@ -124,30 +123,12 @@ namespace RepositoryTabUtils {
     }
 
     /**
-     * @brief Returns true when every entry in @p pkgList originates from a testing repository.
-     * @param pkgList Candidate package list for a table row.
-     * @return True if non-empty and all entries belong to testing.
-     */
-    bool isTestingOnly(const QList<const PkgInfo *> &pkgList) {
-        if (pkgList.isEmpty())
-            return false;
-
-        for (const auto *p: pkgList) {
-            if (!SlackUtils::isTestingRepo(p->repoName))
-                return false;
-        }
-        return true;
-    }
-
-    /**
-     * @brief Evaluates repository precedence priority based on testing status and attachment rules.
+     * @brief Evaluates repository precedence priority across the official hierarchy (Testing > Patches > Slackware > Third-party).
      * @param repo Repository identifier to test.
-     * @param attachTesting Whether testing repository is attached to official repository.
-     * @param rowIsTestingOnly Whether all row options belong exclusively to testing.
      * @return Integer priority rating (higher is prioritized).
      */
-    int repoPriority(const QString &repo, const bool attachTesting, const bool rowIsTestingOnly) {
-        if ((attachTesting || rowIsTestingOnly) && SlackUtils::isTestingRepo(repo))
+    int repoPriority(const QString &repo) {
+        if (SlackUtils::isTestingRepo(repo))
             return 3;
         if (SlackUtils::isPatchesRepo(repo))
             return 2;
@@ -157,37 +138,62 @@ namespace RepositoryTabUtils {
     }
 
     /**
-     * @brief Determines whether an upgrade or replacement is available for a package list.
+     * @brief Determines whether an upgrade or replacement is available for a package list,
+     *        consulting globalByName for official hierarchy repositories even when tabs are not merged.
      * @param pkgList Candidate package pointer list for a given row.
-     * @param attachTesting Whether testing repository is attached to official repository.
+     * @param globalByName Optional global lookup map for resolving unmerged official hierarchy updates.
      * @return True if a newer version or higher-priority package is available, false otherwise.
      */
-    bool computeHasUpdate(const QList<const PkgInfo *> &pkgList, const bool attachTesting) {
-        if (pkgList.size() <= 1)
+    bool computeHasUpdate(const QList<const PkgInfo *> &pkgList,
+                          const QHash<QString, QList<const PkgInfo *> > *globalByName) {
+        if (pkgList.isEmpty())
             return false;
 
-        const bool rowIsTestingOnly = isTestingOnly(pkgList);
+        bool hasHierarchy = false;
+        for (const auto *p: pkgList) {
+            if (SlackUtils::isHierarchyRepo(p->repoName)) {
+                hasHierarchy = true;
+                break;
+            }
+        }
+
+        QList<const PkgInfo *> hierarchyCandidates;
+        const QList<const PkgInfo *> *candidates = &pkgList;
+
+        if (hasHierarchy && globalByName) {
+            if (const auto it = globalByName->constFind(pkgList.first()->name); it != globalByName->constEnd()) {
+                hierarchyCandidates.reserve(it.value().size());
+                for (const auto *p: it.value()) {
+                    if (SlackUtils::isHierarchyRepo(p->repoName))
+                        hierarchyCandidates.append(p);
+                }
+                if (!hierarchyCandidates.isEmpty())
+                    candidates = &hierarchyCandidates;
+            }
+        }
+
+        if (candidates->size() <= 1)
+            return false;
 
         const PkgInfo *installedCandidate = nullptr;
-        for (const auto *p: pkgList) {
+        for (const auto *p: *candidates) {
             if (p->isInstalled) {
                 installedCandidate = p;
                 break;
             }
         }
 
+        if (!installedCandidate)
+            return false;
+
         const PkgInfo *bestAvailable = nullptr;
         int maxPriority = -1;
 
-        for (const auto *p: pkgList) {
+        for (const auto *p: *candidates) {
             if (p->isInstalled)
                 continue;
 
-            if (SlackUtils::isTestingRepo(p->repoName) && !attachTesting && !rowIsTestingOnly)
-                continue;
-
-            if (const int priority = repoPriority(p->repoName, attachTesting, rowIsTestingOnly);
-                priority > maxPriority) {
+            if (const int priority = repoPriority(p->repoName); priority > maxPriority) {
                 maxPriority = priority;
                 bestAvailable = p;
             } else if (priority == maxPriority && bestAvailable) {
@@ -196,17 +202,16 @@ namespace RepositoryTabUtils {
             }
         }
 
-        if (installedCandidate && bestAvailable) {
-            const int installedPriority = repoPriority(installedCandidate->repoName, attachTesting, rowIsTestingOnly);
-            if (maxPriority > installedPriority)
-                return true;
+        if (!bestAvailable)
+            return false;
 
-            if (maxPriority == installedPriority) {
-                if (bestAvailable->version != installedCandidate->version &&
-                    isVersionNewer(bestAvailable->version, installedCandidate->version)) {
-                    return true;
-                }
-            }
+        const int installedPriority = repoPriority(installedCandidate->repoName);
+        if (maxPriority > installedPriority)
+            return true;
+
+        if (maxPriority == installedPriority) {
+            return bestAvailable->version != installedCandidate->version &&
+                   isVersionNewer(bestAvailable->version, installedCandidate->version);
         }
 
         return false;

@@ -1,6 +1,6 @@
 /**
  * @file VersionComboBoxDelegate.cpp
- * @brief Implementation of a custom delegate for selecting versions within Qt view cells.
+ * @brief Implementation of a custom delegate for selecting versions and indicating updates within Qt view cells.
  */
 
 #include <QAbstractItemView>
@@ -26,6 +26,27 @@ VersionComboBoxDelegate::VersionComboBoxDelegate(QObject *parent) : QStyledItemD
 }
 
 /**
+ * @brief Returns expanded size hint accounting for update icon and optional dropdown button.
+ * @param option Style options for the item.
+ * @param index Model index identifying the item.
+ * @return Adjusted size hint.
+ */
+QSize VersionComboBoxDelegate::sizeHint(const QStyleOptionViewItem &option, const QModelIndex &index) const {
+    QSize sz = QStyledItemDelegate::sizeHint(option, index);
+
+    const auto pkgList = index.data(Qt::UserRole + 4).value<QList<const PkgInfo *> >();
+    const bool hasDropdown = pkgList.size() > 1;
+    const bool hasUpdate = index.data(Qt::UserRole + 2).toBool();
+
+    if (hasUpdate)
+        sz.rwidth() += margin + iconSize;
+    if (hasDropdown)
+        sz.rwidth() += margin + qMax(height, sz.height() - margin * 2) + margin;
+
+    return sz;
+}
+
+/**
  * @brief Renders the visual appearance of the view item.
  * @param painter The QPainter object used to draw the UI elements.
  * @param option The current style and geometry options for the item being rendered.
@@ -36,34 +57,40 @@ void VersionComboBoxDelegate::paint(QPainter *painter, const QStyleOptionViewIte
     QStyleOptionViewItem opt = option;
     initStyleOption(&opt, index);
 
-    const auto varPkgs = index.data(Qt::UserRole + 4);
-    if (const auto pkgList = varPkgs.value<QList<const PkgInfo *> >(); pkgList.size() > 1) {
+    const auto pkgList = index.data(Qt::UserRole + 4).value<QList<const PkgInfo *> >();
+    const bool hasDropdown = pkgList.size() > 1;
+    const bool hasUpdate = index.data(Qt::UserRole + 2).toBool();
+
+    if (hasDropdown || hasUpdate) {
         painter->save();
 
         QStyle *style = opt.widget ? opt.widget->style() : QApplication::style();
         style->drawPrimitive(QStyle::PE_PanelItemViewItem, &opt, painter, opt.widget);
 
-        const int buttonSize = qMax(height, opt.rect.height() - margin * 2);
+        int rightLimit = opt.rect.right() - margin;
+        if (hasDropdown) {
+            const int buttonSize = qMax(height, opt.rect.height() - margin * 2);
 
-        const QRect buttonRect(
-            opt.rect.x() + opt.rect.width() - margin - buttonSize,
-            opt.rect.y() + margin,
-            buttonSize, buttonSize
-        );
+            const QRect buttonRect(
+                opt.rect.x() + opt.rect.width() - margin - buttonSize,
+                opt.rect.y() + margin,
+                buttonSize, buttonSize
+            );
 
-        QStyleOptionButton buttonOpt;
-        buttonOpt.rect = buttonRect;
-        buttonOpt.state = QStyle::State_Enabled | QStyle::State_Raised;
-        style->drawPrimitive(QStyle::PE_PanelButtonCommand, &buttonOpt, painter, opt.widget);
+            QStyleOptionButton buttonOpt;
+            buttonOpt.rect = buttonRect;
+            buttonOpt.state = QStyle::State_Enabled | QStyle::State_Raised;
+            style->drawPrimitive(QStyle::PE_PanelButtonCommand, &buttonOpt, painter, opt.widget);
 
-        QStyleOptionComboBox boxOption;
-        boxOption.rect = buttonRect;
-        boxOption.state = opt.state | QStyle::State_Enabled;
-        style->drawPrimitive(QStyle::PE_IndicatorArrowDown, &boxOption, painter, opt.widget);
+            QStyleOptionComboBox boxOption;
+            boxOption.rect = buttonRect;
+            boxOption.state = opt.state | QStyle::State_Enabled;
+            style->drawPrimitive(QStyle::PE_IndicatorArrowDown, &boxOption, painter, opt.widget);
 
-        const bool hasUpdate = index.data(Qt::UserRole + 2).toBool();
-        int textLeftOffset = 0;
+            rightLimit = buttonRect.left() - margin;
+        }
 
+        int textLeftOffset = 3;
         if (hasUpdate) {
             const QRect iconRect(opt.rect.x() + margin, opt.rect.y() + (opt.rect.height() - iconSize) / 2,
                                  iconSize, iconSize);
@@ -73,7 +100,7 @@ void VersionComboBoxDelegate::paint(QPainter *painter, const QStyleOptionViewIte
         }
 
         QRect textRect = opt.rect.adjusted(textLeftOffset, 0, 0, 0);
-        textRect.setRight(buttonRect.left() - margin);
+        textRect.setRight(rightLimit);
 
         QPalette::ColorRole textRole = QPalette::Text;
         if ((opt.state & QStyle::State_Selected) &&

@@ -11,7 +11,7 @@
 
 /**
  * @class VersionComboBoxDelegate
- * @brief A custom item delegate that renders a combo-box style dropdown inside view cells for version selection.
+ * @brief A custom item delegate that renders a combo-box style dropdown and update indicator inside view cells.
  */
 class VersionComboBoxDelegate : public QStyledItemDelegate {
     Q_OBJECT
@@ -20,6 +20,8 @@ public:
     explicit VersionComboBoxDelegate(QObject *parent = nullptr);
 
     void paint(QPainter *painter, const QStyleOptionViewItem &option, const QModelIndex &index) const override;
+
+    [[nodiscard]] QSize sizeHint(const QStyleOptionViewItem &option, const QModelIndex &index) const override;
 
 protected:
     bool editorEvent(QEvent *event, QAbstractItemModel *model, const QStyleOptionViewItem &option,

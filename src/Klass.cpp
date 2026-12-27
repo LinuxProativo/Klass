@@ -837,11 +837,7 @@ void Klass::loadRepositoryTabs(const bool reloadPackages) {
 
             {
                 QList<PackageRowData> allRows = RepositoryTab::buildTableRows(
-                    localAllPackages,
-                    ALL_REPOSITORIES,
-                    attachTestingEnabled,
-                    ruleStatuses,
-                    nullptr);
+                    localAllPackages, ALL_REPOSITORIES, ruleStatuses, &localGlobalByName, nullptr);
 
                 if (includeSlackBuildsEnabled) {
                     const auto &sbMap = packagesManager->getAvailableSlackBuilds();
@@ -905,11 +901,7 @@ void Klass::loadRepositoryTabs(const bool reloadPackages) {
 
                 QStringList sortedCats;
                 QList<PackageRowData> rows = RepositoryTab::buildTableRows(
-                    tabPtrs,
-                    repoKey,
-                    attachTestingEnabled,
-                    ruleStatuses,
-                    hasCategories ? &sortedCats : nullptr);
+                    tabPtrs, repoKey, ruleStatuses, &localGlobalByName, hasCategories ? &sortedCats : nullptr);
 
                 tabPtrs.clear();
                 tabPtrs.squeeze();

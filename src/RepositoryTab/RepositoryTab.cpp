@@ -201,71 +201,6 @@ void RepositoryTab::setupActions() {
 }
 
 /**
- * @brief Resolves a rollback candidate to the base Slackware repository when a package
- *        is currently installed from Slackware-Patches or Slackware-Testing.
- * @param pkg Package base name.
- * @param list Candidate PkgInfo pointers belonging to the table row.
- * @return PendingPkg targeting SLACK_OFICIAL if rollback is eligible, or empty PendingPkg otherwise.
- */
-PendingPkg RepositoryTab::resolveRollback(const QString &pkg, const QList<const PkgInfo *> &list) const {
-    const QString tabRepo = this->property("repoName").toString();
-    if (tabRepo != ALL_REPOSITORIES && !SlackUtils::isHierarchyRepo(tabRepo))
-        return PendingPkg{};
-
-    bool rowHasHierarchy = false;
-    for (const auto *p: list) {
-        if (SlackUtils::isHierarchyRepo(p->repoName)) {
-            rowHasHierarchy = true;
-            break;
-        }
-    }
-    if (!rowHasHierarchy)
-        return PendingPkg{};
-
-    const QList<const PkgInfo *> *sourceList = &list;
-    if (globalByName) {
-        if (const auto it = globalByName->constFind(pkg); it != globalByName->constEnd())
-            sourceList = &it.value();
-    }
-
-    const PkgInfo *installedUpdate = nullptr;
-    const PkgInfo *baseSlackware = nullptr;
-
-    for (const auto *p: *sourceList) {
-        if (!SlackUtils::isHierarchyRepo(p->repoName))
-            continue;
-
-        if (ruleStatuses.value({p->name, p->version, p->repoName}, RuleSt::Normal) == RuleSt::Excluded)
-            continue;
-
-        if (p->isInstalled && (SlackUtils::isPatchesRepo(p->repoName) || SlackUtils::isTestingRepo(p->repoName))) {
-            installedUpdate = p;
-        } else if (!p->isInstalled && SlackUtils::isOfficialBase(p->repoName)) {
-            baseSlackware = p;
-        }
-    }
-
-    if (!installedUpdate || !baseSlackware || baseSlackware->version == installedUpdate->version)
-        return PendingPkg{};
-
-    PendingPkg pending = createPendingPackage(baseSlackware->name, baseSlackware->version, baseSlackware->repoName);
-    pending.previousVersion = installedUpdate->version;
-    return pending;
-}
-
-/**
- * @brief Returns true if @p rowData is eligible to roll back to the base Slackware repository.
- * @param rowData Row snapshot to evaluate.
- * @return True if rollback candidate exists, false otherwise.
- */
-bool RepositoryTab::canRollbackRow(const PackageRowData &rowData) const {
-    if (rowData.isSlackBuild || rowData.status == PkgStatus::Excluded || rowData.pkgList.isEmpty())
-        return false;
-
-    return !resolveRollback(rowData.name, rowData.pkgList).name.isEmpty();
-}
-
-/**
  * @brief Filters the package table rows based on the selected category item.
  * @param index The tree widget item that was clicked, containing the category text.
  */
@@ -333,8 +268,7 @@ void RepositoryTab::onVersionChanged(const QModelIndex &pIndex, const int vIndex
         rowData.description = metaPkg.description;
         rowData.category = categorySource;
         rowData.isInstalled = nPkg->isInstalled;
-        rowData.hasUpdate = RepositoryTabUtils::computeHasUpdate(rowData.pkgList,
-                                                                 this->property("attachTesting").toBool());
+        rowData.hasUpdate = RepositoryTabUtils::computeHasUpdate(rowData.pkgList, globalByName);
 
         QString targetRepoName = nPkg->repoName;
         if (nPkg->isInstalled) {
@@ -393,15 +327,15 @@ void RepositoryTab::onSelectionChanged(const QItemSelection &selected, const QIt
  * @brief Thread-safe helper that groups packages and constructs sorted table rows off the GUI thread.
  * @param pkgs List of package pointers belonging to the target repository tab.
  * @param repoContext Repository context name (or ALL_REPOSITORIES).
- * @param attachTestingEnabled Whether testing branch is attached to official.
  * @param ruleStatuses Pre-resolved rule statuses map.
+ * @param globalByName Optional global lookup map for unmerged official hierarchy updates.
  * @param outSortedCategories Optional output list receiving sorted category names.
  * @return Pre-sorted list of PackageRowData ready for model swap.
  */
 QList<PackageRowData> RepositoryTab::buildTableRows(const QList<const PkgInfo *> &pkgs,
                                                     const QString &repoContext,
-                                                    const bool attachTestingEnabled,
                                                     const QHash<PkgKey, RuleSt> &ruleStatuses,
+                                                    const QHash<QString, QList<const PkgInfo *> > *globalByName,
                                                     QStringList *outSortedCategories) {
     const bool isMultiple = (repoContext == ALL_REPOSITORIES);
 
@@ -478,7 +412,7 @@ QList<PackageRowData> RepositoryTab::buildTableRows(const QList<const PkgInfo *>
         }
         row.repoName = initialRepo;
         row.pkgList = pkgVersions;
-        row.hasUpdate = RepositoryTabUtils::computeHasUpdate(row.pkgList, attachTestingEnabled);
+        row.hasUpdate = RepositoryTabUtils::computeHasUpdate(row.pkgList, globalByName);
 
         rows.append(std::move(row));
 
@@ -615,24 +549,12 @@ void RepositoryTab::onAsyncDataReady() {
 }
 
 /**
- * @brief Determines the priority ranking for choosing an update or install target repository.
- * @param repo Name or path of the repository to evaluate.
- * @param rowIsTestingOnly Flag indicating if the current row context is restricted exclusively to testing repositories.
- * @return Integer score (0–3) representing repository precedence (higher score indicates higher priority).
- */
-int RepositoryTab::getRepoPriority(const QString &repo, const bool rowIsTestingOnly) const {
-    return RepositoryTabUtils::repoPriority(repo, this->property("attachTesting").toBool(), rowIsTestingOnly);
-}
-
-/**
  * @brief Resolves candidate package records for installation or upgrade evaluation.
  * @param pkg Name of the target package to resolve.
  * @param fallback List of fallback package pointers used when primary resolution yields no match.
- * @param testing Flag indicating whether testing repository candidates should be considered.
  * @return List of candidate PkgInfo pointers prioritized for installation or update.
  */
-QList<const PkgInfo *> RepositoryTab::resolveCand(const QString &pkg, const QList<const PkgInfo *> &fallback,
-                                                  const bool testing) const {
+QList<const PkgInfo *> RepositoryTab::resolveCand(const QString &pkg, const QList<const PkgInfo *> &fallback) const {
     bool rowIsHierarchy = false;
     for (const auto *pkgPtr: fallback) {
         if (SlackUtils::isHierarchyRepo(pkgPtr->repoName)) {
@@ -641,35 +563,21 @@ QList<const PkgInfo *> RepositoryTab::resolveCand(const QString &pkg, const QLis
         }
     }
 
-    if (!rowIsHierarchy)
-        return fallback;
-
-    if (!globalByName)
+    if (!rowIsHierarchy || !globalByName)
         return fallback;
 
     const auto it = globalByName->find(pkg);
     if (it == globalByName->end())
         return fallback;
 
-    const QList<const PkgInfo *> &global = it.value();
-
     QList<const PkgInfo *> hierarchyOnly;
-    hierarchyOnly.reserve(global.size());
-    for (const auto *pkgPtr: global) {
+    hierarchyOnly.reserve(it.value().size());
+    for (const auto *pkgPtr: it.value()) {
         if (SlackUtils::isHierarchyRepo(pkgPtr->repoName))
             hierarchyOnly.append(pkgPtr);
     }
 
-    if (this->property("attachTesting").toBool() || testing)
-        return hierarchyOnly;
-
-    QList<const PkgInfo *> filtered;
-    filtered.reserve(hierarchyOnly.size());
-    for (const auto *pkgPtr: hierarchyOnly) {
-        if (!SlackUtils::isTestingRepo(pkgPtr->repoName))
-            filtered.append(pkgPtr);
-    }
-    return filtered;
+    return hierarchyOnly;
 }
 
 /**
@@ -737,17 +645,10 @@ PendingPkg RepositoryTab::createPendingSlackBuild(const SlackBuildInfo &sb, cons
  * @brief Resolves the best available update candidate for a given package among repository entries.
  * @param pkg Name of the package to resolve.
  * @param list List of candidate PkgInfo pointers associated with the package.
- * @param testing Flag indicating whether testing repository candidates are eligible.
  * @return PendingPkg structure representing the optimal update target.
  */
-PendingPkg RepositoryTab::resolveBestUpdate(const QString &pkg, const QList<const PkgInfo *> &list,
-                                            const bool testing) const {
-    const bool rowIsTestingOnly = RepositoryTabUtils::isTestingOnly(list);
-
-    if (rowIsTestingOnly && !testing && !this->property("attachTesting").toBool())
-        return PendingPkg{};
-
-    const QList<const PkgInfo *> candidates = resolveCand(pkg, list, rowIsTestingOnly);
+PendingPkg RepositoryTab::resolveBestUpdate(const QString &pkg, const QList<const PkgInfo *> &list) const {
+    const QList<const PkgInfo *> candidates = resolveCand(pkg, list);
 
     const PkgInfo *installedCandidate = nullptr;
     for (const auto *pkgPtr: candidates) {
@@ -757,20 +658,18 @@ PendingPkg RepositoryTab::resolveBestUpdate(const QString &pkg, const QList<cons
         }
     }
 
-    if (!installedCandidate && SlackUtils::isOfficialBase(this->property("repoName").toString())) {
-        if (globalByName) {
-            if (const auto it = globalByName->find(pkg); it != globalByName->end()) {
-                for (const auto *p: it.value()) {
-                    if (!p->isInstalled || SlackUtils::isHierarchyRepo(p->repoName))
-                        continue;
+    if (!installedCandidate && SlackUtils::isOfficialBase(this->property("repoName").toString()) && globalByName) {
+        if (const auto it = globalByName->find(pkg); it != globalByName->end()) {
+            for (const auto *p: it.value()) {
+                if (!p->isInstalled || SlackUtils::isHierarchyRepo(p->repoName))
+                    continue;
 
-                    const RuleSt status = ruleStatuses.value({p->name, p->version, p->repoName}, RuleSt::Normal);
-                    if (status == RuleSt::Excluded || status == RuleSt::Prioritized)
-                        continue;
+                const RuleSt status = ruleStatuses.value({p->name, p->version, p->repoName}, RuleSt::Normal);
+                if (status == RuleSt::Excluded || status == RuleSt::Prioritized)
+                    continue;
 
-                    installedCandidate = p;
-                    break;
-                }
+                installedCandidate = p;
+                break;
             }
         }
     }
@@ -785,21 +684,27 @@ PendingPkg RepositoryTab::resolveBestUpdate(const QString &pkg, const QList<cons
     int maxPriority = -1;
 
     for (const auto *p: candidates) {
-        if (p->isInstalled || ruleStatuses.value({p->name, p->version, p->repoName},
-                                                 RuleSt::Normal) == RuleSt::Excluded)
+        if (p->isInstalled ||
+            ruleStatuses.value({p->name, p->version, p->repoName}, RuleSt::Normal) == RuleSt::Excluded) {
             continue;
+        }
 
-        if (const int priority = getRepoPriority(p->repoName, rowIsTestingOnly); priority > maxPriority) {
+        if (const int priority = RepositoryTabUtils::repoPriority(p->repoName); priority > maxPriority) {
             maxPriority = priority;
+            bestCand = p;
+        } else if (priority == maxPriority && bestCand &&
+                   RepositoryTabUtils::isVersionNewer(p->version, bestCand->version)) {
             bestCand = p;
         }
     }
 
     if (bestCand) {
-        const int installedPriority = getRepoPriority(installedCandidate->repoName, rowIsTestingOnly);
+        const int installedPriority = RepositoryTabUtils::repoPriority(installedCandidate->repoName);
         const bool isHigherPriority = maxPriority > installedPriority;
         const bool isSamePriorityNewVersion =
-                maxPriority == installedPriority && bestCand->version != installedCandidate->version;
+                maxPriority == installedPriority &&
+                bestCand->version != installedCandidate->version &&
+                RepositoryTabUtils::isVersionNewer(bestCand->version, installedCandidate->version);
         if (!isHigherPriority && !isSamePriorityNewVersion)
             bestCand = nullptr;
     }
@@ -810,6 +715,71 @@ PendingPkg RepositoryTab::resolveBestUpdate(const QString &pkg, const QList<cons
     PendingPkg pending = createPendingPackage(bestCand->name, bestCand->version, bestCand->repoName);
     pending.previousVersion = installedCandidate->version;
     return pending;
+}
+
+/**
+ * @brief Resolves a rollback candidate to the base Slackware repository when a package
+ *        is currently installed from Slackware-Patches or Slackware-Testing.
+ * @param pkg Package base name.
+ * @param list Candidate PkgInfo pointers belonging to the table row.
+ * @return PendingPkg targeting SLACK_OFICIAL if rollback is eligible, or empty PendingPkg otherwise.
+ */
+PendingPkg RepositoryTab::resolveRollback(const QString &pkg, const QList<const PkgInfo *> &list) const {
+    const QString tabRepo = this->property("repoName").toString();
+    if (tabRepo != ALL_REPOSITORIES && !SlackUtils::isHierarchyRepo(tabRepo))
+        return PendingPkg{};
+
+    bool rowHasHierarchy = false;
+    for (const auto *p: list) {
+        if (SlackUtils::isHierarchyRepo(p->repoName)) {
+            rowHasHierarchy = true;
+            break;
+        }
+    }
+    if (!rowHasHierarchy)
+        return PendingPkg{};
+
+    const QList<const PkgInfo *> *sourceList = &list;
+    if (globalByName) {
+        if (const auto it = globalByName->constFind(pkg); it != globalByName->constEnd())
+            sourceList = &it.value();
+    }
+
+    const PkgInfo *installedUpdate = nullptr;
+    const PkgInfo *baseSlackware = nullptr;
+
+    for (const auto *p: *sourceList) {
+        if (!SlackUtils::isHierarchyRepo(p->repoName))
+            continue;
+
+        if (ruleStatuses.value({p->name, p->version, p->repoName}, RuleSt::Normal) == RuleSt::Excluded)
+            continue;
+
+        if (p->isInstalled && (SlackUtils::isPatchesRepo(p->repoName) || SlackUtils::isTestingRepo(p->repoName))) {
+            installedUpdate = p;
+        } else if (!p->isInstalled && SlackUtils::isOfficialBase(p->repoName)) {
+            baseSlackware = p;
+        }
+    }
+
+    if (!installedUpdate || !baseSlackware || baseSlackware->version == installedUpdate->version)
+        return PendingPkg{};
+
+    PendingPkg pending = createPendingPackage(baseSlackware->name, baseSlackware->version, baseSlackware->repoName);
+    pending.previousVersion = installedUpdate->version;
+    return pending;
+}
+
+/**
+ * @brief Returns true if @p rowData is eligible to roll back to the base Slackware repository.
+ * @param rowData Row snapshot to evaluate.
+ * @return True if rollback candidate exists, false otherwise.
+ */
+bool RepositoryTab::canRollbackRow(const PackageRowData &rowData) const {
+    if (rowData.isSlackBuild || rowData.status == PkgStatus::Excluded || rowData.pkgList.isEmpty())
+        return false;
+
+    return !resolveRollback(rowData.name, rowData.pkgList).name.isEmpty();
 }
 
 /**
@@ -829,7 +799,7 @@ QList<PendingPkg> RepositoryTab::collectAvailableUpdates() const {
         if (rowData.isSlackBuild || rowData.status == PkgStatus::Excluded || rowData.pkgList.isEmpty())
             continue;
 
-        if (PendingPkg update = resolveBestUpdate(rowData.name, rowData.pkgList, false); !update.name.isEmpty())
+        if (PendingPkg update = resolveBestUpdate(rowData.name, rowData.pkgList); !update.name.isEmpty())
             updates.append(std::move(update));
     }
 
@@ -837,7 +807,7 @@ QList<PendingPkg> RepositoryTab::collectAvailableUpdates() const {
 }
 
 /**
- * @brief Lists every package available in the official hierarchy (Slackware/Patches always, Testing only if merged).
+ * @brief Lists every package available in the official hierarchy (Slackware/Patches/Testing).
  * @return List of PendingPkg entries representing not-yet-installed official packages.
  */
 QList<PendingPkg> RepositoryTab::collectNewInstalls() const {
@@ -846,7 +816,6 @@ QList<PendingPkg> RepositoryTab::collectNewInstalls() const {
         return installs;
 
     const QSet<QString> &installedNames = packagesManager->getInstalledNames();
-    const bool attachTestingEnabled = this->property("attachTesting").toBool();
 
     for (auto [pkgName, pkgList]: std::as_const(*globalByName).asKeyValueRange()) {
         if (installedNames.contains(pkgName))
@@ -857,12 +826,11 @@ QList<PendingPkg> RepositoryTab::collectNewInstalls() const {
 
         for (const auto *pkg: pkgList) {
             if (pkg->isInstalled || !SlackUtils::isHierarchyRepo(pkg->repoName) ||
-                (!attachTestingEnabled && SlackUtils::isTestingRepo(pkg->repoName)) ||
-                ruleStatuses.value({pkg->name, pkg->version, pkg->repoName},
-                                   RuleSt::Normal) == RuleSt::Excluded)
+                ruleStatuses.value({pkg->name, pkg->version, pkg->repoName}, RuleSt::Normal) == RuleSt::Excluded) {
                 continue;
+            }
 
-            if (const int priority = getRepoPriority(pkg->repoName, false); priority > maxPriority) {
+            if (const int priority = RepositoryTabUtils::repoPriority(pkg->repoName); priority > maxPriority) {
                 maxPriority = priority;
                 bestCand = pkg;
             }
@@ -1037,7 +1005,6 @@ void RepositoryTab::executeCommand(const ActionType cmd) {
 
         const bool isInstalled = rowData.isInstalled;
         const auto &pkgList = rowData.pkgList;
-        const bool rowIsTestingOnly = RepositoryTabUtils::isTestingOnly(pkgList);
 
         if (cmd == ActionType::Unselect) {
             if (rowData.pendingStatus == PkgStatus::Reset)
@@ -1070,10 +1037,16 @@ void RepositoryTab::executeCommand(const ActionType cmd) {
             continue;
         }
 
+        if (cmd == ActionType::Rollback) {
+            if (PendingPkg rb = resolveRollback(pkg, pkgList); !rb.name.isEmpty())
+                rollbackBatch.append(std::move(rb));
+            continue;
+        }
+
         if (cmd == ActionType::Install) {
             if (isInstalled) continue;
 
-            const QList<const PkgInfo *> candidates = resolveCand(pkg, pkgList, rowIsTestingOnly);
+            const QList<const PkgInfo *> candidates = resolveCand(pkg, pkgList);
             bool installedElsewhere = false;
             for (const auto *pkgPtr: candidates) {
                 if (pkgPtr->isInstalled) {
@@ -1089,7 +1062,7 @@ void RepositoryTab::executeCommand(const ActionType cmd) {
 
             for (const auto *pkgPtr: candidates) {
                 if (!pkgPtr->isInstalled) {
-                    if (const int priority = getRepoPriority(pkgPtr->repoName, rowIsTestingOnly);
+                    if (const int priority = RepositoryTabUtils::repoPriority(pkgPtr->repoName);
                         priority > maxPriority) {
                         maxPriority = priority;
                         bestCandidate = pkgPtr;
@@ -1105,14 +1078,8 @@ void RepositoryTab::executeCommand(const ActionType cmd) {
             continue;
         }
 
-        if (cmd == ActionType::Rollback) {
-            if (PendingPkg rb = resolveRollback(pkg, pkgList); !rb.name.isEmpty())
-                rollbackBatch.append(std::move(rb));
-            continue;
-        }
-
         if (cmd == ActionType::Update) {
-            if (PendingPkg update = resolveBestUpdate(pkg, pkgList, true); !update.name.isEmpty())
+            if (PendingPkg update = resolveBestUpdate(pkg, pkgList); !update.name.isEmpty())
                 updateBatch.append(std::move(update));
         }
     }
@@ -1268,7 +1235,6 @@ void RepositoryTab::updatePackageStatusBatch(const QList<PendingPkg> &pkgs, cons
     if (pkgs.isEmpty())
         return;
 
-    const bool attachTestingEnabled = this->property("attachTesting").toBool();
     const bool isUpdateRelated = st == PkgStatus::Reset || st == PkgStatus::PendingUpdate ||
                                  st == PkgStatus::PendingRollback;
     packageTable->block();
@@ -1295,26 +1261,11 @@ void RepositoryTab::updatePackageStatusBatch(const QList<PendingPkg> &pkgs, cons
                     }
                 }
 
-                if (!belongsToThisRow && isUpdateRelated) {
-                    bool rowIsHierarchy = false;
+                if (!belongsToThisRow && isUpdateRelated && SlackUtils::isHierarchyRepo(pkg.repoName)) {
                     for (const auto *p: pkgsInfo) {
                         if (SlackUtils::isHierarchyRepo(p->repoName)) {
-                            rowIsHierarchy = true;
-                            break;
-                        }
-                    }
-
-                    if (rowIsHierarchy) {
-                        const bool rowIsTestingOnly = RepositoryTabUtils::isTestingOnly(pkgsInfo);
-                        const bool pkgIsTesting = SlackUtils::isTestingRepo(pkg.repoName);
-                        const bool pkgIsPatches = SlackUtils::isPatchesRepo(pkg.repoName);
-
-                        if (attachTestingEnabled) {
-                            if (pkgIsPatches || pkgIsTesting || SlackUtils::isOfficialBase(pkg.repoName))
-                                belongsToThisRow = true;
-                        } else if (pkgIsTesting || (pkgIsPatches && !rowIsTestingOnly) ||
-                                   SlackUtils::isOfficialBase(pkg.repoName)) {
                             belongsToThisRow = true;
+                            break;
                         }
                     }
                 }
@@ -1517,7 +1468,7 @@ void RepositoryTab::addInstallWithDependencies(const QString &pkgName, const QSt
 
 /**
  * @brief Recursively schedules uninstalled SlackBuild dependencies in bottom-up compilation order (post-order),
- *        so deepest dependencies are appended before the packages that require them.
+ *        so the deepest dependencies are appended before the packages that require them.
  * @param sbName Name of the SlackBuild to schedule.
  * @param version SlackBuild repository version.
  * @param repoName Repository hosting the SlackBuild.
