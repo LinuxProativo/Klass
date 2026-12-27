@@ -651,6 +651,8 @@ void Klass::loadRepositoryTabs(const bool reloadPackages) {
     pendingUpdates.squeeze();
     pendingReinstalls.clear();
     pendingReinstalls.squeeze();
+    pendingRollbacks.clear();
+    pendingRollbacks.squeeze();
     pendingRemoves.clear();
     pendingRemoves.squeeze();
     pendingBuilds.clear();
@@ -677,7 +679,6 @@ void Klass::loadRepositoryTabs(const bool reloadPackages) {
 
     auto *allTab = new RepositoryTab(tabWidget, false, packagesManager);
     allTab->setProperty("repoName", ALL_REPOSITORIES);
-    allTab->setProperty("attachTesting", attachTestingEnabled);
     allTab->setGlobalPackages(&globalByName);
     connectTabSignals(allTab);
     if (!initialSearch.isEmpty())
@@ -709,6 +710,7 @@ void Klass::loadRepositoryTabs(const bool reloadPackages) {
             const QList<RuleEntry> currentRules = RulesManager::loadRules();
             const auto &allOrphans = packagesManager->getOrphanPackages();
             const auto &repoMap = packagesManager->getAvailablePackages();
+            const QSet<QString> &installedNames = packagesManager->getInstalledNames();
 
             QMap<QString, QString> mMap;
             int totalRepoPackages = 0;
@@ -837,7 +839,7 @@ void Klass::loadRepositoryTabs(const bool reloadPackages) {
 
             {
                 QList<PackageRowData> allRows = RepositoryTab::buildTableRows(
-                    localAllPackages, ALL_REPOSITORIES, ruleStatuses, &localGlobalByName, nullptr);
+                    localAllPackages, ALL_REPOSITORIES, ruleStatuses, &localGlobalByName, &installedNames, nullptr);
 
                 if (includeSlackBuildsEnabled) {
                     const auto &sbMap = packagesManager->getAvailableSlackBuilds();
@@ -861,7 +863,7 @@ void Klass::loadRepositoryTabs(const bool reloadPackages) {
 
                 QMetaObject::invokeMethod(
                     this,
-                    [this, gen, orphans, localAllPackages, localGlobalByName = std::move(localGlobalByName),
+                    [this, gen, orphans, localAllPackages, localGlobalByName,
                         sortedRepos, allTabPtr, mMap, ruleStatuses, allRows = std::move(allRows)]() mutable {
                         if (gen != loadGeneration)
                             return;
@@ -901,7 +903,8 @@ void Klass::loadRepositoryTabs(const bool reloadPackages) {
 
                 QStringList sortedCats;
                 QList<PackageRowData> rows = RepositoryTab::buildTableRows(
-                    tabPtrs, repoKey, ruleStatuses, &localGlobalByName, hasCategories ? &sortedCats : nullptr);
+                    tabPtrs, repoKey, ruleStatuses, &localGlobalByName, &installedNames,
+                    hasCategories ? &sortedCats : nullptr);
 
                 tabPtrs.clear();
                 tabPtrs.squeeze();

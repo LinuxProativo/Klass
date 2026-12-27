@@ -1,5 +1,5 @@
 /**
- * @file RepositoryTabUtils.hpp
+* @file RepositoryTabUtils.hpp
  * @brief Static helpers and constants for the RepositoryTab.
  */
 
@@ -25,7 +25,8 @@ namespace RepositoryTabUtils {
     int repoPriority(const QString &repo);
 
     bool computeHasUpdate(const QList<const PkgInfo *> &pkgList,
-                          const QHash<QString, QList<const PkgInfo *> > *globalByName = nullptr);
+                          const QHash<QString, QList<const PkgInfo *> > *globalByName = nullptr,
+                          const QSet<QString> *installedNames = nullptr);
 }
 
 #endif

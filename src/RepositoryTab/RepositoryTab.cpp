@@ -268,8 +268,8 @@ void RepositoryTab::onVersionChanged(const QModelIndex &pIndex, const int vIndex
         rowData.description = metaPkg.description;
         rowData.category = categorySource;
         rowData.isInstalled = nPkg->isInstalled;
-        rowData.hasUpdate = RepositoryTabUtils::computeHasUpdate(rowData.pkgList, globalByName);
-
+        const QSet<QString> *instNames = packagesManager ? &packagesManager->getInstalledNames() : nullptr;
+        rowData.hasUpdate = RepositoryTabUtils::computeHasUpdate(rowData.pkgList, globalByName, instNames);
         QString targetRepoName = nPkg->repoName;
         if (nPkg->isInstalled) {
             for (const auto *pkg: pkgList) {
@@ -329,6 +329,7 @@ void RepositoryTab::onSelectionChanged(const QItemSelection &selected, const QIt
  * @param repoContext Repository context name (or ALL_REPOSITORIES).
  * @param ruleStatuses Pre-resolved rule statuses map.
  * @param globalByName Optional global lookup map for unmerged official hierarchy updates.
+ * @param installedNames Optional set of package names currently installed on the system.
  * @param outSortedCategories Optional output list receiving sorted category names.
  * @return Pre-sorted list of PackageRowData ready for model swap.
  */
@@ -336,6 +337,7 @@ QList<PackageRowData> RepositoryTab::buildTableRows(const QList<const PkgInfo *>
                                                     const QString &repoContext,
                                                     const QHash<PkgKey, RuleSt> &ruleStatuses,
                                                     const QHash<QString, QList<const PkgInfo *> > *globalByName,
+                                                    const QSet<QString> *installedNames,
                                                     QStringList *outSortedCategories) {
     const bool isMultiple = (repoContext == ALL_REPOSITORIES);
 
@@ -412,7 +414,7 @@ QList<PackageRowData> RepositoryTab::buildTableRows(const QList<const PkgInfo *>
         }
         row.repoName = initialRepo;
         row.pkgList = pkgVersions;
-        row.hasUpdate = RepositoryTabUtils::computeHasUpdate(row.pkgList, globalByName);
+        row.hasUpdate = RepositoryTabUtils::computeHasUpdate(row.pkgList, globalByName, installedNames);
 
         rows.append(std::move(row));
 
@@ -1262,10 +1264,14 @@ void RepositoryTab::updatePackageStatusBatch(const QList<PendingPkg> &pkgs, cons
                 }
 
                 if (!belongsToThisRow && isUpdateRelated && SlackUtils::isHierarchyRepo(pkg.repoName)) {
-                    for (const auto *p: pkgsInfo) {
-                        if (SlackUtils::isHierarchyRepo(p->repoName)) {
-                            belongsToThisRow = true;
-                            break;
+                    if (SlackUtils::isHierarchyRepo(rowData.repoName)) {
+                        belongsToThisRow = true;
+                    } else {
+                        for (const auto *p: pkgsInfo) {
+                            if (SlackUtils::isHierarchyRepo(p->repoName)) {
+                                belongsToThisRow = true;
+                                break;
+                            }
                         }
                     }
                 }
@@ -1285,8 +1291,7 @@ void RepositoryTab::updatePackageStatusBatch(const QList<PendingPkg> &pkgs, cons
                 rowData.targetRepo = pkg.repoName;
                 rowData.status = st;
             }
-
-            packageModel->notifyStatusChanged(row);
+            packageModel->notifyRowChanged(row);
         }
     }
 

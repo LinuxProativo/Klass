@@ -92,6 +92,7 @@ public:
     static QList<PackageRowData> buildTableRows(const QList<const PkgInfo *> &pkgs, const QString &repoContext,
                                                 const QHash<PkgKey, RuleSt> &ruleStatuses,
                                                 const QHash<QString, QList<const PkgInfo *> > *globalByName = nullptr,
+                                                const QSet<QString> *installedNames = nullptr,
                                                 QStringList *outSortedCategories = nullptr);
 
     static QList<PackageRowData> buildSlackBuildTableRows(const QList<SlackBuildInfo> &slackBuilds,

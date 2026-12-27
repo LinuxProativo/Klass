@@ -139,14 +139,21 @@ namespace RepositoryTabUtils {
 
     /**
      * @brief Determines whether an upgrade or replacement is available for a package list,
-     *        consulting globalByName for official hierarchy repositories even when tabs are not merged.
+     *        consulting globalByName across the entire official hierarchy (Slackware/Patches/Testing).
      * @param pkgList Candidate package pointer list for a given row.
      * @param globalByName Optional global lookup map for resolving unmerged official hierarchy updates.
+     * @param installedNames Optional set of all package names installed on the system.
      * @return True if a newer version or higher-priority package is available, false otherwise.
      */
     bool computeHasUpdate(const QList<const PkgInfo *> &pkgList,
-                          const QHash<QString, QList<const PkgInfo *> > *globalByName) {
+                          const QHash<QString, QList<const PkgInfo *> > *globalByName,
+                          const QSet<QString> *installedNames) {
         if (pkgList.isEmpty())
+            return false;
+
+        const QString &pkgName = pkgList.first()->name;
+
+        if (installedNames && !installedNames->contains(pkgName))
             return false;
 
         bool hasHierarchy = false;
@@ -157,26 +164,21 @@ namespace RepositoryTabUtils {
             }
         }
 
-        QList<const PkgInfo *> hierarchyCandidates;
-        const QList<const PkgInfo *> *candidates = &pkgList;
-
+        QList<const PkgInfo *> allCandidates = pkgList;
         if (hasHierarchy && globalByName) {
-            if (const auto it = globalByName->constFind(pkgList.first()->name); it != globalByName->constEnd()) {
-                hierarchyCandidates.reserve(it.value().size());
+            if (const auto it = globalByName->constFind(pkgName); it != globalByName->constEnd()) {
                 for (const auto *p: it.value()) {
-                    if (SlackUtils::isHierarchyRepo(p->repoName))
-                        hierarchyCandidates.append(p);
+                    if (SlackUtils::isHierarchyRepo(p->repoName) && !allCandidates.contains(p))
+                        allCandidates.append(p);
                 }
-                if (!hierarchyCandidates.isEmpty())
-                    candidates = &hierarchyCandidates;
             }
         }
 
-        if (candidates->size() <= 1)
+        if (allCandidates.size() <= 1)
             return false;
 
         const PkgInfo *installedCandidate = nullptr;
-        for (const auto *p: *candidates) {
+        for (const auto *p: allCandidates) {
             if (p->isInstalled) {
                 installedCandidate = p;
                 break;
@@ -189,11 +191,12 @@ namespace RepositoryTabUtils {
         const PkgInfo *bestAvailable = nullptr;
         int maxPriority = -1;
 
-        for (const auto *p: *candidates) {
+        for (const auto *p: allCandidates) {
             if (p->isInstalled)
                 continue;
 
-            if (const int priority = repoPriority(p->repoName); priority > maxPriority) {
+            const int priority = repoPriority(p->repoName);
+            if (priority > maxPriority) {
                 maxPriority = priority;
                 bestAvailable = p;
             } else if (priority == maxPriority && bestAvailable) {
