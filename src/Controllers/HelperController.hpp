@@ -25,7 +25,7 @@ enum class PendingAction {
     EnableSlackBuildRepo,
     DisableSlackBuildRepo,
     AddRule,
-    AddRules,
+    ApplyRules,
     DeleteRule,
     EditRule,
     ProcessTransaction,
