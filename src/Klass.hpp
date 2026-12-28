@@ -15,6 +15,7 @@
 
 #include <Buttons.hpp>
 #include <HelperController.hpp>
+#include <KlassUtils.hpp>
 #include <MirrorManager.hpp>
 #include <Mirrors.hpp>
 #include <NewConfigDialog.hpp>
@@ -27,22 +28,6 @@
 #include <SettingsManager.hpp>
 #include <StatusBar.hpp>
 #include <Terminal.hpp>
-
-/**
- * @struct QueuedTabData
- * @brief Holds pre-built rows and metadata for a repository tab waiting for sequential insertion.
- */
-struct QueuedTabData {
-    QString repoKey{};
-    QString tabTitle{};
-    bool hasCategories{false};
-    bool attachTestingEnabled{false};
-    bool isSlackBuild{false};
-    QMap<QString, QString> mirrorMap{};
-    QHash<PkgKey, RuleSt> ruleStatuses{};
-    QList<PackageRowData> rows{};
-    QStringList sortedCategories{};
-};
 
 /**
  * @class Klass
@@ -71,6 +56,20 @@ protected:
     void changeEvent(QEvent *event) override;
 
 private:
+    /**
+     * @struct TabLoadOptions
+     * @brief Carries snapshot configuration, generation token, and cancellation state for an async repository load.
+     */
+    struct TabLoadOptions {
+        quint64 generation{0};
+        bool reloadPackages{false};
+        bool attachPatches{false};
+        bool attachTesting{false};
+        bool includeSlackBuildsInAll{false};
+        std::shared_ptr<std::atomic<bool> > cancelFlag{};
+        QPointer<RepositoryTab> allTab{};
+    };
+
     void applySearchFilterToAllTabs() const;
 
     void applyStatusFilterToAllTabs() const;
@@ -86,6 +85,27 @@ private:
     void reloadRules() const;
 
     void loadRepositoryTabs(bool reloadPackages = false);
+
+    void clearLoadedState();
+
+    RepositoryTab *createAllPackagesTab(const QString &initialSearch, StatusFilter initialFilter);
+
+    void runAsyncLoad(const TabLoadOptions &opts);
+
+    void commitInitialLoad(quint64 gen,
+                           std::shared_ptr<const QList<PkgInfo>> orphans,
+                           QList<const PkgInfo *> localAllPackages,
+                           QList<const SlackBuildInfo *> localAllSlackBuilds,
+                           QHash<QString, QList<const PkgInfo *> > localGlobalByName,
+                           QStringList allRepoNames,
+                           const QPointer<RepositoryTab> &allTabPtr,
+                           const QMap<QString, QString> &mirrorMap,
+                           const QHash<PkgKey, RuleSt>& ruleStatuses,
+                           QList<PackageRowData> allRows);
+
+    void commitChecksumCache(quint64 gen, QHash<QString, QHash<QString, ChecksumEntry> > checksums) const;
+
+    void markWorkerFinished(quint64 gen);
 
     void stopAsyncLoad();
 

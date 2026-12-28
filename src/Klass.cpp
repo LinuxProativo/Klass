@@ -666,6 +666,245 @@ bool Klass::requestSafeQuit() {
 }
 
 /**
+ * @brief Clears pending transaction queues and cached package structures before a reload.
+ */
+void Klass::clearLoadedState() {
+    pendingInstalls.clear();
+    pendingUpdates.clear();
+    pendingReinstalls.clear();
+    pendingRollbacks.clear();
+    pendingRemoves.clear();
+    pendingBuilds.clear();
+    pendingUpdateBuilds.clear();
+    pendingRebuilds.clear();
+    globalByName.clear();
+    allPackages.clear();
+    allSlackBuilds.clear();
+    orphanStorage.reset();
+}
+
+/**
+ * @brief Creates, configures, and adds the combined "All Packages" tab.
+ * @param initialSearch Initial search query to apply.
+ * @param initialFilter Initial status filter to apply.
+ * @return Pointer to the newly created RepositoryTab.
+ */
+RepositoryTab *Klass::createAllPackagesTab(const QString &initialSearch, const StatusFilter initialFilter) {
+    auto *allTab = new RepositoryTab(tabWidget, false, packagesManager);
+    allTab->setProperty("repoName", ALL_REPOSITORIES);
+    allTab->setGlobalPackages(&globalByName);
+    connectTabSignals(allTab);
+
+    if (!initialSearch.isEmpty())
+        allTab->setSearchFilter(initialSearch);
+    if (initialFilter != StatusFilter::All)
+        allTab->setStatusFilter(initialFilter);
+
+    tabWidget->addTab(allTab, tr("All Packages"));
+    return allTab;
+}
+
+/**
+ * @brief Commits the initial loaded universe and starts populating the "All Packages" tab.
+ * @param gen Generation token used to discard obsolete loads.
+ * @param orphans Shared ownership list of resolved orphan packages.
+ * @param localAllPackages Flat list of binary package pointers.
+ * @param localAllSlackBuilds Flat list of SlackBuild pointers.
+ * @param localGlobalByName Global name-to-instances lookup map.
+ * @param allRepoNames Ordered list of binary and SlackBuild repository names for RulesManagerDialog.
+ * @param allTabPtr Guarded pointer to the "All Packages" tab.
+ * @param mirrorMap Active binary mirror URL map.
+ * @param ruleStatuses Pre-resolved rule statuses map.
+ * @param allRows Pre-built and pre-sorted rows for the "All Packages" tab.
+ */
+void Klass::commitInitialLoad(const quint64 gen, std::shared_ptr<const QList<PkgInfo>> orphans,
+                              QList<const PkgInfo *> localAllPackages,
+                              QList<const SlackBuildInfo *> localAllSlackBuilds,
+                              QHash<QString, QList<const PkgInfo *> > localGlobalByName,
+                              QStringList allRepoNames, const QPointer<RepositoryTab> &allTabPtr,
+                              const QMap<QString, QString> &mirrorMap, const QHash<PkgKey, RuleSt> &ruleStatuses,
+                              QList<PackageRowData> allRows) {
+    if (gen != loadGeneration)
+        return;
+
+    orphanStorage = std::move(orphans);
+    allPackages = std::move(localAllPackages);
+    allSlackBuilds = std::move(localAllSlackBuilds);
+    globalByName = std::move(localGlobalByName);
+    cachedRepos = std::move(allRepoNames);
+
+    if (!allTabPtr)
+        return;
+
+    allTabPtr->setMirrorMap(mirrorMap);
+    allTabPtr->setRuleStatuses(ruleStatuses);
+
+    batchInProgress = true;
+    connect(allTabPtr, &RepositoryTab::batchLoadingFinished, this, [this, gen] {
+        onTabBatchFinished(gen);
+    });
+
+    allTabPtr->fillTableAsync(std::move(allRows), {});
+}
+
+/**
+ * @brief Stores deferred checksum metadata when it belongs to the active load generation.
+ * @param gen Generation token used to discard obsolete loads.
+ * @param checksums Parsed repository checksum caches.
+ */
+void Klass::commitChecksumCache(const quint64 gen, QHash<QString, QHash<QString, ChecksumEntry> > checksums) const {
+    if (gen != loadGeneration)
+        return;
+    packagesManager->setChecksumCache(std::move(checksums));
+}
+
+/**
+ * @brief Marks the background worker as finished and triggers completion if no tabs are pending.
+ * @param gen Generation token used to discard obsolete loads.
+ */
+void Klass::markWorkerFinished(const quint64 gen) {
+    if (gen != loadGeneration)
+        return;
+    workerLoadFinished = true;
+    if (!batchInProgress && queuedTabs.isEmpty())
+        onAsyncLoadFinished();
+}
+
+/**
+ * @brief Executes repository scanning, rule resolution, and tab preparation on the worker thread.
+ * @param opts Load options and cancellation token for this generation.
+ */
+void Klass::runAsyncLoad(const TabLoadOptions &opts) {
+    const std::atomic<bool> *cancel = opts.cancelFlag.get();
+    if (KlassUtils::isCancelled(cancel))
+        return;
+
+    if (opts.reloadPackages) {
+        packagesManager->loadPackages(false, cancel);
+        Utils::releaseFreeMemory();
+    }
+
+    if (KlassUtils::isCancelled(cancel))
+        return;
+
+    const QList<RuleEntry> currentRules = RulesManager::loadRules();
+    const auto &allOrphans = packagesManager->getOrphanPackages();
+    const auto &repoMap = packagesManager->getAvailablePackages();
+    const auto &sbMap = packagesManager->getAvailableSlackBuilds();
+    const QSet<QString> &installedNames = packagesManager->getInstalledNames();
+
+    const QMap<QString, QString> mMap = KlassUtils::collectMirrorMap(repoMap);
+
+    QStringList sortedRepos = repoMap.keys();
+    SlackUtils::sortRepositoryNames(sortedRepos);
+
+    const QSet<QString> mergedIntoSlackware = KlassUtils::buildMergedOfficialSet(
+        sortedRepos, opts.attachPatches, opts.attachTesting);
+    const QSet<QString> activeSlackBuildTags = KlassUtils::collectActiveSlackBuildTags();
+    auto orphans = KlassUtils::resolveOrphanPackages(allOrphans, repoMap, activeSlackBuildTags);
+
+    const QList<const PkgInfo *> localAllPackages = KlassUtils::collectAllPackagePointers(repoMap, *orphans);
+    const QHash<QString, QList<const PkgInfo *> > localGlobalByName = KlassUtils::buildGlobalByName(localAllPackages);
+
+    QStringList sortedSbRepos;
+    QMap<QString, QString> sbMirrorMap;
+    QList<const SlackBuildInfo *> localAllSlackBuilds = KlassUtils::collectSlackBuilds(
+        sbMap, sortedSbRepos, sbMirrorMap);
+
+    QStringList allRepoNames = sortedRepos;
+    allRepoNames.append(sortedSbRepos);
+
+    const QHash<PkgKey, RuleSt> ruleStatuses = RulesManager::resolveStatuses(
+        localAllPackages, currentRules, localAllSlackBuilds);
+
+    if (KlassUtils::isCancelled(cancel))
+        return;
+
+    QList<PackageRowData> allRows = KlassUtils::buildAllPackagesRows(
+        localAllPackages, ruleStatuses, localGlobalByName, installedNames,
+        sbMap, opts.includeSlackBuildsInAll, cancel);
+
+    if (KlassUtils::isCancelled(cancel))
+        return;
+
+    QMetaObject::invokeMethod(
+        this, [this, gen = opts.generation, orphans = std::move(orphans), localAllPackages,
+            localAllSlackBuilds = std::move(localAllSlackBuilds), localGlobalByName,
+            allRepoNames = std::move(allRepoNames), allTabPtr = opts.allTab, mMap, ruleStatuses,
+            allRows = std::move(allRows)]() mutable {
+            commitInitialLoad(gen, std::move(orphans), localAllPackages, std::move(localAllSlackBuilds),
+                              localGlobalByName, std::move(allRepoNames), allTabPtr, mMap, ruleStatuses,
+                              std::move(allRows));
+        }, Qt::QueuedConnection);
+
+    QHash<QString, QList<const PkgInfo *> > pointersByTab = KlassUtils::groupPackagesByTab(
+        localAllPackages, mergedIntoSlackware);
+
+    for (const QString &repoName: std::as_const(sortedRepos)) {
+        if (KlassUtils::isCancelled(cancel))
+            return;
+
+        if (mergedIntoSlackware.contains(repoName))
+            continue;
+
+        QList<const PkgInfo *> repoPointers = pointersByTab.take(repoName);
+        if (repoPointers.isEmpty())
+            continue;
+
+        QueuedTabData tabData = KlassUtils::prepareBinaryTabData(
+            repoName, repoName, repoMap.value(repoName).hasCategories, opts.attachTesting,
+            mMap, ruleStatuses, localGlobalByName, installedNames, std::move(repoPointers));
+
+        QMetaObject::invokeMethod(
+            this, [this, gen = opts.generation, tabData = std::move(tabData)]() mutable {
+                enqueuePreparedTab(gen, std::move(tabData));
+            }, Qt::QueuedConnection);
+    }
+
+    for (const QString &sbRepoName: std::as_const(sortedSbRepos)) {
+        if (KlassUtils::isCancelled(cancel))
+            return;
+
+        const SlackBuildRepoData &sbData = sbMap.value(sbRepoName);
+        if (sbData.slackBuilds.isEmpty())
+            continue;
+
+        QueuedTabData tabData = KlassUtils::prepareSlackBuildTabData(sbRepoName, sbData, sbMirrorMap, ruleStatuses);
+
+        QMetaObject::invokeMethod(
+            this, [this, gen = opts.generation, tabData = std::move(tabData)]() mutable {
+                enqueuePreparedTab(gen, std::move(tabData));
+            }, Qt::QueuedConnection);
+    }
+
+    if (!KlassUtils::isCancelled(cancel)) {
+        QueuedTabData othersTab =
+                KlassUtils::prepareBinaryTabData(SLACK_OTHERS, tr("Others"), false,
+                                                 opts.attachTesting, mMap, ruleStatuses, localGlobalByName,
+                                                 installedNames, pointersByTab.take(SLACK_OTHERS));
+
+        QMetaObject::invokeMethod(this, [this, gen = opts.generation, othersTab = std::move(othersTab)]() mutable {
+            enqueuePreparedTab(gen, std::move(othersTab));
+        }, Qt::QueuedConnection);
+    }
+    pointersByTab.clear();
+
+    if (opts.reloadPackages && !KlassUtils::isCancelled(cancel)) {
+        auto checksums = Packages::loadAllChecksums(repoMap.keys(), cancel);
+        Utils::releaseFreeMemory();
+
+        if (!KlassUtils::isCancelled(cancel)) {
+            QMetaObject::invokeMethod(
+                this, [this, gen = opts.generation, checksums = std::move(checksums)]() mutable {
+                    commitChecksumCache(gen, std::move(checksums));
+                }, Qt::QueuedConnection);
+        }
+    }
+
+    QMetaObject::invokeMethod(this, [this, gen = opts.generation] { markWorkerFinished(gen); }, Qt::QueuedConnection);
+}
+
+/**
  * @brief Asynchronously loads packages and SlackBuilds and populates repository tabs sequentially.
  * @param reloadPackages True to reload database and local packages from disk inside the worker thread.
  */
@@ -678,403 +917,22 @@ void Klass::loadRepositoryTabs(const bool reloadPackages) {
         delete tab;
     }
 
-    pendingInstalls.clear();
-    pendingInstalls.squeeze();
-    pendingUpdates.clear();
-    pendingUpdates.squeeze();
-    pendingReinstalls.clear();
-    pendingReinstalls.squeeze();
-    pendingRollbacks.clear();
-    pendingRollbacks.squeeze();
-    pendingRemoves.clear();
-    pendingRemoves.squeeze();
-    pendingBuilds.clear();
-    pendingBuilds.squeeze();
-    pendingUpdateBuilds.clear();
-    pendingUpdateBuilds.squeeze();
-    pendingRebuilds.clear();
-    pendingRebuilds.squeeze();
-    globalByName.clear();
-    globalByName.squeeze();
-    allPackages.clear();
-    allPackages.squeeze();
-    allSlackBuilds.clear();
-    allSlackBuilds.squeeze();
-    orphanStorage.reset();
+    clearLoadedState();
 
-    const quint64 gen = loadGeneration;
-    auto cancelFlag = std::make_shared<std::atomic<bool> >(false);
-    loadCancelFlag = cancelFlag;
-
-    const bool attachPatchesEnabled = settingsManager && settingsManager->attachPatches();
-    const bool attachTestingEnabled = settingsManager && settingsManager->attachTesting();
-    const bool includeSlackBuildsEnabled = settingsManager && settingsManager->includeSlackBuildsInAll();
     const QString initialSearch = searchBar->text().trimmed();
     const auto initialFilter = static_cast<StatusFilter>(statusFilterCombo->currentData().toInt());
 
-    auto *allTab = new RepositoryTab(tabWidget, false, packagesManager);
-    allTab->setProperty("repoName", ALL_REPOSITORIES);
-    allTab->setGlobalPackages(&globalByName);
-    connectTabSignals(allTab);
-    if (!initialSearch.isEmpty())
-        allTab->setSearchFilter(initialSearch);
-    if (initialFilter != StatusFilter::All)
-        allTab->setStatusFilter(initialFilter);
-    tabWidget->addTab(allTab, tr("All Packages"));
-
-    QPointer allTabPtr(allTab);
-
-    loadThread = QThread::create(
-        [this, gen, reloadPackages, attachPatchesEnabled, attachTestingEnabled, includeSlackBuildsEnabled, cancelFlag,
-            allTabPtr] {
-            auto isCancelled = [&cancelFlag] {
-                return cancelFlag->load(std::memory_order_relaxed);
-            };
-
-            if (isCancelled())
-                return;
-
-            if (reloadPackages) {
-                packagesManager->loadPackages(false, cancelFlag.get());
-                Utils::releaseFreeMemory();
-            }
-
-            if (isCancelled())
-                return;
-
-            const QList<RuleEntry> currentRules = RulesManager::loadRules();
-            const auto &allOrphans = packagesManager->getOrphanPackages();
-            const auto &repoMap = packagesManager->getAvailablePackages();
-            const auto &sbMap = packagesManager->getAvailableSlackBuilds();
-            const QSet<QString> &installedNames = packagesManager->getInstalledNames();
-
-            QMap<QString, QString> mMap;
-            int totalRepoPackages = 0;
-
-            QSet<QString> orphanNames;
-            if (!allOrphans.isEmpty()) {
-                orphanNames.reserve(allOrphans.size());
-                for (const auto &inst: allOrphans)
-                    orphanNames.insert(inst.name);
-            }
-
-            QHash<QString, QStringList> pkgNameToRepos;
-            QSet<QString> candidateReposForOrphans;
-
-            for (auto it = repoMap.cbegin(); it != repoMap.cend(); ++it) {
-                const QString &repoName = it.key();
-                const RepoData &repoData = it.value();
-                totalRepoPackages += static_cast<int>(repoData.packages.size());
-                mMap.insert(repoName, repoData.mirrorUrl);
-
-                if (!orphanNames.isEmpty()) {
-                    for (const auto &pkg: repoData.packages) {
-                        if (orphanNames.contains(pkg.name)) {
-                            pkgNameToRepos[pkg.name].append(repoName);
-                            candidateReposForOrphans.insert(repoName);
-                        }
-                    }
-                }
-            }
-
-            QHash<QString, QSet<QString> > repoTagsCache;
-            if (!candidateReposForOrphans.isEmpty()) {
-                repoTagsCache.reserve(candidateReposForOrphans.size());
-                for (const QString &repoName: std::as_const(candidateReposForOrphans)) {
-                    const auto &pkgs = repoMap.value(repoName).packages;
-                    QSet<QString> &tags = repoTagsCache[repoName];
-                    for (const auto &pkg: pkgs) {
-                        if (const QString tag = Utils::extractBuildTag(pkg.version); !tag.isEmpty())
-                            tags.insert(tag);
-                    }
-                }
-            }
-
-            QList<const PkgInfo *> localAllPackages;
-            localAllPackages.reserve(totalRepoPackages + allOrphans.size());
-
-            for (auto it = repoMap.cbegin(); it != repoMap.cend(); ++it) {
-                for (const auto &pkg: it.value().packages)
-                    localAllPackages.append(&pkg);
-            }
-
-            QStringList sortedRepos = repoMap.keys();
-            SlackUtils::sortRepositoryNames(sortedRepos);
-
-            QSet<QString> mergedIntoSlackware;
-            for (const QString &repoName: std::as_const(sortedRepos)) {
-                if ((attachPatchesEnabled && SlackUtils::isPatchesRepo(repoName)) ||
-                    (attachTestingEnabled && SlackUtils::isTestingRepo(repoName))) {
-                    mergedIntoSlackware.insert(repoName);
-                }
-            }
-
-            QSet<QString> activeSlackBuildTags;
-            if (const QString sbUrl = Mirrors::activeSlackBuild(); !sbUrl.isEmpty())
-                activeSlackBuildTags.insert(SLACKBUILD_OFFICIAL_TAG.toLower());
-
-            for (const auto &sbEntry: Mirrors::listActiveSlackBuilds()) {
-                if (!sbEntry.tag.isEmpty()) {
-                    QString tag = sbEntry.tag.trimmed().toLower();
-                    if (!tag.startsWith(u'_'))
-                        tag.prepend(u'_');
-                    activeSlackBuildTags.insert(tag);
-                }
-            }
-
-            auto orphans = std::make_shared<QList<PkgInfo> >();
-            orphans->reserve(allOrphans.size());
-
-            for (const auto &inst: allOrphans) {
-                const QString installedTag = Utils::extractBuildTag(inst.version).toLower();
-                if (!installedTag.isEmpty()) {
-                    const QString normalizedTag = installedTag.startsWith(u'_') ? installedTag : (u'_' + installedTag);
-                    if (activeSlackBuildTags.contains(normalizedTag))
-                        continue;
-                }
-
-                QString resolvedRepo;
-                const QString originalTag = Utils::extractBuildTag(inst.version);
-
-                for (const QStringList &candidateRepos = pkgNameToRepos.value(inst.name);
-                     const QString &rName: candidateRepos) {
-                    if (!originalTag.isEmpty()) {
-                        if (repoTagsCache.value(rName).contains(originalTag)) {
-                            resolvedRepo = rName;
-                            break;
-                        }
-                    } else if (SlackUtils::isOfficialRepo(rName)) {
-                        resolvedRepo = rName;
-                        break;
-                    }
-                }
-
-                PkgInfo extraPkg = inst;
-                extraPkg.repoName = !resolvedRepo.isEmpty() ? resolvedRepo : SLACK_OTHERS;
-                orphans->append(std::move(extraPkg));
-            }
-
-            orphanNames.clear();
-            pkgNameToRepos.clear();
-            candidateReposForOrphans.clear();
-            repoTagsCache.clear();
-
-            for (const auto &pkg: std::as_const(*orphans))
-                localAllPackages.append(&pkg);
-
-            QHash<QString, QList<const PkgInfo *> > localGlobalByName;
-            localGlobalByName.reserve(localAllPackages.size());
-            for (const auto *pkg: std::as_const(localAllPackages))
-                localGlobalByName[pkg->name].append(pkg);
-
-            QList<const SlackBuildInfo *> localAllSlackBuilds;
-            int totalSbCount = 0;
-            for (auto it = sbMap.cbegin(); it != sbMap.cend(); ++it)
-                totalSbCount += static_cast<int>(it.value().slackBuilds.size());
-            localAllSlackBuilds.reserve(totalSbCount);
-            for (auto it = sbMap.cbegin(); it != sbMap.cend(); ++it) {
-                for (const auto &sb: it.value().slackBuilds)
-                    localAllSlackBuilds.append(&sb);
-            }
-
-            QStringList sortedSbRepos = sbMap.keys();
-            std::ranges::sort(sortedSbRepos, [](const QString &a, const QString &b) {
-                if (a == SLACKBUILD_OFFICIAL && b != SLACKBUILD_OFFICIAL) return true;
-                if (b == SLACKBUILD_OFFICIAL && a != SLACKBUILD_OFFICIAL) return false;
-                return a.compare(b, Qt::CaseInsensitive) < 0;
-            });
-
-            QStringList allRepoNames = sortedRepos;
-            allRepoNames.append(sortedSbRepos);
-
-            const QHash<PkgKey, RuleSt> ruleStatuses = RulesManager::resolveStatuses(
-                localAllPackages, currentRules, localAllSlackBuilds);
-
-            if (isCancelled())
-                return;
-
-            {
-                QList<PackageRowData> allRows = RepositoryTab::buildTableRows(
-                    localAllPackages, ALL_REPOSITORIES, ruleStatuses, &localGlobalByName, &installedNames, nullptr);
-
-                if (includeSlackBuildsEnabled) {
-                    for (auto it = sbMap.cbegin(); it != sbMap.cend(); ++it) {
-                        if (isCancelled())
-                            return;
-
-                        if (it.value().slackBuilds.isEmpty())
-                            continue;
-
-                        allRows.append(RepositoryTab::buildSlackBuildTableRows(
-                            it.value().slackBuilds, ruleStatuses, nullptr));
-                    }
-
-                    std::ranges::sort(allRows, [](const PackageRowData &a, const PackageRowData &b) {
-                        return QString::compare(a.name, b.name, Qt::CaseSensitive) < 0;
-                    });
-                }
-
-                if (isCancelled())
-                    return;
-
-                QMetaObject::invokeMethod(
-                    this,
-                    [this, gen, orphans, localAllPackages, localAllSlackBuilds = std::move(localAllSlackBuilds),
-                        localGlobalByName, allRepoNames = std::move(allRepoNames), allTabPtr, mMap, ruleStatuses,
-                        allRows = std::move(allRows)]() mutable {
-                        if (gen != loadGeneration)
-                            return;
-
-                        orphanStorage = std::move(orphans);
-                        allPackages = std::move(localAllPackages);
-                        allSlackBuilds = std::move(localAllSlackBuilds);
-                        globalByName = std::move(localGlobalByName);
-                        cachedRepos = std::move(allRepoNames);
-
-                        if (!allTabPtr)
-                            return;
-
-                        allTabPtr->setMirrorMap(mMap);
-                        allTabPtr->setRuleStatuses(ruleStatuses);
-
-                        batchInProgress = true;
-                        connect(allTabPtr, &RepositoryTab::batchLoadingFinished, this, [this, gen] {
-                            onTabBatchFinished(gen);
-                        });
-
-                        allTabPtr->fillTableAsync(std::move(allRows), {});
-                    },
-                    Qt::QueuedConnection);
-            }
-
-            QHash<QString, QList<const PkgInfo *> > pointersByTab;
-            pointersByTab.reserve(sortedRepos.size() + 1);
-            for (const auto *p: std::as_const(localAllPackages)) {
-                const QString &targetTab = mergedIntoSlackware.contains(p->repoName) ? SLACK_OFICIAL : p->repoName;
-                pointersByTab[targetTab].append(p);
-            }
-
-            auto queueTab = [&](const QString &repoKey, const QString &tabTitle, const bool hasCategories,
-                                QList<const PkgInfo *> tabPtrs) {
-                if (isCancelled())
-                    return;
-
-                QStringList sortedCats;
-                QList<PackageRowData> rows = RepositoryTab::buildTableRows(
-                    tabPtrs, repoKey, ruleStatuses, &localGlobalByName, &installedNames,
-                    hasCategories ? &sortedCats : nullptr);
-
-                tabPtrs.clear();
-                tabPtrs.squeeze();
-
-                if (isCancelled())
-                    return;
-
-                QueuedTabData tabData;
-                tabData.repoKey = repoKey;
-                tabData.tabTitle = tabTitle;
-                tabData.hasCategories = hasCategories;
-                tabData.attachTestingEnabled = attachTestingEnabled;
-                tabData.mirrorMap = mMap;
-                tabData.ruleStatuses = ruleStatuses;
-                tabData.rows = std::move(rows);
-                tabData.sortedCategories = std::move(sortedCats);
-
-                QMetaObject::invokeMethod(
-                    this,
-                    [this, gen, tabData = std::move(tabData)]() mutable {
-                        enqueuePreparedTab(gen, std::move(tabData));
-                    },
-                    Qt::QueuedConnection);
-            };
-
-            for (const QString &repoName: std::as_const(sortedRepos)) {
-                if (isCancelled())
-                    return;
-
-                if (mergedIntoSlackware.contains(repoName))
-                    continue;
-
-                QList<const PkgInfo *> repoPointers = pointersByTab.take(repoName);
-                if (repoPointers.isEmpty())
-                    continue;
-
-                queueTab(repoName, repoName, repoMap.value(repoName).hasCategories, std::move(repoPointers));
-            }
-
-            if (!sbMap.isEmpty()) {
-                QMap<QString, QString> sbMirrorMap;
-                for (auto it = sbMap.cbegin(); it != sbMap.cend(); ++it)
-                    sbMirrorMap.insert(it.key(), it.value().mirrorUrl);
-
-                for (const QString &sbRepoName: std::as_const(sortedSbRepos)) {
-                    if (isCancelled())
-                        return;
-
-                    const SlackBuildRepoData &sbData = sbMap.value(sbRepoName);
-                    if (sbData.slackBuilds.isEmpty())
-                        continue;
-
-                    QStringList sortedCats;
-                    QList<PackageRowData> rows = RepositoryTab::buildSlackBuildTableRows(
-                        sbData.slackBuilds,
-                        ruleStatuses,
-                        sbData.hasCategories ? &sortedCats : nullptr);
-
-                    if (isCancelled())
-                        return;
-
-                    QueuedTabData tabData;
-                    tabData.repoKey = sbRepoName;
-                    tabData.tabTitle = sbRepoName;
-                    tabData.hasCategories = sbData.hasCategories;
-                    tabData.attachTestingEnabled = false;
-                    tabData.isSlackBuild = true;
-                    tabData.mirrorMap = sbMirrorMap;
-                    tabData.ruleStatuses = ruleStatuses;
-                    tabData.rows = std::move(rows);
-                    tabData.sortedCategories = std::move(sortedCats);
-
-                    QMetaObject::invokeMethod(
-                        this,
-                        [this, gen, tabData = std::move(tabData)]() mutable {
-                            enqueuePreparedTab(gen, std::move(tabData));
-                        },
-                        Qt::QueuedConnection);
-                }
-            }
-
-            queueTab(SLACK_OTHERS, tr("Others"), false, pointersByTab.take(SLACK_OTHERS));
-            pointersByTab.clear();
-
-            if (reloadPackages && !isCancelled()) {
-                auto checksums = Packages::loadAllChecksums(repoMap.keys(), cancelFlag.get());
-                Utils::releaseFreeMemory();
-
-                if (!isCancelled()) {
-                    QMetaObject::invokeMethod(
-                        this,
-                        [this, gen, checksums = std::move(checksums)]() mutable {
-                            if (gen != loadGeneration)
-                                return;
-                            packagesManager->setChecksumCache(std::move(checksums));
-                        },
-                        Qt::QueuedConnection);
-                }
-            }
-
-            QMetaObject::invokeMethod(
-                this,
-                [this, gen]() {
-                    if (gen != loadGeneration)
-                        return;
-                    workerLoadFinished = true;
-                    if (!batchInProgress && queuedTabs.isEmpty())
-                        onAsyncLoadFinished();
-                },
-                Qt::QueuedConnection);
-        });
-
+    TabLoadOptions opts;
+    opts.generation = loadGeneration;
+    opts.reloadPackages = reloadPackages;
+    opts.attachPatches = settingsManager && settingsManager->attachPatches();
+    opts.attachTesting = settingsManager && settingsManager->attachTesting();
+    opts.includeSlackBuildsInAll = settingsManager && settingsManager->includeSlackBuildsInAll();
+    opts.cancelFlag = std::make_shared<std::atomic<bool> >(false);
+    opts.allTab = createAllPackagesTab(initialSearch, initialFilter);
+    loadCancelFlag = opts.cancelFlag;
+
+    loadThread = QThread::create([this, opts = std::move(opts)] { runAsyncLoad(opts); });
     loadThread->start();
 }
 
@@ -1730,6 +1588,8 @@ void Klass::onHelperFailed() {
         lastUpdateFailed = true;
         updateStatusIndicator();
     }
+    pendingRules.clear();
+    pendingRulesToRemove.clear();
     pendingMirrorUrl.clear();
     pendingRepoEnable.clear();
     pendingRepoDisable.clear();
@@ -1737,8 +1597,6 @@ void Klass::onHelperFailed() {
     hasPendingSlackBuildUrl = false;
     pendingSlackBuildEnable.clear();
     pendingSlackBuildDisable.clear();
-    pendingRules.clear();
-    pendingRulesToRemove.clear();
     pendingAdminConfigPayload.clear();
     pendingNewConfigPayload.clear();
 }
