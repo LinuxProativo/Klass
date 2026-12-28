@@ -150,9 +150,10 @@ Helper::Helper(QObject *parent) : QObject(parent) {
                     if (anyOk) clientSocket->write(Protocol::REPOS_DISABLED + Protocol::SEP);
                     else clientSocket->write(Protocol::ERROR + "Failed to disable repo" + Protocol::SEP);
                 } else if (Protocol::matchPrefix(raw, Protocol::ADD_RULE, payload)) {
-                    const QStringList parts = QString::fromUtf8(payload).trimmed().split(',');
-                    if (!RulesManager::addRule({parts[0], parts[1], parts[2], parts[3]}))
+                    if (const QList<RuleEntry> list = RuleEntry::parseList(payload);
+                        list.size() != 1 || !RulesManager::addRule(list.first())) {
                         clientSocket->write(Protocol::ERROR + "Failed to add rule" + Protocol::SEP);
+                    }
                     clientSocket->write(Protocol::UPDATE_RULES + Protocol::SEP);
                 } else if (Protocol::matchPrefix(raw, Protocol::DEL_RULES, payload)) {
                     if (!RulesManager::removeRules(RuleEntry::parseList(payload)))
@@ -167,6 +168,18 @@ Helper::Helper(QObject *parent) : QObject(parent) {
 
                     if (!RulesManager::applyRules(toRemove, toAdd))
                         clientSocket->write(Protocol::ERROR + "Failed to apply rules" + Protocol::SEP);
+                    clientSocket->write(Protocol::UPDATE_RULES + Protocol::SEP);
+                } else if (Protocol::matchPrefix(raw, Protocol::EDIT_RULE, payload)) {
+                    if (const QList<QByteArray> sections = payload.split('\x1F'); sections.size() == 2) {
+                        const QList<RuleEntry> oldList = RuleEntry::parseList(sections[0]);
+                        const QList<RuleEntry> newList = RuleEntry::parseList(sections[1]);
+                        if (oldList.size() != 1 || newList.size() != 1 ||
+                            !RulesManager::editRule(oldList.first(), newList.first())) {
+                            clientSocket->write(Protocol::ERROR + "Failed to edit rule" + Protocol::SEP);
+                        }
+                    } else {
+                        clientSocket->write(Protocol::ERROR + "Invalid edit rule payload" + Protocol::SEP);
+                    }
                     clientSocket->write(Protocol::UPDATE_RULES + Protocol::SEP);
                 } else if (Protocol::matchPrefix(raw, Protocol::TRANSACTION, payload)) {
                     const QString txPayload = QString::fromUtf8(payload);

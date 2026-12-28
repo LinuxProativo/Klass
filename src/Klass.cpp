@@ -1633,7 +1633,7 @@ void Klass::onHelperReady() {
         helper->socket()->write(Protocol::DEL_RULES + RuleEntry::serializeList(pendingRules) + Protocol::SEP);
         pendingRules.clear();
     } else if (pending == PendingAction::EditRule) {
-        helper->socket()->write(Protocol::EDIT_RULE + rule.toIpcString().toUtf8() + "|" +
+        helper->socket()->write(Protocol::EDIT_RULE + rule.toIpcString().toUtf8() + '\x1F' +
                                 edit.toIpcString().toUtf8() + Protocol::SEP);
     } else if (pending == PendingAction::ProcessTransaction) {
         lastTerminalAction = PendingAction::ProcessTransaction;
