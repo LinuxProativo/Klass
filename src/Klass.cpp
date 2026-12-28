@@ -293,12 +293,12 @@ void Klass::handlePackageAction(const QList<PendingPkg> &pkgs, const ActionType 
             pendingRules.append({ruleType, pkg.repoName, BY_PKG, pkg.rulePattern});
 
             for (const RuleEntry &r: currentRules) {
-                if (r.scope != BY_PKG || r.rule != pkg.rulePattern)
+                if (r.scope != BY_PKG || !RuleEntry::matchesPackageExact(r.rule, pkg.name))
                     continue;
 
                 if (type == ActionType::Prioritize) {
-                    const bool isMenuBlock = r.type == EXCEPT &&
-                                             (r.repo == OFFICIAL_REPOSITORIES || r.repo == pkg.repoName);
+                    const bool isMenuBlock = r.type == EXCEPT && (r.repo == OFFICIAL_REPOSITORIES ||
+                                                                  r.repo == ALL_REPOSITORIES || r.repo == pkg.repoName);
                     const bool isOtherPriority = r.type == PRIORITY && r.repo != pkg.repoName;
                     if (isMenuBlock || isOtherPriority)
                         pendingRulesToRemove.append(r);
@@ -520,7 +520,7 @@ void Klass::notifyAllTabsBatch(const QList<PendingPkg> &pkgs, const PkgStatus st
  */
 void Klass::reloadRules() const {
     const QList<RuleEntry> updatedRules = RulesManager::loadRules();
-    const QHash<PkgKey, RuleSt> statuses = RulesManager::resolveStatuses(allPackages, updatedRules);
+    const QHash<PkgKey, RuleSt> statuses = RulesManager::resolveStatuses(allPackages, updatedRules, allSlackBuilds);
 
     if (rulesManagerDialog)
         rulesManagerDialog->loadRules(updatedRules);
@@ -698,6 +698,8 @@ void Klass::loadRepositoryTabs(const bool reloadPackages) {
     globalByName.squeeze();
     allPackages.clear();
     allPackages.squeeze();
+    allSlackBuilds.clear();
+    allSlackBuilds.squeeze();
     orphanStorage.reset();
 
     const quint64 gen = loadGeneration;
@@ -743,6 +745,7 @@ void Klass::loadRepositoryTabs(const bool reloadPackages) {
             const QList<RuleEntry> currentRules = RulesManager::loadRules();
             const auto &allOrphans = packagesManager->getOrphanPackages();
             const auto &repoMap = packagesManager->getAvailablePackages();
+            const auto &sbMap = packagesManager->getAvailableSlackBuilds();
             const QSet<QString> &installedNames = packagesManager->getInstalledNames();
 
             QMap<QString, QString> mMap;
@@ -864,7 +867,28 @@ void Klass::loadRepositoryTabs(const bool reloadPackages) {
             for (const auto *pkg: std::as_const(localAllPackages))
                 localGlobalByName[pkg->name].append(pkg);
 
-            const QHash<PkgKey, RuleSt> ruleStatuses = RulesManager::resolveStatuses(localAllPackages, currentRules);
+            QList<const SlackBuildInfo *> localAllSlackBuilds;
+            int totalSbCount = 0;
+            for (auto it = sbMap.cbegin(); it != sbMap.cend(); ++it)
+                totalSbCount += static_cast<int>(it.value().slackBuilds.size());
+            localAllSlackBuilds.reserve(totalSbCount);
+            for (auto it = sbMap.cbegin(); it != sbMap.cend(); ++it) {
+                for (const auto &sb: it.value().slackBuilds)
+                    localAllSlackBuilds.append(&sb);
+            }
+
+            QStringList sortedSbRepos = sbMap.keys();
+            std::ranges::sort(sortedSbRepos, [](const QString &a, const QString &b) {
+                if (a == SLACKBUILD_OFFICIAL && b != SLACKBUILD_OFFICIAL) return true;
+                if (b == SLACKBUILD_OFFICIAL && a != SLACKBUILD_OFFICIAL) return false;
+                return a.compare(b, Qt::CaseInsensitive) < 0;
+            });
+
+            QStringList allRepoNames = sortedRepos;
+            allRepoNames.append(sortedSbRepos);
+
+            const QHash<PkgKey, RuleSt> ruleStatuses = RulesManager::resolveStatuses(
+                localAllPackages, currentRules, localAllSlackBuilds);
 
             if (isCancelled())
                 return;
@@ -874,7 +898,6 @@ void Klass::loadRepositoryTabs(const bool reloadPackages) {
                     localAllPackages, ALL_REPOSITORIES, ruleStatuses, &localGlobalByName, &installedNames, nullptr);
 
                 if (includeSlackBuildsEnabled) {
-                    const auto &sbMap = packagesManager->getAvailableSlackBuilds();
                     for (auto it = sbMap.cbegin(); it != sbMap.cend(); ++it) {
                         if (isCancelled())
                             return;
@@ -882,7 +905,8 @@ void Klass::loadRepositoryTabs(const bool reloadPackages) {
                         if (it.value().slackBuilds.isEmpty())
                             continue;
 
-                        allRows.append(RepositoryTab::buildSlackBuildTableRows(it.value().slackBuilds, nullptr));
+                        allRows.append(RepositoryTab::buildSlackBuildTableRows(
+                            it.value().slackBuilds, ruleStatuses, nullptr));
                     }
 
                     std::ranges::sort(allRows, [](const PackageRowData &a, const PackageRowData &b) {
@@ -895,15 +919,17 @@ void Klass::loadRepositoryTabs(const bool reloadPackages) {
 
                 QMetaObject::invokeMethod(
                     this,
-                    [this, gen, orphans, localAllPackages, localGlobalByName,
-                        sortedRepos, allTabPtr, mMap, ruleStatuses, allRows = std::move(allRows)]() mutable {
+                    [this, gen, orphans, localAllPackages, localAllSlackBuilds = std::move(localAllSlackBuilds),
+                        localGlobalByName, allRepoNames = std::move(allRepoNames), allTabPtr, mMap, ruleStatuses,
+                        allRows = std::move(allRows)]() mutable {
                         if (gen != loadGeneration)
                             return;
 
                         orphanStorage = std::move(orphans);
                         allPackages = std::move(localAllPackages);
+                        allSlackBuilds = std::move(localAllSlackBuilds);
                         globalByName = std::move(localGlobalByName);
-                        cachedRepos = std::move(sortedRepos);
+                        cachedRepos = std::move(allRepoNames);
 
                         if (!allTabPtr)
                             return;
@@ -976,18 +1002,10 @@ void Klass::loadRepositoryTabs(const bool reloadPackages) {
                 queueTab(repoName, repoName, repoMap.value(repoName).hasCategories, std::move(repoPointers));
             }
 
-            const auto &sbMap = packagesManager->getAvailableSlackBuilds();
             if (!sbMap.isEmpty()) {
                 QMap<QString, QString> sbMirrorMap;
                 for (auto it = sbMap.cbegin(); it != sbMap.cend(); ++it)
                     sbMirrorMap.insert(it.key(), it.value().mirrorUrl);
-
-                QStringList sortedSbRepos = sbMap.keys();
-                std::ranges::sort(sortedSbRepos, [](const QString &a, const QString &b) {
-                    if (a == SLACKBUILD_OFFICIAL && b != SLACKBUILD_OFFICIAL) return true;
-                    if (b == SLACKBUILD_OFFICIAL && a != SLACKBUILD_OFFICIAL) return false;
-                    return a.compare(b, Qt::CaseInsensitive) < 0;
-                });
 
                 for (const QString &sbRepoName: std::as_const(sortedSbRepos)) {
                     if (isCancelled())
@@ -1000,6 +1018,7 @@ void Klass::loadRepositoryTabs(const bool reloadPackages) {
                     QStringList sortedCats;
                     QList<PackageRowData> rows = RepositoryTab::buildSlackBuildTableRows(
                         sbData.slackBuilds,
+                        ruleStatuses,
                         sbData.hasCategories ? &sortedCats : nullptr);
 
                     if (isCancelled())
@@ -1012,6 +1031,7 @@ void Klass::loadRepositoryTabs(const bool reloadPackages) {
                     tabData.attachTestingEnabled = false;
                     tabData.isSlackBuild = true;
                     tabData.mirrorMap = sbMirrorMap;
+                    tabData.ruleStatuses = ruleStatuses;
                     tabData.rows = std::move(rows);
                     tabData.sortedCategories = std::move(sortedCats);
 

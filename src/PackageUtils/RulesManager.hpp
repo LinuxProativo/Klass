@@ -44,6 +44,8 @@ struct RuleEntry {
     [[nodiscard]] static QByteArray serializeList(const QList<RuleEntry> &rules);
 
     [[nodiscard]] static QList<RuleEntry> parseList(const QByteArray &bytes);
+
+    [[nodiscard]] static bool matchesPackageExact(const QString &rulePattern, const QString &pkgName);
 };
 
 /**
@@ -109,7 +111,8 @@ public:
 
     static bool editRule(const RuleEntry &oldRule, const RuleEntry &newRule);
 
-    static QHash<PkgKey, RuleSt> resolveStatuses(const QList<const PkgInfo *> &allPkgs, const QList<RuleEntry> &r);
+    static QHash<PkgKey, RuleSt> resolveStatuses(const QList<const PkgInfo *> &allPkgs, const QList<RuleEntry> &r,
+                                                 const QList<const SlackBuildInfo *> &allSlackBuilds = {});
 
 private:
     static bool matchesCompiledRule(const CompiledRule &cRule, const QString &pkg, const QString &ver,

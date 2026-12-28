@@ -213,6 +213,7 @@ private:
     QList<PendingPkg> pendingInstalls{}, pendingReinstalls{}, pendingRollbacks{}, pendingRemoves{}, pendingUpdates{};
     QList<PendingPkg> pendingBuilds{}, pendingUpdateBuilds{}, pendingRebuilds{};
     QList<const PkgInfo *> allPackages{};
+    QList<const SlackBuildInfo *> allSlackBuilds{};
     QList<QueuedTabData> queuedTabs{};
     QList<Mirrors::MirrorPlusEntry> pendingRepoEnable{};
     QList<Mirrors::SlackBuildRepoEntry> pendingSlackBuildEnable{};

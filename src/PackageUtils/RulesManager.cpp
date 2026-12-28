@@ -106,14 +106,16 @@ bool RulesManager::editRule(const RuleEntry &oldRule, const RuleEntry &newRule) 
 }
 
 /**
- * @brief Resolves exception and priority rules across the cross-repository package universe.
+ * @brief Resolves exception and priority rules across the cross-repository package and SlackBuild universe.
  *        Official update branches (Patches/Testing) always inherit base Slackware categories and rules
  *        even when repository tabs are not merged.
  * @param allPkgs List of pointers to package metadata across all loaded repositories.
  * @param r List of user-defined exception and priority rules.
+ * @param allSlackBuilds List of pointers to SlackBuild metadata across all loaded SlackBuild repositories.
  * @return QHash mapping each composite package key to its resolved RuleSt status.
  */
-QHash<PkgKey, RuleSt> RulesManager::resolveStatuses(const QList<const PkgInfo *> &allPkgs, const QList<RuleEntry> &r) {
+QHash<PkgKey, RuleSt> RulesManager::resolveStatuses(const QList<const PkgInfo *> &allPkgs, const QList<RuleEntry> &r,
+                                                    const QList<const SlackBuildInfo *> &allSlackBuilds) {
     if (r.isEmpty())
         return {};
 
@@ -136,22 +138,53 @@ QHash<PkgKey, RuleSt> RulesManager::resolveStatuses(const QList<const PkgInfo *>
             priorityRules.append(cRule);
     }
 
+    struct RuleTarget {
+        QString name;
+        QString version;
+        QString altVersion;
+        QString category;
+        QString repoName;
+    };
+
+    QList<RuleTarget> targets;
+    targets.reserve(allPkgs.size() + allSlackBuilds.size());
+
     QHash<QString, QString> officialCategories;
     officialCategories.reserve(allPkgs.size());
+
     for (const auto *pkg: allPkgs) {
+        targets.append({pkg->name, pkg->version, {}, pkg->category, pkg->repoName});
         if (SlackUtils::isOfficialBase(pkg->repoName) && !pkg->category.isEmpty())
             officialCategories.insert(pkg->name, pkg->category);
     }
 
-    auto matchesException = [&](const CompiledRule &cRule, const PkgInfo *pkg) -> bool {
-        if (matchesCompiledRule(cRule, pkg->name, pkg->version, pkg->category, pkg->repoName))
+    for (const auto *sb: allSlackBuilds) {
+        const QString displayVersion = (sb->isInstalled && !sb->installedVersion.isEmpty())
+                                           ? sb->installedVersion
+                                           : sb->version;
+        const QString altVer = (sb->isInstalled && !sb->installedVersion.isEmpty() &&
+                                sb->installedVersion != sb->version)
+                                   ? sb->version
+                                   : QString{};
+        targets.append({sb->name, displayVersion, altVer, sb->category, sb->repoName});
+    }
+
+    auto matchesTarget = [&](const CompiledRule &cRule, const RuleTarget &t, const QString &cat,
+                             const QString &repo) -> bool {
+        if (matchesCompiledRule(cRule, t.name, t.version, cat, repo))
+            return true;
+        return !t.altVersion.isEmpty() && matchesCompiledRule(cRule, t.name, t.altVersion, cat, repo);
+    };
+
+    auto matchesException = [&](const CompiledRule &cRule, const RuleTarget &t) -> bool {
+        if (matchesTarget(cRule, t, t.category, t.repoName))
             return true;
 
-        if (!SlackUtils::isPatchesRepo(pkg->repoName) && !SlackUtils::isTestingRepo(pkg->repoName))
+        if (!SlackUtils::isPatchesRepo(t.repoName) && !SlackUtils::isTestingRepo(t.repoName))
             return false;
 
-        const QString effectiveCat = officialCategories.value(pkg->name, pkg->category);
-        return matchesCompiledRule(cRule, pkg->name, pkg->version, effectiveCat, SLACK_OFICIAL);
+        const QString effectiveCat = officialCategories.value(t.name, t.category);
+        return matchesTarget(cRule, t, effectiveCat, SLACK_OFICIAL);
     };
 
     QSet<QString> excludedGlobalNames;
@@ -159,18 +192,18 @@ QHash<PkgKey, RuleSt> RulesManager::resolveStatuses(const QList<const PkgInfo *>
         if (!cRule.isPackageScope || !cRule.isAllRepo)
             continue;
 
-        for (const auto *pkg: allPkgs) {
-            if (matchesException(cRule, pkg))
-                excludedGlobalNames.insert(pkg->name);
+        for (const auto &t: targets) {
+            if (matchesException(cRule, t))
+                excludedGlobalNames.insert(t.name);
         }
     }
 
-    for (const auto *pkg: allPkgs) {
-        bool isExcluded = excludedGlobalNames.contains(pkg->name);
+    for (const auto &t: targets) {
+        bool isExcluded = excludedGlobalNames.contains(t.name);
 
         if (!isExcluded) {
             for (const CompiledRule &cRule: exceptionRules) {
-                if (matchesException(cRule, pkg)) {
+                if (matchesException(cRule, t)) {
                     isExcluded = true;
                     break;
                 }
@@ -178,24 +211,24 @@ QHash<PkgKey, RuleSt> RulesManager::resolveStatuses(const QList<const PkgInfo *>
         }
 
         if (isExcluded)
-            result.insert({pkg->name, pkg->version, pkg->repoName}, RuleSt::Excluded);
+            result.insert({t.name, t.version, t.repoName}, RuleSt::Excluded);
     }
 
     if (priorityRules.isEmpty())
         return result;
 
-    QHash<QString, QList<const PkgInfo *> > byName;
-    byName.reserve(allPkgs.size());
-    for (const auto *pkg: allPkgs)
-        byName[pkg->name].append(pkg);
+    QHash<QString, QList<const RuleTarget *> > byName;
+    byName.reserve(targets.size());
+    for (const auto &t: targets)
+        byName[t.name].append(&t);
 
     for (auto it = byName.constBegin(); it != byName.constEnd(); ++it) {
-        const QList<const PkgInfo *> &instances = it.value();
+        const QList<const RuleTarget *> &instances = it.value();
 
-        const PkgInfo *winner = nullptr;
+        const RuleTarget *winner = nullptr;
         for (const auto *inst: instances) {
             for (const CompiledRule &cRule: priorityRules) {
-                if (matchesCompiledRule(cRule, inst->name, inst->version, inst->category, inst->repoName)) {
+                if (matchesTarget(cRule, *inst, inst->category, inst->repoName)) {
                     winner = inst;
                     break;
                 }
@@ -290,4 +323,16 @@ QList<RuleEntry> RuleEntry::parseList(const QByteArray &bytes) {
             list.append({parts[0], parts[1], parts[2], parts.mid(3).join(u',')});
     }
     return list;
+}
+
+/**
+ * @brief Checks whether @p rulePattern targets only @p pkgName (either literal or ^escaped$ form, case-insensitive).
+ * @param rulePattern Pattern stored in RuleEntry::rule.
+ * @param pkgName Base package name to compare against.
+ * @return True if @p rulePattern matches only @p pkgName.
+ */
+bool RuleEntry::matchesPackageExact(const QString &rulePattern, const QString &pkgName) {
+    const QString exactRegex = QStringLiteral("^%1$").arg(QRegularExpression::escape(pkgName));
+    return rulePattern.compare(pkgName, Qt::CaseInsensitive) == 0 ||
+           rulePattern.compare(exactRegex, Qt::CaseInsensitive) == 0;
 }

@@ -98,6 +98,7 @@ public:
                                                 QStringList *outSortedCategories = nullptr);
 
     static QList<PackageRowData> buildSlackBuildTableRows(const QList<SlackBuildInfo> &slackBuilds,
+                                                          const QHash<PkgKey, RuleSt> &ruleStatuses = {},
                                                           QStringList *outSortedCategories = nullptr);
 
     void fillTableAsync(QList<PackageRowData> rows, const QStringList &sortedCategories);

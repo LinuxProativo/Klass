@@ -145,6 +145,18 @@ void RepositoryTab::setupActions() {
     packageTable->addAction(refreshListAction);
     connect(refreshListAction, &QAction::triggered, this, &RepositoryTab::refreshRequested);
 
+    lockAction = new QAction(icon.getIcon(Icon::Id::MarkBlock, COLOR_YELLOW), tr("Lock"), this);
+    lockAction->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_L));
+    lockAction->setShortcutContext(Qt::WidgetWithChildrenShortcut);
+    packageTable->addAction(lockAction);
+    connect(lockAction, &QAction::triggered, this, &RepositoryTab::onLockShortcut);
+
+    priorityAct = new QAction(icon.getIcon(Icon::Id::MarkPriority, COLOR_PURPLE), tr("Prioritize"), this);
+    priorityAct->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_P));
+    priorityAct->setShortcutContext(Qt::WidgetWithChildrenShortcut);
+    packageTable->addAction(priorityAct);
+    connect(priorityAct, &QAction::triggered, this, &RepositoryTab::onPrioritizeShortcut);
+
     buildAction = new QAction(icon.getIcon(Icon::Id::MarkInstall, COLOR_GREEN), tr("Build"), this);
     connect(buildAction, &QAction::triggered, this, &RepositoryTab::onBuildShortcut);
 
@@ -192,18 +204,6 @@ void RepositoryTab::setupActions() {
     rollbackAction->setShortcutContext(Qt::WidgetWithChildrenShortcut);
     packageTable->addAction(rollbackAction);
     connect(rollbackAction, &QAction::triggered, this, &RepositoryTab::onRollbackShortcut);
-
-    lockAction = new QAction(icon.getIcon(Icon::Id::MarkBlock, COLOR_YELLOW), tr("Lock"), this);
-    lockAction->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_L));
-    lockAction->setShortcutContext(Qt::WidgetWithChildrenShortcut);
-    packageTable->addAction(lockAction);
-    connect(lockAction, &QAction::triggered, this, &RepositoryTab::onLockShortcut);
-
-    priorityAct = new QAction(icon.getIcon(Icon::Id::MarkPriority, COLOR_PURPLE), tr("Prioritize"), this);
-    priorityAct->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_P));
-    priorityAct->setShortcutContext(Qt::WidgetWithChildrenShortcut);
-    packageTable->addAction(priorityAct);
-    connect(priorityAct, &QAction::triggered, this, &RepositoryTab::onPrioritizeShortcut);
 }
 
 /**
@@ -443,21 +443,33 @@ QList<PackageRowData> RepositoryTab::buildTableRows(const QList<const PkgInfo *>
 /**
  * @brief Thread-safe helper that converts parsed SlackBuild entries into sorted table rows off the GUI thread.
  * @param slackBuilds List of SlackBuildInfo entries belonging to the target SlackBuild repository.
+ * @param ruleStatuses Pre-resolved rule statuses map.
  * @param outSortedCategories Optional output list receiving sorted category names.
  * @return Pre-sorted list of PackageRowData ready for model swap.
  */
 QList<PackageRowData> RepositoryTab::buildSlackBuildTableRows(const QList<SlackBuildInfo> &slackBuilds,
+                                                              const QHash<PkgKey, RuleSt> &ruleStatuses,
                                                               QStringList *outSortedCategories) {
     QSet<QString> categories;
     QList<PackageRowData> rows;
     rows.reserve(slackBuilds.size());
 
     for (const auto &sb: slackBuilds) {
+        const QString displayVersion = (sb.isInstalled && !sb.installedVersion.isEmpty())
+                                           ? sb.installedVersion
+                                           : sb.version;
+        const RuleSt rStatus = ruleStatuses.value({sb.name, displayVersion, sb.repoName}, RuleSt::Normal);
+        const bool isExcluded = (rStatus == RuleSt::Excluded);
+
         PackageRowData row;
-        row.status = sb.isInstalled ? PkgStatus::Installed : PkgStatus::Available;
-        row.isPrioritized = false;
+        row.status = isExcluded
+                         ? PkgStatus::Excluded
+                         : sb.isInstalled
+                               ? PkgStatus::Installed
+                               : PkgStatus::Available;
+        row.isPrioritized = (rStatus == RuleSt::Prioritized);
         row.name = sb.name;
-        row.version = (sb.isInstalled && !sb.installedVersion.isEmpty()) ? sb.installedVersion : sb.version;
+        row.version = displayVersion;
         row.description = sb.description;
         row.category = sb.category;
         row.repoName = sb.repoName;
@@ -882,23 +894,41 @@ void RepositoryTab::showContextMenu(const QPoint &pos) {
             hasBinaryRow = true;
             if (!hasRollbackCandidate && canRollbackRow(rowData))
                 hasRollbackCandidate = true;
-
-            const QString repo = !rowData.repoName.isEmpty() ? rowData.repoName : currentRepoContext;
-            const bool isMenuLocked = !findMenuLockRule(rowData.name, repo, currentRules).rule.isEmpty();
-            const bool isMenuPrioritized = !findMenuPriorityRule(rowData, currentRepoContext, currentRules).rule.isEmpty();
-
-            if (rowData.status != PkgStatus::Excluded)
-                anyLockable = true;
-            else if (isMenuLocked)
-                anyMenuLocked = true;
-
-            if (rowData.isPrioritized) {
-                if (isMenuPrioritized)
-                    anyMenuPrioritized = true;
-            } else if (rowData.status != PkgStatus::Excluded || isMenuLocked) {
-                anyPrioritizable = true;
-            }
         }
+
+        const QString repo = !rowData.repoName.isEmpty() ? rowData.repoName : currentRepoContext;
+        const bool isMenuLocked = !findMenuLockRule(rowData.name, repo, currentRules).rule.isEmpty();
+        const bool isMenuPrioritized = !findMenuPriorityRule(rowData, currentRepoContext, currentRules).rule.isEmpty();
+
+        if (rowData.status != PkgStatus::Excluded)
+            anyLockable = true;
+        else if (isMenuLocked)
+            anyMenuLocked = true;
+
+        if (rowData.isPrioritized) {
+            if (isMenuPrioritized)
+                anyMenuPrioritized = true;
+        } else if (rowData.status == PkgStatus::Excluded && isMenuPrioritized && !isMenuLocked) {
+            anyMenuPrioritized = true;
+        } else if (rowData.status != PkgStatus::Excluded || isMenuLocked) {
+            anyPrioritizable = true;
+        }
+    }
+
+    if (anyMenuLocked && !anyLockable) {
+        lockAction->setText(tr("Unlock"));
+        lockAction->setEnabled(true);
+    } else {
+        lockAction->setText(tr("Lock"));
+        lockAction->setEnabled(anyLockable);
+    }
+
+    if (anyMenuPrioritized && !anyPrioritizable) {
+        priorityAct->setText(tr("Deprioritize"));
+        priorityAct->setEnabled(true);
+    } else {
+        priorityAct->setText(tr("Prioritize"));
+        priorityAct->setEnabled(anyPrioritizable);
     }
 
     ContextMenu menu(this);
@@ -910,48 +940,28 @@ void RepositoryTab::showContextMenu(const QPoint &pos) {
         menu.addSeparator();
         ContextMenu *generalMenu = menu.addContextMenu(tr("General Actions"));
         generalMenu->addAction(refreshListAction);
+        ContextMenu *adminMenu = menu.addContextMenu(tr("Administrative Actions"));
+        adminMenu->addAction(lockAction);
+        adminMenu->addAction(priorityAct);
+    } else {
+        if (hasBinaryRow) {
+            menu.addAction(installAction);
+            menu.addAction(upgradeAction);
+            menu.addAction(reinstallAction);
+            if (hasRollbackCandidate)
+                menu.addAction(rollbackAction);
+        }
+        if (hasSlackBuildRow) {
+            if (hasBinaryRow)
+                menu.addSeparator();
+            menu.addAction(buildAction);
+            menu.addAction(updateBuildAction);
+            menu.addAction(rebuildAction);
+        }
+        menu.addAction(removeAction);
         menu.addSeparator();
-        menu.addAction(unselectAct);
-        menu.addAction(unselectAllAct);
-        menu.exec(packageTable->viewport()->mapToGlobal(pos));
-        return;
-    }
-
-    if (hasBinaryRow) {
-        menu.addAction(installAction);
-        menu.addAction(upgradeAction);
-        menu.addAction(reinstallAction);
-        if (hasRollbackCandidate)
-            menu.addAction(rollbackAction);
-    }
-    if (hasSlackBuildRow) {
-        if (hasBinaryRow)
-            menu.addSeparator();
-        menu.addAction(buildAction);
-        menu.addAction(updateBuildAction);
-        menu.addAction(rebuildAction);
-    }
-    menu.addAction(removeAction);
-    menu.addSeparator();
-    ContextMenu *generalMenu = menu.addContextMenu(tr("General Actions"));
-    generalMenu->addAction(refreshListAction);
-    if (hasBinaryRow) {
-        if (anyMenuLocked && !anyLockable) {
-            lockAction->setText(tr("Unlock"));
-            lockAction->setEnabled(true);
-        } else {
-            lockAction->setText(tr("Lock"));
-            lockAction->setEnabled(anyLockable);
-        }
-
-        if (anyMenuPrioritized && !anyPrioritizable) {
-            priorityAct->setText(tr("Deprioritize"));
-            priorityAct->setEnabled(true);
-        } else {
-            priorityAct->setText(tr("Prioritize"));
-            priorityAct->setEnabled(anyPrioritizable);
-        }
-
+        ContextMenu *generalMenu = menu.addContextMenu(tr("General Actions"));
+        generalMenu->addAction(refreshListAction);
         ContextMenu *adminMenu = menu.addContextMenu(tr("Administrative Actions"));
         adminMenu->addAction(lockAction);
         adminMenu->addAction(priorityAct);
@@ -972,7 +982,12 @@ void RepositoryTab::showContextMenu(const QPoint &pos) {
  * @param cmd Which action to run.
  */
 void RepositoryTab::executeCommand(const ActionType cmd) {
-    if (isSlackBuild || cmd == ActionType::Build || cmd == ActionType::UpdateBuild || cmd == ActionType::Rebuild) {
+    if (cmd == ActionType::Build || cmd == ActionType::UpdateBuild || cmd == ActionType::Rebuild) {
+        executeSlackBuildCommand(cmd);
+        return;
+    }
+
+    if (isSlackBuild && cmd != ActionType::Lock && cmd != ActionType::Prioritize) {
         executeSlackBuildCommand(cmd);
         return;
     }
@@ -1019,10 +1034,8 @@ void RepositoryTab::executeCommand(const ActionType cmd) {
                 continue;
 
             const auto &rowData = packageModel->rowAt(row);
-            if (rowData.isSlackBuild)
-                continue;
-
             const QString repo = !rowData.repoName.isEmpty() ? rowData.repoName : currentRepoContext;
+
             if (rowData.status != PkgStatus::Excluded)
                 anyLockable = true;
             else if (!findMenuLockRule(rowData.name, repo, currentRules).rule.isEmpty())
@@ -1039,15 +1052,15 @@ void RepositoryTab::executeCommand(const ActionType cmd) {
                 continue;
 
             const auto &rowData = packageModel->rowAt(row);
-            if (rowData.isSlackBuild)
-                continue;
-
             const QString repo = !rowData.repoName.isEmpty() ? rowData.repoName : currentRepoContext;
             const bool isMenuLocked = !findMenuLockRule(rowData.name, repo, currentRules).rule.isEmpty();
+            const bool isMenuPrioritized = !findMenuPriorityRule(rowData, currentRepoContext, currentRules).rule.isEmpty();
 
             if (rowData.isPrioritized) {
-                if (!findMenuPriorityRule(rowData, currentRepoContext, currentRules).rule.isEmpty())
+                if (isMenuPrioritized)
                     anyMenuPrioritized = true;
+            } else if (rowData.status == PkgStatus::Excluded && isMenuPrioritized && !isMenuLocked) {
+                anyMenuPrioritized = true;
             } else if (rowData.status != PkgStatus::Excluded || isMenuLocked) {
                 anyPrioritizable = true;
             }
@@ -1065,9 +1078,6 @@ void RepositoryTab::executeCommand(const ActionType cmd) {
             continue;
 
         const auto &rowData = packageModel->rowAt(row);
-        if (rowData.isSlackBuild)
-            continue;
-
         const QString pkg = rowData.name;
         const QString ver = rowData.version;
         QString repo = rowData.repoName;
@@ -1098,6 +1108,7 @@ void RepositoryTab::executeCommand(const ActionType cmd) {
                 unselectPending.name = pkg;
                 unselectPending.version = !rowData.targetVersion.isEmpty() ? rowData.targetVersion : ver;
                 unselectPending.repoName = !rowData.targetRepo.isEmpty() ? rowData.targetRepo : repo;
+                unselectPending.isSlackBuild = rowData.isSlackBuild;
                 unselectBatch.append(std::move(unselectPending));
             }
 
@@ -1152,6 +1163,9 @@ void RepositoryTab::executeCommand(const ActionType cmd) {
             }
             continue;
         }
+
+        if (rowData.isSlackBuild)
+            continue;
 
         const bool isInstalled = rowData.isInstalled;
         const auto &pkgList = rowData.pkgList;
@@ -1303,6 +1317,9 @@ void RepositoryTab::executeSlackBuildCommand(const ActionType cmd) {
             unselectBatch.append(std::move(pending));
             continue;
         }
+
+        if (rowData.status == PkgStatus::Excluded)
+            continue;
 
         if (cmd == ActionType::Remove) {
             if (!rowData.isInstalled)
@@ -1457,9 +1474,6 @@ void RepositoryTab::updatePackageStatusBatch(const QList<PendingPkg> &pkgs, cons
  * @brief Re-evaluates exception and priority rules across all loaded binary rows in place.
  */
 void RepositoryTab::refreshTable() const {
-    if (isSlackBuild)
-        return;
-
     auto statusOf = [&](const QString &name, const QString &ver, const QString &repo) -> RuleSt {
         return ruleStatuses.value({name, ver, repo}, RuleSt::Normal);
     };
@@ -1471,8 +1485,25 @@ void RepositoryTab::refreshTable() const {
 
     for (int row = 0; row < count; ++row) {
         auto &r = packageModel->rowAt(row);
-        if (r.isSlackBuild)
+
+        if (r.isSlackBuild) {
+            const RuleSt dStatus = statusOf(r.name, r.version, r.repoName);
+            const bool isExcluded = dStatus == RuleSt::Excluded;
+
+            if (r.pendingStatus == PkgStatus::Reset) {
+                r.status = isExcluded
+                               ? PkgStatus::Excluded
+                               : r.isInstalled
+                                     ? PkgStatus::Installed
+                                     : PkgStatus::Available;
+            } else if (isExcluded) {
+                r.status = PkgStatus::Excluded;
+            }
+
+            r.isPrioritized = dStatus == RuleSt::Prioritized;
+            packageModel->notifyRowChanged(row);
             continue;
+        }
 
         bool rowHasPriorityWinner = false;
 
@@ -1484,7 +1515,7 @@ void RepositoryTab::refreshTable() const {
         }
 
         const RuleSt dStatus = statusOf(r.name, r.version, r.repoName);
-        const bool isExcluded = (dStatus == RuleSt::Excluded);
+        const bool isExcluded = dStatus == RuleSt::Excluded;
 
         if (r.pendingStatus == PkgStatus::Reset) {
             r.status = isExcluded ? PkgStatus::Excluded : r.isInstalled ? PkgStatus::Installed : PkgStatus::Available;
@@ -1556,33 +1587,48 @@ SlackBuildInfo RepositoryTab::findSlackBuildDependencyCandidate(const QString &d
                                                                 const QString &parentRepoName) const {
     const auto &sbRepos = packagesManager->getAvailableSlackBuilds();
 
-    if (const auto it = sbRepos.constFind(parentRepoName); it != sbRepos.constEnd()) {
-        for (const auto &sb: it.value().slackBuilds) {
-            if (sb.name == depName)
-                return sb;
-        }
-    }
+    auto isAllowed = [&](const SlackBuildInfo &sb) {
+        const QString ver = (sb.isInstalled && !sb.installedVersion.isEmpty()) ? sb.installedVersion : sb.version;
+        return ruleStatuses.value({sb.name, ver, sb.repoName}, RuleSt::Normal) != RuleSt::Excluded;
+    };
 
-    if (parentRepoName != SLACKBUILD_OFFICIAL) {
-        if (const auto it = sbRepos.constFind(SLACKBUILD_OFFICIAL); it != sbRepos.constEnd()) {
+    auto isPrioritized = [&](const SlackBuildInfo &sb) {
+        const QString ver = (sb.isInstalled && !sb.installedVersion.isEmpty()) ? sb.installedVersion : sb.version;
+        return ruleStatuses.value({sb.name, ver, sb.repoName}, RuleSt::Normal) == RuleSt::Prioritized;
+    };
+
+    SlackBuildInfo fallback;
+    auto checkRepo = [&](const QString &repoKey, SlackBuildInfo &outExact) -> bool {
+        if (const auto it = sbRepos.constFind(repoKey); it != sbRepos.constEnd()) {
             for (const auto &sb: it.value().slackBuilds) {
-                if (sb.name == depName)
-                    return sb;
+                if (sb.name != depName || !isAllowed(sb))
+                    continue;
+                if (isPrioritized(sb)) {
+                    outExact = sb;
+                    return true;
+                }
+                if (fallback.name.isEmpty())
+                    fallback = sb;
             }
         }
-    }
+        return false;
+    };
+
+    SlackBuildInfo prioritizedMatch;
+    if (checkRepo(parentRepoName, prioritizedMatch))
+        return prioritizedMatch;
+
+    if (parentRepoName != SLACKBUILD_OFFICIAL && checkRepo(SLACKBUILD_OFFICIAL, prioritizedMatch))
+        return prioritizedMatch;
 
     for (auto it = sbRepos.cbegin(); it != sbRepos.cend(); ++it) {
         if (it.key() == parentRepoName || it.key() == SLACKBUILD_OFFICIAL)
             continue;
-
-        for (const auto &sb: it.value().slackBuilds) {
-            if (sb.name == depName)
-                return sb;
-        }
+        if (checkRepo(it.key(), prioritizedMatch))
+            return prioritizedMatch;
     }
 
-    return SlackBuildInfo{};
+    return fallback;
 }
 
 /**
@@ -1682,7 +1728,9 @@ void RepositoryTab::addBuildWithDependencies(const QString &sbName, const QStrin
 }
 
 /**
- * @brief Looks up a menu-created exception rule (^pkg$) matching the target package and repository scope.
+ * @brief Looks up an exact package exception rule matching the target package and repository scope.
+ *        Accepts menu-created (^pkg$) and manual literal (pkg) rules across the target repo,
+ *        Official Repos (for official packages), specific official branches, or Any Repository (Multiple).
  * @param pkg Base name of the package.
  * @param repo Repository name associated with the package row.
  * @param rules List of currently active rules loaded from configuration.
@@ -1690,11 +1738,19 @@ void RepositoryTab::addBuildWithDependencies(const QString &sbName, const QStrin
  */
 RuleEntry RepositoryTab::findMenuLockRule(const QString &pkg, const QString &repo,
                                           const QList<RuleEntry> &rules) {
-    const QString lockRepo = SlackUtils::isOfficialRepo(repo) ? OFFICIAL_REPOSITORIES : repo;
-    const QString exactPattern = QStringLiteral("^%1$").arg(QRegularExpression::escape(pkg));
+    const bool isOfficial = SlackUtils::isOfficialRepo(repo);
+    const QString lockRepo = isOfficial ? OFFICIAL_REPOSITORIES : repo;
 
     for (const RuleEntry &r: rules) {
-        if (r.type == EXCEPT && r.scope == BY_PKG && r.repo == lockRepo && r.rule == exactPattern)
+        if (r.type != EXCEPT || r.scope != BY_PKG)
+            continue;
+
+        if (!RuleEntry::matchesPackageExact(r.rule, pkg))
+            continue;
+
+        const bool repoMatches = r.repo == lockRepo || r.repo == ALL_REPOSITORIES || r.repo == repo ||
+                                 (isOfficial && SlackUtils::isOfficialRepo(r.repo));
+        if (repoMatches)
             return r;
     }
 
@@ -1702,7 +1758,9 @@ RuleEntry RepositoryTab::findMenuLockRule(const QString &pkg, const QString &rep
 }
 
 /**
- * @brief Looks up a menu-created priority rule (^pkg$) matching the target package row.
+ * @brief Looks up an exact package priority rule matching the target package row.
+ *        Accepts menu-created (^pkg$) and manual literal (pkg) rules, preferring the row's own
+ *        repository and falling back to any other repository prioritizing the same package.
  * @param rowData Row snapshot from PackageTableModel.
  * @param fallbackRepo Tab-level repository name used if row repoName is empty.
  * @param rules List of currently active rules loaded from configuration.
@@ -1710,9 +1768,7 @@ RuleEntry RepositoryTab::findMenuLockRule(const QString &pkg, const QString &rep
  */
 RuleEntry RepositoryTab::findMenuPriorityRule(const PackageRowData &rowData, const QString &fallbackRepo,
                                               const QList<RuleEntry> &rules) const {
-    const QString exactPattern = QStringLiteral("^%1$").arg(QRegularExpression::escape(rowData.name));
     QStringList candidateRepos;
-
     const QString primaryRepo = !rowData.repoName.isEmpty() ? rowData.repoName : fallbackRepo;
     if (!primaryRepo.isEmpty())
         candidateRepos.append(primaryRepo);
@@ -1726,10 +1782,20 @@ RuleEntry RepositoryTab::findMenuPriorityRule(const PackageRowData &rowData, con
         }
     }
 
+    RuleEntry fallbackMatch;
     for (const RuleEntry &r: rules) {
-        if (r.type == PRIORITY && r.scope == BY_PKG && r.rule == exactPattern && candidateRepos.contains(r.repo))
+        if (r.type != PRIORITY || r.scope != BY_PKG)
+            continue;
+
+        if (!RuleEntry::matchesPackageExact(r.rule, rowData.name))
+            continue;
+
+        if (candidateRepos.contains(r.repo))
             return r;
+
+        if (fallbackMatch.rule.isEmpty())
+            fallbackMatch = r;
     }
 
-    return {};
+    return fallbackMatch;
 }
