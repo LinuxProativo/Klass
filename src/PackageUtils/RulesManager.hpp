@@ -33,6 +33,17 @@ struct RuleEntry {
     [[nodiscard]] QString toConfigLine() const {
         return QStringLiteral("RULES['%1']=(%2,%3,%4)").arg(type, repo, scope, rule);
     }
+
+    /**
+     * @brief Converts entry to a comma-delimited IPC string.
+     */
+    [[nodiscard]] QString toIpcString() const {
+        return QStringLiteral("%1,%2,%3,%4").arg(type, repo, scope, rule);
+    }
+
+    [[nodiscard]] static QByteArray serializeList(const QList<RuleEntry> &rules);
+
+    [[nodiscard]] static QList<RuleEntry> parseList(const QByteArray &bytes);
 };
 
 /**
@@ -90,16 +101,16 @@ class RulesManager {
 public:
     static QList<RuleEntry> loadRules();
 
-    static bool addRule(const RuleEntry &rule);
+    static bool applyRules(const QList<RuleEntry> &toRemove, const QList<RuleEntry> &toAdd);
 
-    static bool addRules(const QList<RuleEntry> &rules);
+    static bool addRule(const RuleEntry &rule);
 
     static bool removeRules(const QList<RuleEntry> &rules);
 
     static bool editRule(const RuleEntry &oldRule, const RuleEntry &newRule);
 
-    static QHash<PkgKey, RuleSt> resolveStatuses(const QList<const PkgInfo *> &allPkgs, const QList<RuleEntry> &r,
-                                                     bool attachPatches = false, bool attachTesting = false);
+    static QHash<PkgKey, RuleSt> resolveStatuses(const QList<const PkgInfo *> &allPkgs, const QList<RuleEntry> &r);
+
 private:
     static bool matchesCompiledRule(const CompiledRule &cRule, const QString &pkg, const QString &ver,
                                     const QString &cat, const QString &repo);
