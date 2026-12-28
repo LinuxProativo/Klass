@@ -154,33 +154,19 @@ Helper::Helper(QObject *parent) : QObject(parent) {
                     if (!RulesManager::addRule({parts[0], parts[1], parts[2], parts[3]}))
                         clientSocket->write(Protocol::ERROR + "Failed to add rule" + Protocol::SEP);
                     clientSocket->write(Protocol::UPDATE_RULES + Protocol::SEP);
-                } else if (Protocol::matchPrefix(raw, Protocol::ADD_RULES, payload)) {
-                    QList<RuleEntry> rulesToAdd;
-                    for (const QString &block: QString::fromUtf8(payload).trimmed().split(';', Qt::SkipEmptyParts)) {
-                        const QStringList parts = block.split(',');
-                        if (parts.size() >= 4)
-                            rulesToAdd.append({parts[0], parts[1], parts[2], parts.mid(3).join(',')});
-                    }
-                    if (!RulesManager::addRules(rulesToAdd))
-                        clientSocket->write(Protocol::ERROR + "Failed to add rules" + Protocol::SEP);
-                    clientSocket->write(Protocol::UPDATE_RULES + Protocol::SEP);
                 } else if (Protocol::matchPrefix(raw, Protocol::DEL_RULES, payload)) {
-                    QList<RuleEntry> rulesToRemove;
-                    for (const QString &block: QString::fromUtf8(payload).trimmed().split(';', Qt::SkipEmptyParts)) {
-                        const QStringList parts = block.split(',');
-                        rulesToRemove.append({parts[0], parts[1], parts[2], parts[3]});
-                    }
-                    if (!RulesManager::removeRules(rulesToRemove))
+                    if (!RulesManager::removeRules(RuleEntry::parseList(payload)))
                         clientSocket->write(Protocol::ERROR + "Failed to remove rules" + Protocol::SEP);
                     clientSocket->write(Protocol::UPDATE_RULES + Protocol::SEP);
-                } else if (Protocol::matchPrefix(raw, Protocol::EDIT_RULE, payload)) {
-                    const QStringList tuples = QString::fromUtf8(payload).trimmed().split('|');
-                    const QStringList oldParts = tuples[0].split(',');
-                    const QStringList newParts = tuples[1].split(',');
-                    const RuleEntry oldRule{oldParts[0], oldParts[1], oldParts[2], oldParts[3]};
-                    const RuleEntry newRule{newParts[0], newParts[1], newParts[2], newParts[3]};
-                    if (!RulesManager::editRule(oldRule, newRule))
-                        clientSocket->write(Protocol::ERROR + "Failed to edit rule" + Protocol::SEP);
+                } else if (Protocol::matchPrefix(raw, Protocol::APPLY_RULES, payload)) {
+                    const QList<QByteArray> sections = payload.split('\x1F');
+                    const QList<RuleEntry> toRemove =
+                            sections.size() >= 1 ? RuleEntry::parseList(sections[0]) : QList<RuleEntry>{};
+                    const QList<RuleEntry> toAdd =
+                            sections.size() >= 2 ? RuleEntry::parseList(sections[1]) : QList<RuleEntry>{};
+
+                    if (!RulesManager::applyRules(toRemove, toAdd))
+                        clientSocket->write(Protocol::ERROR + "Failed to apply rules" + Protocol::SEP);
                     clientSocket->write(Protocol::UPDATE_RULES + Protocol::SEP);
                 } else if (Protocol::matchPrefix(raw, Protocol::TRANSACTION, payload)) {
                     const QString txPayload = QString::fromUtf8(payload);

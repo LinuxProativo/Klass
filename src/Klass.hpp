@@ -217,7 +217,7 @@ private:
     QList<Mirrors::MirrorPlusEntry> pendingRepoEnable{};
     QList<Mirrors::SlackBuildRepoEntry> pendingSlackBuildEnable{};
     QList<NewConfigFileItem> pendingNewConfigFiles{};
-    QList<RuleEntry> pendingRules{};
+    QList<RuleEntry> pendingRules{}, pendingRulesToRemove{};
     QStringList pendingRepoDisable{}, pendingSlackBuildDisable{}, cachedRepos{};
     QString pendingMirrorUrl{}, pendingSlackBuildUrl{}, pendingAdminConfigPayload{}, pendingNewConfigPayload{};
     Mirrors::OfficialBranches pendingOfficialBranches{};

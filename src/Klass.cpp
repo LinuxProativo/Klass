@@ -269,14 +269,49 @@ void Klass::handlePackageAction(const QList<PendingPkg> &pkgs, const ActionType 
     if (pkgs.isEmpty() || type == ActionType::Update && checkDatabaseUpdateStatus())
         return;
 
-    if (type == ActionType::Lock || type == ActionType::Prioritize) {
-        const QString ruleType = type == ActionType::Lock ? EXCEPT : PRIORITY;
+    if (type == ActionType::Unlock || type == ActionType::Deprioritize) {
+        const QString ruleType = type == ActionType::Unlock ? EXCEPT : PRIORITY;
         pendingRules.clear();
         pendingRules.reserve(pkgs.size());
         for (const auto &pkg: pkgs)
             pendingRules.append({ruleType, pkg.repoName, BY_PKG, pkg.rulePattern});
 
-        helper->setupHelper(PendingAction::AddRules);
+        helper->setupHelper(PendingAction::DeleteRule);
+        return;
+    }
+
+    if (type == ActionType::Lock || type == ActionType::Prioritize) {
+        const QString ruleType = type == ActionType::Lock ? EXCEPT : PRIORITY;
+        const QList<RuleEntry> currentRules = RulesManager::loadRules();
+
+        pendingRules.clear();
+        pendingRules.reserve(pkgs.size());
+        pendingRulesToRemove.clear();
+
+        for (const auto &pkg: pkgs) {
+            pendingRules.append({ruleType, pkg.repoName, BY_PKG, pkg.rulePattern});
+
+            for (const RuleEntry &r: currentRules) {
+                if (r.scope != BY_PKG || r.rule != pkg.rulePattern)
+                    continue;
+
+                if (type == ActionType::Prioritize) {
+                    const bool isMenuBlock = r.type == EXCEPT &&
+                                             (r.repo == OFFICIAL_REPOSITORIES || r.repo == pkg.repoName);
+                    const bool isOtherPriority = r.type == PRIORITY && r.repo != pkg.repoName;
+                    if (isMenuBlock || isOtherPriority)
+                        pendingRulesToRemove.append(r);
+                } else {
+                    const bool sameRepoOrOfficial = r.repo == pkg.repoName ||
+                                                    (pkg.repoName == OFFICIAL_REPOSITORIES &&
+                                                     SlackUtils::isOfficialRepo(r.repo));
+                    if (r.type == PRIORITY && sameRepoOrOfficial)
+                        pendingRulesToRemove.append(r);
+                }
+            }
+        }
+
+        helper->setupHelper(PendingAction::ApplyRules);
         return;
     }
 
@@ -484,10 +519,7 @@ void Klass::notifyAllTabsBatch(const QList<PendingPkg> &pkgs, const PkgStatus st
  */
 void Klass::reloadRules() const {
     const QList<RuleEntry> updatedRules = RulesManager::loadRules();
-    const bool attachPatchesEnabled = settingsManager && settingsManager->attachPatches();
-    const bool attachTestingEnabled = settingsManager && settingsManager->attachTesting();
-    const QHash<PkgKey, RuleSt> statuses = RulesManager::resolveStatuses(
-        allPackages, updatedRules, attachPatchesEnabled, attachTestingEnabled);
+    const QHash<PkgKey, RuleSt> statuses = RulesManager::resolveStatuses(allPackages, updatedRules);
 
     if (rulesManagerDialog)
         rulesManagerDialog->loadRules(updatedRules);
@@ -831,8 +863,7 @@ void Klass::loadRepositoryTabs(const bool reloadPackages) {
             for (const auto *pkg: std::as_const(localAllPackages))
                 localGlobalByName[pkg->name].append(pkg);
 
-            const QHash<PkgKey, RuleSt> ruleStatuses = RulesManager::resolveStatuses(
-                localAllPackages, currentRules, attachPatchesEnabled, attachTestingEnabled);
+            const QHash<PkgKey, RuleSt> ruleStatuses = RulesManager::resolveStatuses(localAllPackages, currentRules);
 
             if (isCancelled())
                 return;
@@ -1592,28 +1623,18 @@ void Klass::onHelperReady() {
             Protocol::DISABLE_SLACKBUILD_REPOS + pendingSlackBuildDisable.join(';').toUtf8() + Protocol::SEP);
         pendingSlackBuildDisable.clear();
     } else if (pending == PendingAction::AddRule) {
-        const QByteArray p = Protocol::ADD_RULE +
-                             QString("%1,%2,%3,%4").arg(rule.type, rule.repo, rule.scope, rule.rule).toUtf8() +
-                             Protocol::SEP;
-        helper->socket()->write(p);
-    } else if (pending == PendingAction::AddRules) {
-        QStringList ruleStrings;
-        ruleStrings.reserve(pendingRules.size());
-        for (const auto &r: pendingRules)
-            ruleStrings.append(QString("%1,%2,%3,%4").arg(r.type, r.repo, r.scope, r.rule));
-        helper->socket()->write(Protocol::ADD_RULES + ruleStrings.join(';').toUtf8() + Protocol::SEP);
+        helper->socket()->write(Protocol::ADD_RULE + rule.toIpcString().toUtf8() + Protocol::SEP);
+    } else if (pending == PendingAction::ApplyRules) {
+        helper->socket()->write(Protocol::APPLY_RULES + RuleEntry::serializeList(pendingRulesToRemove) + '\x1F' +
+                                RuleEntry::serializeList(pendingRules) + Protocol::SEP);
+        pendingRulesToRemove.clear();
         pendingRules.clear();
     } else if (pending == PendingAction::DeleteRule) {
-        QStringList ruleStrings;
-        ruleStrings.reserve(pendingRules.size());
-        for (const auto &r: pendingRules)
-            ruleStrings.append(QString("%1,%2,%3,%4").arg(r.type, r.repo, r.scope, r.rule));
-        helper->socket()->write(Protocol::DEL_RULES + ruleStrings.join(';').toUtf8() + Protocol::SEP);
+        helper->socket()->write(Protocol::DEL_RULES + RuleEntry::serializeList(pendingRules) + Protocol::SEP);
         pendingRules.clear();
     } else if (pending == PendingAction::EditRule) {
-        const QString oldPart = QString("%1,%2,%3,%4").arg(rule.type, rule.repo, rule.scope, rule.rule);
-        const QString newPart = QString("%1,%2,%3,%4").arg(edit.type, edit.repo, edit.scope, edit.rule);
-        helper->socket()->write(Protocol::EDIT_RULE + oldPart.toUtf8() + "|" + newPart.toUtf8() + Protocol::SEP);
+        helper->socket()->write(Protocol::EDIT_RULE + rule.toIpcString().toUtf8() + "|" +
+                                edit.toIpcString().toUtf8() + Protocol::SEP);
     } else if (pending == PendingAction::ProcessTransaction) {
         lastTerminalAction = PendingAction::ProcessTransaction;
         terminalDialog->setWindowTitle(tr("Processing Packages"));
@@ -1696,6 +1717,7 @@ void Klass::onHelperFailed() {
     pendingSlackBuildEnable.clear();
     pendingSlackBuildDisable.clear();
     pendingRules.clear();
+    pendingRulesToRemove.clear();
     pendingAdminConfigPayload.clear();
     pendingNewConfigPayload.clear();
 }

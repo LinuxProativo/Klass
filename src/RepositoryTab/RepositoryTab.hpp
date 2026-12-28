@@ -40,7 +40,9 @@ enum class ActionType {
     Rebuild,
     Unselect,
     Lock,
-    Prioritize
+    Unlock,
+    Prioritize,
+    Deprioritize
 };
 
 /**
@@ -129,6 +131,12 @@ signals:
     void unselectAllRequested();
 
 private:
+    [[nodiscard]] static RuleEntry findMenuLockRule(const QString &pkg, const QString &repo,
+                                                    const QList<RuleEntry> &rules);
+
+    [[nodiscard]] RuleEntry findMenuPriorityRule(const PackageRowData &rowData, const QString &fallbackRepo,
+                                                 const QList<RuleEntry> &rules) const;
+
     [[nodiscard]] bool canRollbackRow(const PackageRowData &rowData) const;
 
     [[nodiscard]] PendingPkg resolveRollback(const QString &pkg, const QList<const PkgInfo *> &list) const;
