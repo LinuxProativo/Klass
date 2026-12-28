@@ -56,10 +56,10 @@ namespace Protocol {
     inline const auto SET_OFFICIAL_BRANCHES = QByteArrayLiteral("SETOFFICIALBRANCHES:");
     /// Command prefix to save signature and checksum verification rules for a repository.
     inline const auto SET_REPO_VERIFICATION = QByteArrayLiteral("SETREPOVERIFICATION:");
+    /// Command prefix to atomically remove and append exception/priority rules in a single batch.
+    inline const auto APPLY_RULES = QByteArrayLiteral("APPLYRULES:");
     /// Command prefix to append a single exception or priority rule.
     inline const auto ADD_RULE = QByteArrayLiteral("ADDRULE:");
-    /// Command prefix to append multiple exception or priority rules in batch.
-    inline const auto ADD_RULES = QByteArrayLiteral("ADDRULES:");
     /// Command prefix to remove one or more exception or priority rules.
     inline const auto DEL_RULES = QByteArrayLiteral("DELRULES:");
     /// Command prefix to replace an existing exception or priority rule.
