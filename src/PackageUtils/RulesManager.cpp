@@ -82,37 +82,6 @@ bool RulesManager::addRule(const RuleEntry &rule) {
 }
 
 /**
- * @brief Appends a batch of rule lines under their respective sections (# Exceptions or # Priorities).
- * @param rules List of RuleEntry items to persist.
- * @return True on success.
- */
-bool RulesManager::addRules(const QList<RuleEntry> &rules) {
-    if (rules.isEmpty())
-        return true;
-
-    QStringList lines = RepoUtils::readConf();
-    QSet<QString> existing;
-    existing.reserve(lines.size());
-    for (const QString &line: lines)
-        existing.insert(line.trimmed());
-
-    bool modified = false;
-    for (const RuleEntry &rule: rules) {
-        const QString targetLine = rule.toConfigLine();
-        if (existing.contains(targetLine))
-            continue;
-
-        const QString header = rule.type == EXCEPT ? EXCEPTION_HEADER : PRIORITY_HEADER;
-        RepoUtils::insertUnderSection(lines, header, targetLine);
-
-        existing.insert(targetLine);
-        modified = true;
-    }
-
-    return modified ? RepoUtils::writeConf(lines) : true;
-}
-
-/**
  * @brief Removes rule lines completely from klass.conf.
  * @param rules List of RuleEntry items to remove.
  * @return True on success.
@@ -142,15 +111,9 @@ bool RulesManager::editRule(const RuleEntry &oldRule, const RuleEntry &newRule) 
  *        even when repository tabs are not merged.
  * @param allPkgs List of pointers to package metadata across all loaded repositories.
  * @param r List of user-defined exception and priority rules.
- * @param attachPatches Legacy merge flag (kept for signature compatibility).
- * @param attachTesting Legacy merge flag (kept for signature compatibility).
  * @return QHash mapping each composite package key to its resolved RuleSt status.
  */
-QHash<PkgKey, RuleSt> RulesManager::resolveStatuses(const QList<const PkgInfo *> &allPkgs, const QList<RuleEntry> &r,
-                                                    const bool attachPatches, const bool attachTesting) {
-    Q_UNUSED(attachPatches)
-    Q_UNUSED(attachTesting)
-
+QHash<PkgKey, RuleSt> RulesManager::resolveStatuses(const QList<const PkgInfo *> &allPkgs, const QList<RuleEntry> &r) {
     if (r.isEmpty())
         return {};
 
@@ -252,4 +215,79 @@ QHash<PkgKey, RuleSt> RulesManager::resolveStatuses(const QList<const PkgInfo *>
     }
 
     return result;
+}
+
+/**
+ * @brief Atomically removes @p toRemove and adds @p toAdd in a single klass.conf read/write pass.
+ * @param toRemove List of RuleEntry items to remove.
+ * @param toAdd List of RuleEntry items to append.
+ * @return True on success.
+ */
+bool RulesManager::applyRules(const QList<RuleEntry> &toRemove, const QList<RuleEntry> &toAdd) {
+    if (toRemove.isEmpty() && toAdd.isEmpty())
+        return true;
+
+    QSet<QString> removeTargets;
+    removeTargets.reserve(toRemove.size());
+    for (const RuleEntry &r: toRemove)
+        removeTargets.insert(r.toConfigLine());
+
+    const QStringList currentLines = RepoUtils::readConf();
+    QStringList lines;
+    lines.reserve(currentLines.size() + toAdd.size());
+
+    bool modified = false;
+    for (const QString &line: currentLines) {
+        if (removeTargets.contains(line.trimmed())) {
+            modified = true;
+            continue;
+        }
+        lines.append(line);
+    }
+
+    QSet<QString> existing;
+    existing.reserve(lines.size());
+    for (const QString &line: lines)
+        existing.insert(line.trimmed());
+
+    for (const RuleEntry &rule: toAdd) {
+        const QString targetLine = rule.toConfigLine();
+        if (existing.contains(targetLine))
+            continue;
+
+        const QString header = rule.type == EXCEPT ? EXCEPTION_HEADER : PRIORITY_HEADER;
+        RepoUtils::insertUnderSection(lines, header, targetLine);
+
+        existing.insert(targetLine);
+        modified = true;
+    }
+
+    return modified ? RepoUtils::writeConf(lines) : true;
+}
+
+/**
+ * @brief Serializes a list of rule entries into a semicolon-delimited UTF-8 IPC payload.
+ * @param rules List of RuleEntry items to serialize.
+ * @return UTF-8 encoded payload bytes.
+ */
+QByteArray RuleEntry::serializeList(const QList<RuleEntry> &rules) {
+    QStringList out;
+    out.reserve(rules.size());
+    for (const auto &r: rules)
+        out.append(r.toIpcString());
+    return out.join(u';').toUtf8();
+}
+
+/**
+ * @brief Deserializes a semicolon-delimited UTF-8 IPC payload into a list of rule entries.
+ * @param bytes Raw UTF-8 payload bytes.
+ * @return Parsed list of RuleEntry items.
+ */
+QList<RuleEntry> RuleEntry::parseList(const QByteArray &bytes) {
+    QList<RuleEntry> list;
+    for (const QString &block: QString::fromUtf8(bytes).trimmed().split(u';', Qt::SkipEmptyParts)) {
+        if (const QStringList parts = block.split(u','); parts.size() >= 4)
+            list.append({parts[0], parts[1], parts[2], parts.mid(3).join(u',')});
+    }
+    return list;
 }
