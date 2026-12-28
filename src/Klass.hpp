@@ -97,7 +97,7 @@ private:
 
     void onAsyncLoadFinished();
 
-    void connectTabSignals(const RepositoryTab *tab) const;
+    void connectTabSignals(const RepositoryTab *tab);
 
     void onUpdateFinished();
 

@@ -121,6 +121,7 @@ public:
     void setSearchFilter(const QString &term) const { proxyModel->setSearchFilter(term); }
 
     void setStatusFilter(const StatusFilter filter) const { proxyModel->setStatusFilter(filter); }
+
 signals:
     void packageActionRequested(const QList<PendingPkg> &pkgs, ActionType type);
 
@@ -129,6 +130,8 @@ signals:
     void batchLoadingFinished();
 
     void unselectAllRequested();
+
+    void refreshRequested();
 
 private:
     [[nodiscard]] static RuleEntry findMenuLockRule(const QString &pkg, const QString &repo,
@@ -202,7 +205,7 @@ private:
 
     QAction *installAction{}, *upgradeAction{}, *reinstallAction{}, *rollbackAction{};
     QAction *removeAction{}, *lockAction{}, *priorityAct{}, *unselectAct{}, *unselectAllAct{};
-    QAction *buildAction{}, *updateBuildAction{}, *rebuildAction{};
+    QAction *buildAction{}, *updateBuildAction{}, *rebuildAction{}, *refreshListAction{};
     QSplitter *splitter{};
     QTabWidget *detailsTab{};
     QStandardItemModel *catModel{};

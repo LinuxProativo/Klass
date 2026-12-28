@@ -228,10 +228,11 @@ void Klass::applyStatusFilterToAllTabs() const {
  * @brief Connects signal-slot relationships for a newly created repository tab.
  * @param tab Pointer to the RepositoryTab instance to configure.
  */
-void Klass::connectTabSignals(const RepositoryTab *tab) const {
+void Klass::connectTabSignals(const RepositoryTab *tab) {
     connect(tab, &RepositoryTab::packageActionRequested, this, &Klass::handlePackageAction);
     connect(tab, &RepositoryTab::packageUnselectRequested, this, &Klass::handlePackageUnselectBatch);
     connect(tab, &RepositoryTab::unselectAllRequested, this, &Klass::handleUnselectAll);
+    connect(tab, &RepositoryTab::refreshRequested, this, [this] { loadRepositoryTabs(true); }, Qt::QueuedConnection);
 }
 
 /**

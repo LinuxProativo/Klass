@@ -139,6 +139,12 @@ void RepositoryTab::setupActions() {
     packageTable->addAction(removeAction);
     connect(removeAction, &QAction::triggered, this, &RepositoryTab::onRemoveShortcut);
 
+    refreshListAction = new QAction(icon.getIcon(Icon::Id::Update), tr("Refresh Package List"), this);
+    refreshListAction->setShortcut(QKeySequence(Qt::Key_F5));
+    refreshListAction->setShortcutContext(Qt::WidgetWithChildrenShortcut);
+    packageTable->addAction(refreshListAction);
+    connect(refreshListAction, &QAction::triggered, this, &RepositoryTab::refreshRequested);
+
     buildAction = new QAction(icon.getIcon(Icon::Id::MarkInstall, COLOR_GREEN), tr("Build"), this);
     connect(buildAction, &QAction::triggered, this, &RepositoryTab::onBuildShortcut);
 
@@ -902,6 +908,9 @@ void RepositoryTab::showContextMenu(const QPoint &pos) {
         menu.addAction(rebuildAction);
         menu.addAction(removeAction);
         menu.addSeparator();
+        ContextMenu *generalMenu = menu.addContextMenu(tr("General Actions"));
+        generalMenu->addAction(refreshListAction);
+        menu.addSeparator();
         menu.addAction(unselectAct);
         menu.addAction(unselectAllAct);
         menu.exec(packageTable->viewport()->mapToGlobal(pos));
@@ -923,6 +932,9 @@ void RepositoryTab::showContextMenu(const QPoint &pos) {
         menu.addAction(rebuildAction);
     }
     menu.addAction(removeAction);
+    menu.addSeparator();
+    ContextMenu *generalMenu = menu.addContextMenu(tr("General Actions"));
+    generalMenu->addAction(refreshListAction);
     if (hasBinaryRow) {
         if (anyMenuLocked && !anyLockable) {
             lockAction->setText(tr("Unlock"));
@@ -940,7 +952,6 @@ void RepositoryTab::showContextMenu(const QPoint &pos) {
             priorityAct->setEnabled(anyPrioritizable);
         }
 
-        menu.addSeparator();
         ContextMenu *adminMenu = menu.addContextMenu(tr("Administrative Actions"));
         adminMenu->addAction(lockAction);
         adminMenu->addAction(priorityAct);
