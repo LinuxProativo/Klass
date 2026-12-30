@@ -1,5 +1,28 @@
+Wed Dec 30 16:18:51 -03 2026:
+    - Added network failure detection to abort downloads immediately with error details instead of retrying fallback
+      URLs, and avoid false missing-signature alerts during package transactions.
+    - Fixed Terminal keeping the "Done" button and skipping cancellation confirmation when restarting an update or
+      transaction after cancelling a previous one.
+    - Extended exception (blocking) and priority rules support to SlackBuild repositories.
+    - Added "General Actions" submenu with "Refresh Package List" (F5) to reload all repository tabs.
+    - Fixed context menu Lock action to target Official Repos for official packages and the specific repository for
+      third-party packages, and display Unlock when already locked.
+    - Added Deprioritize toggle to the context menu when a package is already prioritized.
+    - Automatically clear conflicting menu Lock or Prioritize rules when toggling between locking and
+      prioritizing a package.
+    - Added "Official Repos" option to exception rules to block packages or categories across all official
+      Slackware repositories.
+    - Fixed category blocking rules not propagating to packages in the Patches and Testing branches.
+    - Fixed several bugs related to marking and selecting updates.
+    - Fixed Package update indicators now accurately reflect updates across official branches even when
+      repositories are not merged.
+    - Integrated Testing branch directly into the official repository hierarchy priorities.
+    - Complete README review.
+    - Added option to revert packages to the official default.
+    - Added menu option to uncheck all selected packages.
+    - Enabled interaction for the category and file lists.
+    - Enabled interaction for the package list, including CTRL+A and CTRL+C.
 Fri Dec 25 10:24:14 -03 2026:
-    - KNOWN BUG: Does not indicate updates unless merged for the Official Repository.
     - Implemented color and special character parsing in the embedded terminal.
     - Added message dialog for the Update process.
     - Added preventive fix against accidental removal of configuration files.
