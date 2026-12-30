@@ -14,7 +14,6 @@
 #include <Mirrors.hpp>
 #include <RepoVerificationManager.hpp>
 #include <SlackwareUtils.hpp>
-#include <Utils.hpp>
 
 #include <sys/utsname.h>
 
@@ -133,13 +132,22 @@ void HelperUtils::performUpdate(QLocalSocket *socket, const bool resume) {
                     break;
                 }
 
+                if (Utils::isNetworkError(res.error)) {
+                    updateFailed = true;
+                    updateErrorMsg = QStringLiteral("Network error while downloading %1 from %2: %3")
+                            .arg(targetFile, name, networkErrorDetail(res));
+                    socket->write(Protocol::OUTPUT + QByteArray("ERROR: ") + updateErrorMsg.toUtf8() +
+                                  QByteArray(". Aborting update.") + Protocol::SEP);
+                    break;
+                }
+
                 const auto msg = "StatusCode " + QString::number(res.statusCode) + " -> " + QString::number(res.error);
                 QTextStream(stdout) << msg;
             }
-            if (operationCancelled) break;
+            if (operationCancelled || updateFailed) break;
         }
 
-        if (operationCancelled) break;
+        if (operationCancelled || updateFailed) break;
 
         if (!indexDownloaded) {
             updateFailed = true;
@@ -297,7 +305,12 @@ bool HelperUtils::processSlackBuildPkg(QLocalSocket *socket, TaskManager *task, 
                 return false;
 
             if (!res.success) {
-                outErrorMsg = QStringLiteral("Failed to download SlackBuild file %1 for %2").arg(fileName, pkg.name);
+                if (Utils::isNetworkError(res.error)) {
+                    outErrorMsg = QStringLiteral("Network error while downloading %1 for %2: %3")
+                            .arg(fileName, pkg.name, networkErrorDetail(res));
+                } else {
+                    outErrorMsg = QStringLiteral("Failed to download SlackBuild file %1 for %2").arg(fileName, pkg.name);
+                }
                 socket->write(Protocol::OUTPUT + QByteArray("ERROR: ") + outErrorMsg.toUtf8() + Protocol::SEP);
                 return false;
             }
@@ -367,7 +380,12 @@ bool HelperUtils::processSlackBuildPkg(QLocalSocket *socket, TaskManager *task, 
                 return false;
 
             if (!res.success) {
-                outErrorMsg = QStringLiteral("Failed to download source %1 for %2").arg(srcFileName, pkg.name);
+                if (Utils::isNetworkError(res.error)) {
+                    outErrorMsg = QStringLiteral("Network error while downloading source %1 for %2: %3")
+                            .arg(srcFileName, pkg.name, networkErrorDetail(res));
+                } else {
+                    outErrorMsg = QStringLiteral("Failed to download source %1 for %2").arg(srcFileName, pkg.name);
+                }
                 socket->write(Protocol::OUTPUT + QByteArray("ERROR: ") + outErrorMsg.toUtf8() + Protocol::SEP);
                 return false;
             }
@@ -614,9 +632,16 @@ void HelperUtils::processTransaction(QLocalSocket *socket, TaskManager *task, co
 
             if (!res.success) {
                 txFailed = true;
-                txErrorMsg = QStringLiteral("Failed to download ") + fileName;
-                socket->write(Protocol::OUTPUT + QByteArray("ERROR: Failed to download ") + fileName.toUtf8() +
-                              ". Aborting." + Protocol::SEP);
+                if (Utils::isNetworkError(res.error)) {
+                    txErrorMsg = QStringLiteral("Network error while downloading %1: %2")
+                            .arg(fileName, networkErrorDetail(res));
+                    socket->write(Protocol::OUTPUT + QByteArray("ERROR: ") + txErrorMsg.toUtf8() +
+                                  QByteArray(". Aborting.") + Protocol::SEP);
+                } else {
+                    txErrorMsg = QStringLiteral("Failed to download ") + fileName;
+                    socket->write(Protocol::OUTPUT + QByteArray("ERROR: Failed to download ") + fileName.toUtf8() +
+                                  ". Aborting." + Protocol::SEP);
+                }
                 break;
             }
 
@@ -661,11 +686,18 @@ void HelperUtils::processTransaction(QLocalSocket *socket, TaskManager *task, co
 
                 if (!ascRes.success) {
                     txFailed = true;
-                    txErrorMsg = QStringLiteral("Failed to download signature (.asc) for ") + fileName;
-                    socket->write(Protocol::OUTPUT + QByteArray("ERROR: No download signature for ") +
-                                  fileName.toUtf8() + ". Aborting." + Protocol::SEP + Protocol::VERIFY_ALERT +
-                                  QByteArray("MISSING_PKG_ASC|") + pkg.repo.toUtf8() + "|" + fileName.toUtf8() +
-                                  Protocol::SEP);
+                    if (Utils::isNetworkError(ascRes.error)) {
+                        txErrorMsg = QStringLiteral("Network error while downloading signature %1: %2")
+                                .arg(ascName, networkErrorDetail(ascRes));
+                        socket->write(Protocol::OUTPUT + QByteArray("ERROR: ") + txErrorMsg.toUtf8() +
+                                      QByteArray(". Aborting.") + Protocol::SEP);
+                    } else {
+                        txErrorMsg = QStringLiteral("Failed to download signature (.asc) for ") + fileName;
+                        socket->write(Protocol::OUTPUT + QByteArray("ERROR: No download signature for ") +
+                                      fileName.toUtf8() + ". Aborting." + Protocol::SEP + Protocol::VERIFY_ALERT +
+                                      QByteArray("MISSING_PKG_ASC|") + pkg.repo.toUtf8() + "|" + fileName.toUtf8() +
+                                      Protocol::SEP);
+                    }
                     break;
                 }
 

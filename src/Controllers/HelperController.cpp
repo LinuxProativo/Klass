@@ -205,7 +205,6 @@ void HelperController::onHelperReadyRead() {
             terminalDialog->setFailed(true);
         } else if (line == Protocol::UPDATE_CANCELLED) {
             emit updateCancelled();
-            terminalDialog->setFinished(true);
         } else if (line == Protocol::UPDATE_RULES) {
             emit updateRules();
         } else if (line == Protocol::MIRROR_UPDATED) {
@@ -234,7 +233,6 @@ void HelperController::onHelperReadyRead() {
             terminalDialog->setFailed(true);
         } else if (line == Protocol::TRANSACTION_CANCELLED) {
             emit transactionCancelled();
-            terminalDialog->setFinished(true);
         } else if (Protocol::matchPrefix(line, Protocol::VERIFY_ALERT, payload)) {
             if (const QByteArrayList parts = payload.split('|'); parts.size() >= 3) {
                 emit verificationAlert(QString::fromUtf8(parts[0]),

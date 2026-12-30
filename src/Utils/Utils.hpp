@@ -23,6 +23,7 @@ struct DownloadResult {
     int statusCode{0};
     QByteArray data{};
     QString computedMd5{};
+    QString errorString{};
     QNetworkReply::NetworkError error{QNetworkReply::NoError};
 };
 
@@ -34,6 +35,8 @@ namespace Utils {
     DownloadResult download(const QUrl &url, const QString &destinationPath = {},
                             const QByteArray &range = {}, const std::function<bool()> &cancelCheck = nullptr,
                             QNetworkAccessManager *sharedNam = nullptr);
+
+    bool isNetworkError(QNetworkReply::NetworkError error);
 
     QByteArray decompressGzip(const QString &filePath);
 

@@ -7,7 +7,9 @@
 #define HELPERUTILS_HPP
 
 #include <QSet>
+
 #include <TaskManager.hpp>
+#include <Utils.hpp>
 
 #include <gpgme.h>
 
@@ -50,6 +52,10 @@ public:
     static bool checkSocketCancellation(QLocalSocket *socket, bool &cancelledFlag);
 
 private:
+    static QString networkErrorDetail(const DownloadResult &res) {
+        return !res.errorString.isEmpty() ? res.errorString : QStringLiteral("Network error (%1)").arg(res.error);
+    }
+
     static QString calculateLocalMd5(const QString &filePath);
 
     static bool executeGpgVerification(const gpgme_ctx_t *ctx, const QString &ascPath, const QString &pkgPath);

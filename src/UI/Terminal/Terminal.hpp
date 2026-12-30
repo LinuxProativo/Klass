@@ -38,6 +38,8 @@ public:
 
     bool confirmIfNeeded();
 
+    void resetTerminal();
+
 signals:
     void inputEntered(const QByteArray &data);
 
@@ -54,8 +56,6 @@ private:
     void appendText(const QString &text) const { terminalView->appendTerminalText(text); }
 
     void onRetryClicked();
-
-    void resetTerminal();
 
     QHBoxLayout *buttonLayout{};
     QPushButton *btnAction{}, *btnRetry{};

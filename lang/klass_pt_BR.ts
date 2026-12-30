@@ -32,7 +32,7 @@
 <context>
     <name>CategoryFilterProxyModel</name>
     <message>
-        <location filename="../src/Models/CategoryFilterProxyModel.cpp" line="120"/>
+        <location filename="../src/Models/CategoryFilterProxyModel.cpp" line="121"/>
         <source>Overview</source>
         <translation>Visão Geral</translation>
     </message>
@@ -185,84 +185,84 @@
     </message>
     <message>
         <location filename="../src/InstallPackage/InstallPackage.cpp" line="81"/>
-        <location filename="../src/InstallPackage/InstallPackage.cpp" line="264"/>
-        <location filename="../src/InstallPackage/InstallPackage.cpp" line="318"/>
+        <location filename="../src/InstallPackage/InstallPackage.cpp" line="265"/>
+        <location filename="../src/InstallPackage/InstallPackage.cpp" line="319"/>
         <source>Install</source>
         <translation>Instalar</translation>
     </message>
     <message>
         <location filename="../src/InstallPackage/InstallPackage.cpp" line="82"/>
-        <location filename="../src/InstallPackage/InstallPackage.cpp" line="222"/>
+        <location filename="../src/InstallPackage/InstallPackage.cpp" line="223"/>
         <source>Remove</source>
         <translation>Remover</translation>
     </message>
     <message>
-        <location filename="../src/InstallPackage/InstallPackage.cpp" line="233"/>
+        <location filename="../src/InstallPackage/InstallPackage.cpp" line="234"/>
         <source>Package</source>
         <translation>Pacote</translation>
     </message>
     <message>
-        <location filename="../src/InstallPackage/InstallPackage.cpp" line="255"/>
+        <location filename="../src/InstallPackage/InstallPackage.cpp" line="256"/>
         <source>Invalid Slackware Package</source>
         <translation>Pacote do Slackware Inválido</translation>
     </message>
     <message>
-        <location filename="../src/InstallPackage/InstallPackage.cpp" line="260"/>
+        <location filename="../src/InstallPackage/InstallPackage.cpp" line="261"/>
         <source>Invalid Package</source>
         <translation>Pacote Inválido</translation>
     </message>
     <message>
-        <location filename="../src/InstallPackage/InstallPackage.cpp" line="279"/>
+        <location filename="../src/InstallPackage/InstallPackage.cpp" line="280"/>
         <source>Version</source>
         <translation>Versão</translation>
     </message>
     <message>
-        <location filename="../src/InstallPackage/InstallPackage.cpp" line="280"/>
+        <location filename="../src/InstallPackage/InstallPackage.cpp" line="281"/>
         <source>Repository</source>
         <translation>Repositório</translation>
     </message>
     <message>
-        <location filename="../src/InstallPackage/InstallPackage.cpp" line="287"/>
+        <location filename="../src/InstallPackage/InstallPackage.cpp" line="288"/>
         <source>Missing dependencies</source>
         <translation>Dependências Faltantes</translation>
     </message>
     <message>
-        <location filename="../src/InstallPackage/InstallPackage.cpp" line="291"/>
+        <location filename="../src/InstallPackage/InstallPackage.cpp" line="292"/>
         <source>Not installed</source>
         <translation>Não Instalado</translation>
     </message>
     <message>
-        <location filename="../src/InstallPackage/InstallPackage.cpp" line="295"/>
+        <location filename="../src/InstallPackage/InstallPackage.cpp" line="296"/>
         <source>Installed</source>
         <translation>Instalado</translation>
     </message>
     <message>
-        <location filename="../src/InstallPackage/InstallPackage.cpp" line="299"/>
+        <location filename="../src/InstallPackage/InstallPackage.cpp" line="300"/>
         <source>Outdated</source>
         <translation>Desatualizado</translation>
     </message>
     <message>
-        <location filename="../src/InstallPackage/InstallPackage.cpp" line="303"/>
+        <location filename="../src/InstallPackage/InstallPackage.cpp" line="304"/>
         <source>Updatable</source>
         <translation>Atualização</translation>
     </message>
     <message>
-        <location filename="../src/InstallPackage/InstallPackage.cpp" line="311"/>
+        <location filename="../src/InstallPackage/InstallPackage.cpp" line="312"/>
         <source>Reinstall</source>
         <translation>Reinstalar</translation>
     </message>
     <message>
-        <location filename="../src/InstallPackage/InstallPackage.cpp" line="313"/>
+        <location filename="../src/InstallPackage/InstallPackage.cpp" line="314"/>
         <source>Downgrade</source>
         <translation>Desatualizar</translation>
     </message>
     <message>
-        <location filename="../src/InstallPackage/InstallPackage.cpp" line="315"/>
+        <location filename="../src/InstallPackage/InstallPackage.cpp" line="316"/>
         <source>Upgrade</source>
         <translation>Atualizar</translation>
     </message>
     <message>
-        <location filename="../src/InstallPackage/InstallPackage.cpp" line="323"/>
+        <location filename="../src/InstallPackage/InstallPackage.cpp" line="324"/>
         <source>No description available.</source>
         <translation>Descrição Indisponível.</translation>
     </message>
@@ -350,7 +350,7 @@
     </message>
     <message>
         <location filename="../src/Klass.cpp" line="75"/>
-        <location filename="../src/Klass.cpp" line="1468"/>
+        <location filename="../src/Klass.cpp" line="1407"/>
         <source>Update Database</source>
         <translation>Atualizar Base de Dados</translation>
     </message>
@@ -385,28 +385,28 @@
         <translation>Gerenciar Arquivos de Configurações (.new)</translation>
     </message>
     <message>
-        <location filename="../src/Klass.cpp" line="341"/>
+        <location filename="../src/Klass.cpp" line="381"/>
         <source>Select All Updates</source>
         <translation>Selecionar Todas as Atualizações</translation>
     </message>
     <message>
-        <location filename="../src/Klass.cpp" line="342"/>
+        <location filename="../src/Klass.cpp" line="382"/>
         <source>Are you sure you want to select all available package updates?</source>
         <translation>Tem Certeza que Deseja Selecionar Todas as Atualizações de Pacotes Disponíveis?</translation>
     </message>
     <message>
-        <location filename="../src/Klass.cpp" line="543"/>
+        <location filename="../src/Klass.cpp" line="610"/>
         <source>Configuration Files</source>
         <translation>Arquivos de Configurações</translation>
     </message>
     <message>
-        <location filename="../src/Klass.cpp" line="544"/>
+        <location filename="../src/Klass.cpp" line="611"/>
         <source>No .new configuration files found on the system.</source>
         <translation>Nenhum Arquivo de Configuração .new Encontrado no Sistema.</translation>
     </message>
     <message>
         <location filename="../src/Klass.cpp" line="106"/>
-        <location filename="../src/Klass.cpp" line="653"/>
+        <location filename="../src/Klass.cpp" line="703"/>
         <source>All Packages</source>
         <translation>Todos os Pacotes</translation>
     </message>
@@ -446,139 +446,135 @@
         <translation>Pendentes</translation>
     </message>
     <message>
-        <location filename="../src/Klass.cpp" line="244"/>
+        <location filename="../src/Klass.cpp" line="246"/>
         <source>Database Update Required</source>
         <translation>Requer Atualização da Base de Dados</translation>
     </message>
     <message>
-        <location filename="../src/Klass.cpp" line="245"/>
+        <location filename="../src/Klass.cpp" line="247"/>
         <source>Repositories have changed. Please update the database before marking updates.</source>
         <translation>Os Repositórios Foram Alterados. Atualize o Banco de Dados Antes de Marcar as Atualizações.</translation>
     </message>
     <message>
-        <location filename="../src/Klass.cpp" line="253"/>
+        <location filename="../src/Klass.cpp" line="255"/>
         <source>Database Update Available</source>
         <translation>Atualizações Disponíveis</translation>
     </message>
     <message>
-        <location filename="../src/Klass.cpp" line="254"/>
+        <location filename="../src/Klass.cpp" line="256"/>
         <source>A database update is available. Please update the database before marking updates.</source>
         <translation>Há uma Atualização da Base de Dados Disponível. Atualize a Base de Dados Antes de Marcar as Atualizações.</translation>
     </message>
     <message>
-        <location filename="../src/Klass.cpp" line="966"/>
+        <location filename="../src/Klass.cpp" line="882"/>
         <source>Others</source>
         <translation>Outros</translation>
     </message>
     <message>
-        <location filename="../src/Klass.cpp" line="1238"/>
+        <location filename="../src/Klass.cpp" line="1177"/>
         <source>Verification of CHECKSUMS signature failed.</source>
         <translation>A verificação da assinatura de CHECKSUMS falhou.</translation>
     </message>
     <message>
-        <location filename="../src/Klass.cpp" line="1239"/>
-        <location filename="../src/Klass.cpp" line="1244"/>
-        <location filename="../src/Klass.cpp" line="1249"/>
-        <location filename="../src/Klass.cpp" line="1254"/>
-        <location filename="../src/Klass.cpp" line="1259"/>
+        <location filename="../src/Klass.cpp" line="1178"/>
+        <location filename="../src/Klass.cpp" line="1183"/>
+        <location filename="../src/Klass.cpp" line="1188"/>
+        <location filename="../src/Klass.cpp" line="1193"/>
+        <location filename="../src/Klass.cpp" line="1198"/>
         <source>Repository</source>
         <translation>Repositório</translation>
     </message>
     <message>
-        <location filename="../src/Klass.cpp" line="1240"/>
+        <location filename="../src/Klass.cpp" line="1179"/>
         <source>File</source>
         <translation>Arquivo</translation>
     </message>
     <message>
-        <location filename="../src/Klass.cpp" line="1241"/>
-        <location filename="../src/Klass.cpp" line="1250"/>
-        <location filename="../src/Klass.cpp" line="1260"/>
+        <location filename="../src/Klass.cpp" line="1180"/>
+        <location filename="../src/Klass.cpp" line="1189"/>
+        <location filename="../src/Klass.cpp" line="1199"/>
         <source>Choose what you want to do:</source>
         <translation>Escolha o que deseja fazer:</translation>
     </message>
     <message>
-        <location filename="../src/Klass.cpp" line="1243"/>
+        <location filename="../src/Klass.cpp" line="1182"/>
         <source>No CHECKSUMS.md5 file was found.</source>
         <translation>Nenhum arquivo CHECKSUMS.md5 foi encontrado.</translation>
     </message>
     <message>
-        <location filename="../src/Klass.cpp" line="1245"/>
+        <location filename="../src/Klass.cpp" line="1184"/>
         <source>If you still want to use this repository, you can disable verification or remove it:</source>
         <translation>Se ainda desejar usar este repositório, você pode desativar a verificação ou removê-lo:</translation>
     </message>
     <message>
-        <location filename="../src/Klass.cpp" line="1247"/>
+        <location filename="../src/Klass.cpp" line="1186"/>
         <source>No OpenPGP signature (.asc) was found.</source>
         <translation>Nenhuma assinatura OpenPGP (.asc) foi encontrada.</translation>
     </message>
     <message>
-        <location filename="../src/Klass.cpp" line="1248"/>
-        <location filename="../src/Klass.cpp" line="1253"/>
-        <location filename="../src/Klass.cpp" line="1258"/>
+        <location filename="../src/Klass.cpp" line="1187"/>
+        <location filename="../src/Klass.cpp" line="1192"/>
+        <location filename="../src/Klass.cpp" line="1197"/>
         <source>Package</source>
         <translation>Pacote</translation>
     </message>
     <message>
-        <location filename="../src/Klass.cpp" line="1252"/>
+        <location filename="../src/Klass.cpp" line="1191"/>
         <source>No checksum was found.</source>
         <translation>Nenhum checksum foi encontrado.</translation>
     </message>
     <message>
-        <location filename="../src/Klass.cpp" line="1255"/>
+        <location filename="../src/Klass.cpp" line="1194"/>
         <source>If you still want to use this package anyway, you can disable verification or remove the repository:</source>
         <translation>Se ainda desejar usar este pacote mesmo assim, você pode desativar a verificação ou remover o repositório:</translation>
     </message>
     <message>
-        <location filename="../src/Klass.cpp" line="1257"/>
+        <location filename="../src/Klass.cpp" line="1196"/>
         <source>OpenPGP signature verification failed.</source>
         <translation>A verificação da assinatura OpenPGP falhou.</translation>
     </message>
     <message>
-        <location filename="../src/Klass.cpp" line="1268"/>
+        <location filename="../src/Klass.cpp" line="1207"/>
         <source>Verification Alert</source>
         <translation>Alerta de Verificação</translation>
     </message>
     <message>
-        <location filename="../src/Klass.cpp" line="1269"/>
+        <location filename="../src/Klass.cpp" line="1208"/>
         <source>Disable Verification</source>
         <translation>Desativar Verificação</translation>
     </message>
     <message>
-        <location filename="../src/Klass.cpp" line="1271"/>
+        <location filename="../src/Klass.cpp" line="1210"/>
         <source>Remove Repository</source>
         <translation>Remover Repositório</translation>
     </message>
     <message>
-        <location filename="../src/Klass.cpp" line="1273"/>
+        <location filename="../src/Klass.cpp" line="1212"/>
         <source>Cancel</source>
         <translation>Cancelar</translation>
     </message>
     <message>
-        <location filename="../src/Klass.cpp" line="1458"/>
+        <location filename="../src/Klass.cpp" line="1397"/>
         <source>Configuration Required</source>
         <translation>Configurações Necessárias</translation>
     </message>
     <message>
-        <location filename="../src/Klass.cpp" line="1459"/>
+        <location filename="../src/Klass.cpp" line="1398"/>
         <source>Enable at least one mirror or SlackBuild repository to update.</source>
         <translation>Habilite pelo menos um espelho ou repositório SlackBuild para atualizar.</translation>
     </message>
     <message>
-        <source>Enable official mirror to update.</source>
-        <translation type="vanished">É Necessário Habilitar um Espelho Oficial Antes de Atualizar.</translation>
-    </message>
-    <message>
-        <location filename="../src/Klass.cpp" line="1469"/>
+        <location filename="../src/Klass.cpp" line="1408"/>
         <source>No update notification was received. Would you like to update the database anyway?</source>
         <translation>Nenhuma Notificação de Atualização foi Recebida. Deseja Atualizar a Base de Dados Mesmo Assim?</translation>
     </message>
     <message>
-        <location filename="../src/Klass.cpp" line="1530"/>
+        <location filename="../src/Klass.cpp" line="1470"/>
         <source>Update Slackware Database</source>
         <translation>Atualizar Base de Dados do Slackware</translation>
     </message>
     <message>
-        <location filename="../src/Klass.cpp" line="1590"/>
+        <location filename="../src/Klass.cpp" line="1521"/>
         <source>Processing Packages</source>
         <translation>Processando Pacotes</translation>
     </message>
@@ -1075,13 +1071,19 @@
     </message>
     <message>
         <location filename="../src/UI/RulesDialog/RuleUtils.cpp" line="18"/>
-        <location filename="../src/UI/RulesDialog/RuleUtils.cpp" line="37"/>
+        <location filename="../src/UI/RulesDialog/RuleUtils.cpp" line="40"/>
         <source>Any Repository</source>
         <translation>Todos</translation>
     </message>
     <message>
         <location filename="../src/UI/RulesDialog/RuleUtils.cpp" line="21"/>
-        <location filename="../src/UI/RulesDialog/RuleUtils.cpp" line="42"/>
+        <location filename="../src/UI/RulesDialog/RuleUtils.cpp" line="41"/>
+        <source>Official Repos</source>
+        <translation>Repositórios Oficiais</translation>
+    </message>
+    <message>
+        <location filename="../src/UI/RulesDialog/RuleUtils.cpp" line="24"/>
+        <location filename="../src/UI/RulesDialog/RuleUtils.cpp" line="47"/>
         <source>Others</source>
         <translation>Outros</translation>
     </message>
@@ -1166,7 +1168,7 @@
     <name>RepositoryTab</name>
     <message>
         <location filename="../src/RepositoryTab/RepositoryTab.cpp" line="32"/>
-        <location filename="../src/RepositoryTab/RepositoryTab.cpp" line="510"/>
+        <location filename="../src/RepositoryTab/RepositoryTab.cpp" line="537"/>
         <source>Categories</source>
         <translation>Categorias</translation>
     </message>
@@ -1181,114 +1183,93 @@
         <translation>Arquivos</translation>
     </message>
     <message>
-        <source>Package Name</source>
-        <translation type="vanished">Nome do Pacote</translation>
-    </message>
-    <message>
-        <source>Package Version</source>
-        <translation type="vanished">Versão</translation>
-    </message>
-    <message>
-        <source>Package Repository</source>
-        <translation type="vanished">Repositório</translation>
-    </message>
-    <message>
-        <source>Mirror URL</source>
-        <translation type="vanished">Link do Repositório</translation>
-    </message>
-    <message>
-        <source>Package Size</source>
-        <translation type="vanished">Tamanho</translation>
-    </message>
-    <message>
-        <source>Installed Package Size</source>
-        <translation type="vanished">Tamanho Instalado</translation>
-    </message>
-    <message>
-        <source>Package MD5</source>
-        <translation type="vanished">CheckSum MD5</translation>
-    </message>
-    <message>
-        <source>Signature MD5</source>
-        <translation type="vanished">MD5 da Assinatura</translation>
-    </message>
-    <message>
-        <source>Repository Path</source>
-        <translation type="vanished">Local do Repositório</translation>
-    </message>
-    <message>
-        <source>Package Required</source>
-        <translation type="vanished">Pacotes Requeridos</translation>
-    </message>
-    <message>
-        <source>Package Conflicts</source>
-        <translation type="vanished">Pacotes Conflitantes</translation>
-    </message>
-    <message>
-        <source>Package Suggests</source>
-        <translation type="vanished">Pacotes Sugeridos</translation>
-    </message>
-    <message>
-        <source>Package Description</source>
-        <translation type="vanished">Descrição</translation>
-    </message>
-    <message>
-        <location filename="../src/RepositoryTab/RepositoryTab.cpp" line="512"/>
+        <location filename="../src/RepositoryTab/RepositoryTab.cpp" line="539"/>
         <source>Overview</source>
         <translation>Visão Geral</translation>
     </message>
     <message>
-        <location filename="../src/RepositoryTab/RepositoryTab.cpp" line="854"/>
+        <location filename="../src/RepositoryTab/RepositoryTab.cpp" line="919"/>
+        <source>Unlock</source>
+        <translation>Desbloquear</translation>
+    </message>
+    <message>
+        <location filename="../src/RepositoryTab/RepositoryTab.cpp" line="927"/>
+        <source>Deprioritize</source>
+        <translation>Despriorizar</translation>
+    </message>
+    <message>
+        <location filename="../src/RepositoryTab/RepositoryTab.cpp" line="941"/>
+        <location filename="../src/RepositoryTab/RepositoryTab.cpp" line="963"/>
+        <source>General Actions</source>
+        <translation>Ações Gerais</translation>
+    </message>
+    <message>
+        <location filename="../src/RepositoryTab/RepositoryTab.cpp" line="943"/>
+        <location filename="../src/RepositoryTab/RepositoryTab.cpp" line="965"/>
         <source>Administrative Actions</source>
         <translation>Ações Administrativas</translation>
     </message>
     <message>
-        <location filename="../src/RepositoryTab/RepositoryTab.cpp" line="159"/>
+        <location filename="../src/RepositoryTab/RepositoryTab.cpp" line="184"/>
         <source>Install</source>
         <translation>Instalar</translation>
     </message>
     <message>
-        <location filename="../src/RepositoryTab/RepositoryTab.cpp" line="135"/>
+        <location filename="../src/RepositoryTab/RepositoryTab.cpp" line="130"/>
+        <source>Unselect All</source>
+        <translation>Desmarcar Todos</translation>
+    </message>
+    <message>
+        <location filename="../src/RepositoryTab/RepositoryTab.cpp" line="142"/>
+        <source>Refresh Package List</source>
+        <translation>Atualizar Lista de Pacotes</translation>
+    </message>
+    <message>
+        <location filename="../src/RepositoryTab/RepositoryTab.cpp" line="160"/>
         <source>Build</source>
         <translation>Compilar</translation>
     </message>
     <message>
-        <location filename="../src/RepositoryTab/RepositoryTab.cpp" line="138"/>
+        <location filename="../src/RepositoryTab/RepositoryTab.cpp" line="163"/>
         <source>Update Build</source>
         <translation>Atualizar Compilação</translation>
     </message>
     <message>
-        <location filename="../src/RepositoryTab/RepositoryTab.cpp" line="141"/>
+        <location filename="../src/RepositoryTab/RepositoryTab.cpp" line="166"/>
         <source>Rebuild</source>
         <translation>Recompilar</translation>
     </message>
     <message>
-        <location filename="../src/RepositoryTab/RepositoryTab.cpp" line="165"/>
+        <location filename="../src/RepositoryTab/RepositoryTab.cpp" line="190"/>
         <source>Upgrade</source>
         <translation>Atualizar</translation>
     </message>
     <message>
-        <location filename="../src/RepositoryTab/RepositoryTab.cpp" line="171"/>
+        <location filename="../src/RepositoryTab/RepositoryTab.cpp" line="196"/>
         <source>Reinstall</source>
         <translation>Reinstalar</translation>
     </message>
     <message>
-        <location filename="../src/RepositoryTab/RepositoryTab.cpp" line="177"/>
+        <location filename="../src/RepositoryTab/RepositoryTab.cpp" line="202"/>
         <source>Rollback</source>
         <translation>Reverter</translation>
     </message>
     <message>
-        <location filename="../src/RepositoryTab/RepositoryTab.cpp" line="129"/>
+        <location filename="../src/RepositoryTab/RepositoryTab.cpp" line="136"/>
         <source>Remove</source>
         <translation>Desinstalar</translation>
     </message>
     <message>
-        <location filename="../src/RepositoryTab/RepositoryTab.cpp" line="182"/>
+        <location filename="../src/RepositoryTab/RepositoryTab.cpp" line="148"/>
+        <location filename="../src/RepositoryTab/RepositoryTab.cpp" line="922"/>
+        <location filename="../src/RepositoryTab/RepositoryTab.cpp" line="974"/>
         <source>Lock</source>
         <translation>Bloquear</translation>
     </message>
     <message>
-        <location filename="../src/RepositoryTab/RepositoryTab.cpp" line="188"/>
+        <location filename="../src/RepositoryTab/RepositoryTab.cpp" line="154"/>
+        <location filename="../src/RepositoryTab/RepositoryTab.cpp" line="930"/>
+        <location filename="../src/RepositoryTab/RepositoryTab.cpp" line="976"/>
         <source>Prioritize</source>
         <translation>Priorizar</translation>
     </message>
@@ -1676,18 +1657,14 @@
         <translation>As Seguintes Alterações de Pacotes Estão Prontas para Serem Aplicadas:</translation>
     </message>
     <message>
-        <location filename="../src/UI/SummaryDialog.cpp" line="141"/>
+        <location filename="../src/UI/SummaryDialog.cpp" line="142"/>
         <source>Pending Package Changes</source>
         <translation>Alterações de Pacotes Pendentes</translation>
     </message>
     <message>
-        <location filename="../src/UI/SummaryDialog.cpp" line="142"/>
+        <location filename="../src/UI/SummaryDialog.cpp" line="143"/>
         <source>There are no pending package operations.</source>
         <translation>Não há Operações de Pacotes Pendentes.</translation>
-    </message>
-    <message>
-        <source>dependency</source>
-        <translation type="vanished">dependência</translation>
     </message>
     <message>
         <location filename="../src/UI/SummaryDialog.cpp" line="117"/>
@@ -1701,7 +1678,7 @@
     </message>
     <message>
         <location filename="../src/UI/SummaryDialog.cpp" line="75"/>
-        <location filename="../src/UI/SummaryDialog.cpp" line="129"/>
+        <location filename="../src/UI/SummaryDialog.cpp" line="130"/>
         <source>Pending package changes</source>
         <translation>Alterações de Pacotes Pendentes</translation>
     </message>
@@ -1717,26 +1694,31 @@
     </message>
     <message>
         <location filename="../src/UI/SummaryDialog.cpp" line="120"/>
+        <source>To Rollback</source>
+        <translation>Marcados para Reversão</translation>
+    </message>
+    <message>
+        <location filename="../src/UI/SummaryDialog.cpp" line="121"/>
         <source>To Build</source>
         <translation>Para Compilar</translation>
     </message>
     <message>
-        <location filename="../src/UI/SummaryDialog.cpp" line="121"/>
+        <location filename="../src/UI/SummaryDialog.cpp" line="122"/>
         <source>To Update Build</source>
         <translation>Para Atualizar Compilação</translation>
     </message>
     <message>
-        <location filename="../src/UI/SummaryDialog.cpp" line="122"/>
+        <location filename="../src/UI/SummaryDialog.cpp" line="123"/>
         <source>To Rebuild</source>
         <translation>Para Recompilar</translation>
     </message>
     <message>
-        <location filename="../src/UI/SummaryDialog.cpp" line="123"/>
+        <location filename="../src/UI/SummaryDialog.cpp" line="124"/>
         <source>To Remove</source>
         <translation>Marcados para Remoção</translation>
     </message>
     <message>
-        <location filename="../src/UI/SummaryDialog.cpp" line="197"/>
+        <location filename="../src/UI/SummaryDialog.cpp" line="198"/>
         <source>dependency of</source>
         <translation>dependência de</translation>
     </message>

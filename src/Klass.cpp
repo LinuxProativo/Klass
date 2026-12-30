@@ -1466,6 +1466,7 @@ void Klass::onHelperReady() {
         lastUpdateFailed = false;
         isUpdatingDatabase = true;
         updateStatusIndicator();
+        terminalDialog->resetTerminal();
         terminalDialog->setWindowTitle(tr("Update Slackware Database"));
         terminalDialog->setOperationRequest(true);
         terminalDialog->show();
@@ -1516,6 +1517,7 @@ void Klass::onHelperReady() {
                                 edit.toIpcString().toUtf8() + Protocol::SEP);
     } else if (pending == PendingAction::ProcessTransaction) {
         lastTerminalAction = PendingAction::ProcessTransaction;
+        terminalDialog->resetTerminal();
         terminalDialog->setWindowTitle(tr("Processing Packages"));
         terminalDialog->setOperationRequest(true);
         terminalDialog->show();

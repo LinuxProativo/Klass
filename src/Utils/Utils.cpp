@@ -34,7 +34,7 @@ namespace Utils {
      * @param range Optional HTTP Range header (e.g., "bytes=0-255").
      * @param cancelCheck Optional callback executed periodically to query whether to abort.
      * @param sharedNam Optional QNetworkAccessManager to reuse connections/TLS across multiple downloads.
-     * @return DownloadResult Containing execution status, HTTP status code, on-the-fly MD5, and payload.
+     * @return DownloadResult Containing execution status, HTTP status code, on-the-fly MD5, error details, and payload.
      */
     DownloadResult download(const QUrl &url, const QString &destinationPath,
                             const QByteArray &range, const std::function<bool()> &cancelCheck,
@@ -103,6 +103,8 @@ namespace Utils {
 
         result.statusCode = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
         result.error = reply->error();
+        if (result.error != QNetworkReply::NoError)
+            result.errorString = reply->errorString();
 
         if (toFile) {
             if (reply->bytesAvailable() > 0) {
@@ -136,6 +138,32 @@ namespace Utils {
 
         reply->deleteLater();
         return result;
+    }
+
+    /**
+     * @brief Checks whether @p error indicates a network/connection failure rather than an HTTP/file error.
+     * @param error Network error code returned by QNetworkReply.
+     * @return True when retrying fallback URLs on the same connection is unlikely to succeed.
+     */
+    bool isNetworkError(const QNetworkReply::NetworkError error) {
+        switch (error) {
+            case QNetworkReply::ConnectionRefusedError:
+            case QNetworkReply::RemoteHostClosedError:
+            case QNetworkReply::HostNotFoundError:
+            case QNetworkReply::TimeoutError:
+            case QNetworkReply::TemporaryNetworkFailureError:
+            case QNetworkReply::NetworkSessionFailedError:
+            case QNetworkReply::BackgroundRequestNotAllowedError:
+            case QNetworkReply::ProxyConnectionRefusedError:
+            case QNetworkReply::ProxyConnectionClosedError:
+            case QNetworkReply::ProxyNotFoundError:
+            case QNetworkReply::ProxyTimeoutError:
+            case QNetworkReply::UnknownNetworkError:
+            case QNetworkReply::UnknownProxyError:
+                return true;
+            default:
+                return false;
+        }
     }
 
     /**

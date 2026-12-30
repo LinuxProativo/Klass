@@ -147,6 +147,7 @@ void InstallPackage::ensureHelper() {
         if (pendingPayload.isEmpty())
             return;
 
+        terminalDialog->resetTerminal();
         terminalDialog->setWindowTitle(pendingTerminalTitle);
         terminalDialog->setOperationRequest(true);
         terminalDialog->show();
