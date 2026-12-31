@@ -9,30 +9,10 @@
 #include <QSet>
 
 #include <TaskManager.hpp>
+#include <TransactionPkg.hpp>
 #include <Utils.hpp>
 
 #include <gpgme.h>
-
-/**
- * @struct TransactionPkg
- * @brief Represents a package or SlackBuild prepared for download, compilation, and installation inside the Helper context.
- */
-struct TransactionPkg {
-    QString action{};
-    QString name{};
-    QString version{};
-    QString repo{};
-    QString category{};
-    QString url{};
-    QString ascUrl{};
-    QString md5{};
-    QString ascMd5{};
-    QString sbBaseUrl{};
-    QString sbLocation{};
-    QString sbFiles{};
-    QString sbTag{};
-    QString sbEnv{};
-};
 
 /**
  * @class HelperUtils
