@@ -1,5 +1,5 @@
 /**
-* @file SummaryDialog.hpp
+ * @file SummaryDialog.hpp
  * @brief Header for summary of packages actions using TreeWidget (QTreeView based).
  */
 
