@@ -70,6 +70,8 @@ private:
 
     void onKeepCacheToggled(bool checked);
 
+    void onSlackBuildGlobalEnvChanged(const QString &env);
+
     void onPostInstallItemChanged(const QListWidgetItem *item);
 
     void addPostInstallTask(const QString &label, PostInstallTask task) const;
@@ -86,14 +88,15 @@ private:
     QCheckBox *bakOrigOverwriteCB{}, *keepCacheCB{}, *verifyChecksumCB{};
     QComboBox *downloadMethodCombo{}, *checksumComboBox{};
     QFrame *hLine{};
-    QGroupBox *verificationGroup{}, *cacheGroup{}, *postInstallGroup{}, *startupGroup{};
+    QGroupBox *verificationGroup{}, *cacheGroup{}, *slackBuildEnvGroup{}, *postInstallGroup{}, *startupGroup{};
     QGroupBox *updateOptionGroup{}, *repoGroup{}, *downloadCommandsGroup{};
     QHBoxLayout *checksumSelectLayout{};
-    QLabel *downloadMethodLabel{}, *extraParamsLabel{}, *preferredChecksumLabel{};
-    QLineEdit *extraParamsEdit{};
+    QLabel *downloadMethodLabel{}, *extraParamsLabel{}, *preferredChecksumLabel{}, *slackBuildEnvLabel{};
+    QLineEdit *extraParamsEdit{}, *slackBuildEnvEdit{};
     QListWidget *postInstallList{};
     QTabWidget *tabWidget{};
-    QVBoxLayout *adminLayout{}, *verificationLayout{}, *cacheLayout{}, *postInstallLayout{}, *mainLayout{};
+    QVBoxLayout *adminLayout{}, *verificationLayout{}, *cacheLayout{}, *slackBuildEnvLayout{};
+    QVBoxLayout *postInstallLayout{}, *mainLayout{};
     QVBoxLayout *commandsLayout{}, *downloadCommandsLayout{}, *interfaceLayout{};
     QVBoxLayout *startupLayout{}, *updateOptionsLayout{}, *repoLayout{};
     QWidget *interfaceTab{}, *commandsTab{}, *adminTab{};

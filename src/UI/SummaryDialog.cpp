@@ -1,47 +1,50 @@
 /**
  * @file SummaryDialog.cpp
- * @brief Implementation of SummaryDialog using TreeWidget with QStandardItemModel.
+ * @brief Implementation of SummaryDialog using TreeWidget with QStandardItemModel and SlackBuild env options.
  */
 
 #include <QMessageBox>
 
+#include <SlackBuildEnvDialog.hpp>
 #include <SummaryDialog.hpp>
 
-namespace {
-    /**
-     * @brief Formats a PendingPackage into a human-readable display string.
-     * @param pkg The pending package to format.
-     * @return Formatted label string.
-     */
-    QString formatPackageLabel(const PendingPkg &pkg) {
-        if (!pkg.previousVersion.isEmpty())
-            return QStringLiteral("%1-%2 ⟶ %1-%3").arg(pkg.name, pkg.previousVersion, pkg.version);
+/**
+ * @brief Formats a PendingPkg into a human-readable display string, showing temporary SlackBuild env when set.
+ * @param pkg The pending package to format.
+ * @return Formatted label string.
+ */
+QString SummaryDialog::formatPackageLabel(const PendingPkg &pkg) {
+    QString label = !pkg.previousVersion.isEmpty()
+                        ? QStringLiteral("%1-%2 ⟶ %1-%3").arg(pkg.name, pkg.previousVersion, pkg.version)
+                        : QStringLiteral("%1-%2").arg(pkg.name, pkg.version);
 
-        return QStringLiteral("%1-%2").arg(pkg.name, pkg.version);
-    }
+    if (pkg.isSlackBuild && !pkg.sbEnv.trimmed().isEmpty())
+        label += QStringLiteral("  [%1]").arg(pkg.sbEnv.trimmed());
 
-    /**
-     * @brief Groups packages by repo name, preserving first-seen repo order.
-     * @param pkgs The packages to group.
-     * @return Ordered list of (repoName, packages) groups.
-     */
-    QList<QPair<QString, QList<PendingPkg> > > groupByRepo(const QList<PendingPkg> &pkgs) {
-        QList<QPair<QString, QList<PendingPkg> > > groups;
-        QHash<QString, int> indexByRepo;
+    return label;
+}
 
-        for (const auto &pkg: pkgs) {
-            const QString repo = pkg.repoName.isEmpty() ? QObject::tr("Unknown") : pkg.repoName;
+/**
+ * @brief Groups packages by repo name, preserving first-seen repo order.
+ * @param pkgs The packages to group.
+ * @return Ordered list of (repoName, packages) groups.
+ */
+QList<QPair<QString, QList<PendingPkg> > > SummaryDialog::groupByRepo(const QList<PendingPkg> &pkgs) {
+    QList<QPair<QString, QList<PendingPkg> > > groups;
+    QHash<QString, int> indexByRepo;
 
-            if (const auto it = indexByRepo.constFind(repo); it != indexByRepo.constEnd()) {
-                groups[it.value()].second.append(pkg);
-            } else {
-                indexByRepo.insert(repo, static_cast<int>(groups.size()));
-                groups.append({repo, {pkg}});
-            }
+    for (const auto &pkg: pkgs) {
+        const QString repo = pkg.repoName.isEmpty() ? QObject::tr("Unknown") : pkg.repoName;
+
+        if (const auto it = indexByRepo.constFind(repo); it != indexByRepo.constEnd()) {
+            groups[it.value()].second.append(pkg);
+        } else {
+            indexByRepo.insert(repo, static_cast<int>(groups.size()));
+            groups.append({repo, {pkg}});
         }
-
-        return groups;
     }
+
+    return groups;
 }
 
 /**
@@ -76,11 +79,16 @@ SummaryDialog::SummaryDialog(QWidget *parent) : Dialog(parent, Qt::ApplicationMo
     totalStatsLabel->setFont(font);
     mainLayout->addWidget(totalStatsLabel);
 
+    btnBuildOptions = new QPushButton(tr("Build Options..."), this);
+    btnBuildOptions->setVisible(false);
+    connect(btnBuildOptions, &QPushButton::clicked, this, &SummaryDialog::onBuildOptionsClicked);
+
     cancelBtn = new QPushButton(tr("Cancel"), this);
     confirmBtn = new QPushButton(tr("Proceed"), this);
     confirmBtn->setDefault(true);
 
     buttonLayout = new QHBoxLayout();
+    buttonLayout->addWidget(btnBuildOptions);
     buttonLayout->addStretch();
     buttonLayout->addWidget(cancelBtn);
     buttonLayout->addWidget(confirmBtn);
@@ -103,32 +111,103 @@ SummaryDialog::~SummaryDialog() {
  * @param installs List of packages queued for installation (including dependencies).
  * @param updates List of packages queued for upgrade.
  * @param reinstalls List of packages queued for reinstallation.
+ * @param rollbacks List of packages queued for rollback.
  * @param removes List of packages queued for removal.
  * @param builds List of SlackBuilds queued for compilation (including dependencies).
  * @param updateBuilds List of SlackBuilds queued for update compilation.
  * @param rebuilds List of SlackBuilds queued for rebuild.
+ * @param initialGlobalSbEnv Initial effective global SlackBuild environment variables.
  */
 void SummaryDialog::loadTransaction(const QList<PendingPkg> &installs, const QList<PendingPkg> &updates,
                                     const QList<PendingPkg> &reinstalls, const QList<PendingPkg> &rollbacks,
                                     const QList<PendingPkg> &removes, const QList<PendingPkg> &builds,
-                                    const QList<PendingPkg> &updateBuilds, const QList<PendingPkg> &rebuilds) {
+                                    const QList<PendingPkg> &updateBuilds, const QList<PendingPkg> &rebuilds,
+                                    const QString &initialGlobalSbEnv) {
+    m_installs = installs;
+    m_updates = updates;
+    m_reinstalls = reinstalls;
+    m_rollbacks = rollbacks;
+    m_removes = removes;
+    m_builds = builds;
+    m_updateBuilds = updateBuilds;
+    m_rebuilds = rebuilds;
+    m_tempGlobalSbEnv = initialGlobalSbEnv;
+    m_globalSbEnvModified = false;
+
+    rebuildTree();
+}
+
+/**
+ * @brief Populates the tree model and updates total counts and the Build Options button visibility.
+ */
+void SummaryDialog::rebuildTree() {
     summaryModel->clear();
 
-    const int installCount = addInstallGroup(tr("To Install"), installs);
-    const int updateCount = addGroup(tr("To Upgrade"), updates);
-    const int reinstallCount = addGroup(tr("To Reinstall"), reinstalls);
-    const int rollbackCount = addGroup(tr("To Rollback"), rollbacks);
-    const int buildCount = addInstallGroup(tr("To Build"), builds);
-    const int updateBuildCount = addGroup(tr("To Update Build"), updateBuilds);
-    const int rebuildCount = addGroup(tr("To Rebuild"), rebuilds);
-    const int removeCount = addGroup(tr("To Remove"), removes);
+    const int installCount = addInstallGroup(tr("To Install"), m_installs);
+    const int updateCount = addGroup(tr("To Upgrade"), m_updates);
+    const int reinstallCount = addGroup(tr("To Reinstall"), m_reinstalls);
+    const int rollbackCount = addGroup(tr("To Rollback"), m_rollbacks);
+    const int buildCount = addInstallGroup(tr("To Build"), m_builds);
+    const int updateBuildCount = addGroup(tr("To Update Build"), m_updateBuilds);
+    const int rebuildCount = addGroup(tr("To Rebuild"), m_rebuilds);
+    const int removeCount = addGroup(tr("To Remove"), m_removes);
 
     summaryTree->expandAll();
 
-    totalCount = installCount + updateCount + reinstallCount + rollbackCount + buildCount +
-                 updateBuildCount + rebuildCount + removeCount;
+    const int sbTotal = buildCount + updateBuildCount + rebuildCount;
+    btnBuildOptions->setVisible(sbTotal > 0);
+
+    totalCount = installCount + updateCount + reinstallCount + rollbackCount + sbTotal + removeCount;
     totalStatsLabel->setText(tr("Pending package changes") + QStringLiteral(": %1.").arg(totalCount));
     confirmBtn->setEnabled(totalCount > 0);
+}
+
+/**
+ * @brief Opens SlackBuildEnvDialog to edit temporary global and per-SlackBuild environment variables.
+ */
+void SummaryDialog::onBuildOptionsClicked() {
+    QList<SlackBuildEnvItem> items;
+    items.reserve(m_builds.size() + m_updateBuilds.size() + m_rebuilds.size());
+
+    auto appendEntries = [&](const QList<PendingPkg> &list, const QString &actionLabel) {
+        for (const auto &pkg: list) {
+            const QString repo = pkg.repoName.isEmpty() ? tr("Unknown") : pkg.repoName;
+            items.append({
+                QStringLiteral("%1-%2 (%3 · %4)").arg(pkg.name, pkg.version, repo, actionLabel),
+                pkg.sbEnv
+            });
+        }
+    };
+
+    appendEntries(m_builds, tr("Build"));
+    appendEntries(m_updateBuilds, tr("Update Build"));
+    appendEntries(m_rebuilds, tr("Rebuild"));
+
+    SlackBuildEnvDialog dialog(m_tempGlobalSbEnv, items, this);
+    if (dialog.exec() != Accepted)
+        return;
+
+    if (const QString newGlobal = dialog.globalEnv(); newGlobal != m_tempGlobalSbEnv) {
+        m_tempGlobalSbEnv = newGlobal;
+        m_globalSbEnvModified = true;
+    }
+
+    const QStringList updatedEnvs = dialog.packageEnvs();
+    int idx = 0;
+
+    auto applyEntries = [&](QList<PendingPkg> &list) {
+        for (auto &pkg: list) {
+            if (idx < updatedEnvs.size())
+                pkg.sbEnv = updatedEnvs.at(idx);
+            ++idx;
+        }
+    };
+
+    applyEntries(m_builds);
+    applyEntries(m_updateBuilds);
+    applyEntries(m_rebuilds);
+
+    rebuildTree();
 }
 
 /**

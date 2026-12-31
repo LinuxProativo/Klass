@@ -28,14 +28,33 @@ public:
     void loadTransaction(const QList<PendingPkg> &installs, const QList<PendingPkg> &updates,
                          const QList<PendingPkg> &reinstalls, const QList<PendingPkg> &rollbacks,
                          const QList<PendingPkg> &removes, const QList<PendingPkg> &builds = {},
-                         const QList<PendingPkg> &updateBuilds = {}, const QList<PendingPkg> &rebuilds = {});
+                         const QList<PendingPkg> &updateBuilds = {}, const QList<PendingPkg> &rebuilds = {},
+                         const QString &initialGlobalSbEnv = {});
+
+    [[nodiscard]] const QList<PendingPkg> &builds() const { return m_builds; }
+
+    [[nodiscard]] const QList<PendingPkg> &updateBuilds() const { return m_updateBuilds; }
+
+    [[nodiscard]] const QList<PendingPkg> &rebuilds() const { return m_rebuilds; }
+
+    [[nodiscard]] QString globalSlackBuildEnv() const { return m_tempGlobalSbEnv; }
+
+    [[nodiscard]] bool hasGlobalSlackBuildEnvOverride() const { return m_globalSbEnvModified; }
 
     int exec() override;
 
 private:
-    int addInstallGroup(const QString &title, const QList<PendingPkg> &pkgs) const;
+    static QString formatPackageLabel(const PendingPkg &pkg);
 
-    int addGroup(const QString &title, const QList<PendingPkg> &pkgs) const;
+    static QList<QPair<QString, QList<PendingPkg> > > groupByRepo(const QList<PendingPkg> &pkgs);
+
+    void rebuildTree();
+
+    void onBuildOptionsClicked();
+
+    [[nodiscard]] int addInstallGroup(const QString &title, const QList<PendingPkg> &pkgs) const;
+
+    [[nodiscard]] int addGroup(const QString &title, const QList<PendingPkg> &pkgs) const;
 
     void onConfirmClicked() { this->accept(); }
 
@@ -43,11 +62,16 @@ private:
 
     QHBoxLayout *buttonLayout{};
     QLabel *totalStatsLabel{}, *headerLabel{};
-    QPushButton *confirmBtn{}, *cancelBtn{};
+    QPushButton *btnBuildOptions{}, *confirmBtn{}, *cancelBtn{};
     QVBoxLayout *mainLayout{};
 
     TreeWidget *summaryTree{};
     QStandardItemModel *summaryModel{};
+
+    QList<PendingPkg> m_installs{}, m_updates{}, m_reinstalls{}, m_rollbacks{}, m_removes{};
+    QList<PendingPkg> m_builds{}, m_updateBuilds{}, m_rebuilds{};
+    QString m_tempGlobalSbEnv{};
+    bool m_globalSbEnvModified{false};
     int totalCount{0};
 };
 

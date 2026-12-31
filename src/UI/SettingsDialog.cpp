@@ -146,6 +146,15 @@ SettingsDialog::SettingsDialog(QWidget *parent) : Dialog(parent, Qt::Application
     cacheLayout = new QVBoxLayout(cacheGroup);
     cacheLayout->addWidget(keepCacheCB);
 
+    slackBuildEnvGroup = new QGroupBox(tr("SlackBuild Build Options"), adminTab);
+    slackBuildEnvLabel = new QLabel(tr("Global Environment Variables:"), slackBuildEnvGroup);
+    slackBuildEnvEdit = new QLineEdit(slackBuildEnvGroup);
+    slackBuildEnvEdit->setPlaceholderText(tr("e.g. MAKEFLAGS=-j8 PKGTYPE=tgz"));
+
+    slackBuildEnvLayout = new QVBoxLayout(slackBuildEnvGroup);
+    slackBuildEnvLayout->addWidget(slackBuildEnvLabel);
+    slackBuildEnvLayout->addWidget(slackBuildEnvEdit);
+
     postInstallGroup = new QGroupBox(tr("Post-Installation Tasks"), adminTab);
     postInstallList = new QListWidget(postInstallGroup);
     postInstallList->setSelectionMode(QAbstractItemView::NoSelection);
@@ -170,6 +179,8 @@ SettingsDialog::SettingsDialog(QWidget *parent) : Dialog(parent, Qt::Application
     connect(verifyChecksumCB, &QCheckBox::toggled, this, &SettingsDialog::onVerifyChecksumToggled);
     connect(checksumComboBox, &QComboBox::currentTextChanged, this, &SettingsDialog::onPreferredChecksumChanged);
     connect(keepCacheCB, &QCheckBox::toggled, this, &SettingsDialog::onKeepCacheToggled);
+    connect(slackBuildEnvEdit, &QLineEdit::editingFinished, this,
+            [this] { onSlackBuildGlobalEnvChanged(slackBuildEnvEdit->text()); });
     connect(postInstallList, &QListWidget::itemChanged, this, &SettingsDialog::onPostInstallItemChanged);
 
     postInstallLayout = new QVBoxLayout(postInstallGroup);
@@ -178,6 +189,7 @@ SettingsDialog::SettingsDialog(QWidget *parent) : Dialog(parent, Qt::Application
     adminLayout = new QVBoxLayout(adminTab);
     adminLayout->addWidget(verificationGroup);
     adminLayout->addWidget(cacheGroup);
+    adminLayout->addWidget(slackBuildEnvGroup);
     adminLayout->addWidget(postInstallGroup);
     adminLayout->addStretch();
 
@@ -229,6 +241,7 @@ void SettingsDialog::syncAdminWidgets() const {
         const QSignalBlocker b2(verifyChecksumCB);
         const QSignalBlocker b3(checksumComboBox);
         const QSignalBlocker b4(keepCacheCB);
+        const QSignalBlocker b5(slackBuildEnvEdit);
 
         verifySignatureCB->setChecked(adminConfigManager->verifySignature());
         verifyChecksumCB->setChecked(adminConfigManager->verifyChecksum());
@@ -236,6 +249,7 @@ void SettingsDialog::syncAdminWidgets() const {
         checksumComboBox->setEnabled(verifyChecksumCB->isChecked());
         checksumComboBox->setCurrentText(adminConfigManager->preferredChecksum());
         keepCacheCB->setChecked(adminConfigManager->keepCache());
+        slackBuildEnvEdit->setText(adminConfigManager->slackBuildGlobalEnv());
     }
 
     {
@@ -422,6 +436,21 @@ void SettingsDialog::onKeepCacheToggled(const bool checked) {
 
     AdminConfigManager candidate = *adminConfigManager;
     candidate.setKeepCache(checked);
+    syncAdminWidgets();
+    emit adminConfigSaveRequested(candidate.serializePayload());
+}
+
+/**
+ * @brief Slot triggered when persistent global SlackBuild environment variables are modified.
+ * @param env Space-separated KEY=VALUE string.
+ */
+void SettingsDialog::onSlackBuildGlobalEnvChanged(const QString &env) {
+    const QString trimmed = env.trimmed();
+    if (trimmed == adminConfigManager->slackBuildGlobalEnv())
+        return;
+
+    AdminConfigManager candidate = *adminConfigManager;
+    candidate.setSlackBuildGlobalEnv(trimmed);
     syncAdminWidgets();
     emit adminConfigSaveRequested(candidate.serializePayload());
 }
