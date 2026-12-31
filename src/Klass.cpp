@@ -427,13 +427,29 @@ void Klass::onSelectUpdates() {
 }
 
 /**
- * @brief Populates the transaction summary from the current pending queues.
+ * @brief Populates the transaction summary from the current pending queues, preserving temporary SlackBuild env vars.
  */
 void Klass::onApplyTransaction() {
+    const QString initialGlobalEnv = hasPendingSlackBuildGlobalEnv
+                                         ? pendingSlackBuildGlobalEnv
+                                         : AdminConfigManager().slackBuildGlobalEnv();
+
     SummaryDialog summaryDialog(this);
     summaryDialog.loadTransaction(pendingInstalls, pendingUpdates, pendingReinstalls, pendingRollbacks,
-                                  pendingRemoves, pendingBuilds, pendingUpdateBuilds, pendingRebuilds);
-    if (summaryDialog.exec() == QDialog::Accepted)
+                                  pendingRemoves, pendingBuilds, pendingUpdateBuilds, pendingRebuilds,
+                                  initialGlobalEnv);
+
+    const int execResult = summaryDialog.exec();
+
+    pendingBuilds = summaryDialog.builds();
+    pendingUpdateBuilds = summaryDialog.updateBuilds();
+    pendingRebuilds = summaryDialog.rebuilds();
+    if (summaryDialog.hasGlobalSlackBuildEnvOverride()) {
+        pendingSlackBuildGlobalEnv = summaryDialog.globalSlackBuildEnv();
+        hasPendingSlackBuildGlobalEnv = true;
+    }
+
+    if (execResult == QDialog::Accepted)
         helper->setupHelper(PendingAction::ProcessTransaction);
 }
 
@@ -468,6 +484,12 @@ void Klass::handlePackageUnselectBatch(const QList<PendingPkg> &pkgs) {
     removeByDetails(pendingBuilds);
     removeByDetails(pendingUpdateBuilds);
     removeByDetails(pendingRebuilds);
+
+    if (pendingBuilds.isEmpty() && pendingUpdateBuilds.isEmpty() && pendingRebuilds.isEmpty()) {
+        pendingSlackBuildGlobalEnv.clear();
+        hasPendingSlackBuildGlobalEnv = false;
+    }
+
     notifyAllTabsBatch(pkgs, PkgStatus::Reset);
 }
 
@@ -497,6 +519,8 @@ void Klass::handleUnselectAll() {
     pendingBuilds.clear();
     pendingUpdateBuilds.clear();
     pendingRebuilds.clear();
+    pendingSlackBuildGlobalEnv.clear();
+    hasPendingSlackBuildGlobalEnv = false;
 
     notifyAllTabsBatch(allPending, PkgStatus::Reset);
 }
@@ -677,6 +701,8 @@ void Klass::clearLoadedState() {
     pendingBuilds.clear();
     pendingUpdateBuilds.clear();
     pendingRebuilds.clear();
+    pendingSlackBuildGlobalEnv.clear();
+    hasPendingSlackBuildGlobalEnv = false;
     globalByName.clear();
     allPackages.clear();
     allSlackBuilds.clear();
@@ -1151,7 +1177,9 @@ void Klass::onTerminalRetryRequested() const {
         helper->setupHelper(PendingAction::UpdateResume);
     } else if (lastTerminalAction == PendingAction::ProcessTransaction) {
         if (pendingInstalls.isEmpty() && pendingUpdates.isEmpty() &&
-            pendingReinstalls.isEmpty() && pendingRemoves.isEmpty()) {
+            pendingReinstalls.isEmpty() && pendingRemoves.isEmpty() &&
+            pendingBuilds.isEmpty() && pendingUpdateBuilds.isEmpty() &&
+            pendingRebuilds.isEmpty()) {
             terminalDialog->close();
             return;
         }
@@ -1523,20 +1551,26 @@ void Klass::onHelperReady() {
         terminalDialog->show();
 
         QByteArray payload = Protocol::TRANSACTION;
+        if (!pendingBuilds.isEmpty() || !pendingUpdateBuilds.isEmpty() || !pendingRebuilds.isEmpty()) {
+            const QString effectiveGlobal = hasPendingSlackBuildGlobalEnv
+                                                ? pendingSlackBuildGlobalEnv
+                                                : AdminConfigManager().slackBuildGlobalEnv();
+            payload += QByteArray("GLOBAL_SB_ENV=") + effectiveGlobal.toUtf8().toBase64() + ';';
+        }
         if (!pendingInstalls.isEmpty())
-            payload += QByteArray("INSTALL=") + Utils::serializePendingList(pendingInstalls).toUtf8() + ';';
+            payload += QByteArray("INSTALL=") + TransactionPkg::serializeList(pendingInstalls) + ';';
         if (!pendingUpdates.isEmpty())
-            payload += QByteArray("UPDATE=") + Utils::serializePendingList(pendingUpdates).toUtf8() + ';';
+            payload += QByteArray("UPDATE=") + TransactionPkg::serializeList(pendingUpdates) + ';';
         if (!pendingReinstalls.isEmpty())
-            payload += QByteArray("REINSTALL=") + Utils::serializePendingList(pendingReinstalls).toUtf8() + ';';
+            payload += QByteArray("REINSTALL=") + TransactionPkg::serializeList(pendingReinstalls) + ';';
         if (!pendingRemoves.isEmpty())
-            payload += QByteArray("REMOVE=") + Utils::serializePendingList(pendingRemoves).toUtf8() + ';';
+            payload += QByteArray("REMOVE=") + TransactionPkg::serializeList(pendingRemoves) + ';';
         if (!pendingBuilds.isEmpty())
-            payload += QByteArray("BUILD=") + Utils::serializePendingList(pendingBuilds).toUtf8() + ';';
+            payload += QByteArray("BUILD=") + TransactionPkg::serializeList(pendingBuilds) + ';';
         if (!pendingUpdateBuilds.isEmpty())
-            payload += QByteArray("UPDATE_BUILD=") + Utils::serializePendingList(pendingUpdateBuilds).toUtf8() + ';';
+            payload += QByteArray("UPDATE_BUILD=") + TransactionPkg::serializeList(pendingUpdateBuilds) + ';';
         if (!pendingRebuilds.isEmpty())
-            payload += QByteArray("REBUILD=") + Utils::serializePendingList(pendingRebuilds).toUtf8() + ';';
+            payload += QByteArray("REBUILD=") + TransactionPkg::serializeList(pendingRebuilds) + ';';
 
         helper->socket()->write(payload + Protocol::SEP);
     } else if (pending == PendingAction::SetOfficialBranches) {

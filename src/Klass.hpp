@@ -92,15 +92,11 @@ private:
 
     void runAsyncLoad(const TabLoadOptions &opts);
 
-    void commitInitialLoad(quint64 gen,
-                           std::shared_ptr<const QList<PkgInfo>> orphans,
-                           QList<const PkgInfo *> localAllPackages,
-                           QList<const SlackBuildInfo *> localAllSlackBuilds,
+    void commitInitialLoad(quint64 gen, std::shared_ptr<const QList<PkgInfo> > orphans,
+                           QList<const PkgInfo *> localAllPackages, QList<const SlackBuildInfo *> localAllSlackBuilds,
                            QHash<QString, QList<const PkgInfo *> > localGlobalByName,
-                           QStringList allRepoNames,
-                           const QPointer<RepositoryTab> &allTabPtr,
-                           const QMap<QString, QString> &mirrorMap,
-                           const QHash<PkgKey, RuleSt>& ruleStatuses,
+                           QStringList allRepoNames, const QPointer<RepositoryTab> &allTabPtr,
+                           const QMap<QString, QString> &mirrorMap, const QHash<PkgKey, RuleSt> &ruleStatuses,
                            QList<PackageRowData> allRows);
 
     void commitChecksumCache(quint64 gen, QHash<QString, QHash<QString, ChecksumEntry> > checksums) const;
@@ -228,7 +224,7 @@ private:
     QPointer<SettingsDialog> settingsDialog{nullptr};
     RuleEntry rule{}, edit{};
 
-    std::shared_ptr<const QList<PkgInfo>> orphanStorage{};
+    std::shared_ptr<const QList<PkgInfo> > orphanStorage{};
     QHash<QString, QList<const PkgInfo *> > globalByName;
     QList<PendingPkg> pendingInstalls{}, pendingReinstalls{}, pendingRollbacks{}, pendingRemoves{}, pendingUpdates{};
     QList<PendingPkg> pendingBuilds{}, pendingUpdateBuilds{}, pendingRebuilds{};
@@ -240,7 +236,8 @@ private:
     QList<NewConfigFileItem> pendingNewConfigFiles{};
     QList<RuleEntry> pendingRules{}, pendingRulesToRemove{};
     QStringList pendingRepoDisable{}, pendingSlackBuildDisable{}, cachedRepos{};
-    QString pendingMirrorUrl{}, pendingSlackBuildUrl{}, pendingAdminConfigPayload{}, pendingNewConfigPayload{};
+    QString pendingMirrorUrl{}, pendingSlackBuildUrl{}, pendingSlackBuildGlobalEnv{};
+    QString pendingAdminConfigPayload{}, pendingNewConfigPayload{};
     Mirrors::OfficialBranches pendingOfficialBranches{};
     RepoVerificationEntry pendingRepoVerification{};
     PendingAction lastTerminalAction{PendingAction::None};
@@ -251,6 +248,7 @@ private:
     bool batchInProgress{false}, workerLoadFinished{false};
     bool updateNotificationShown{false}, hasPendingMirrorUpdate{false}, isCheckingUpdates{false};
     bool isUpdatingDatabase{false}, lastUpdateFailed{false}, hasPendingSlackBuildUrl{false};
+    bool hasPendingSlackBuildGlobalEnv{false};
 };
 
 #endif
