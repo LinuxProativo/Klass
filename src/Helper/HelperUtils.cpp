@@ -18,6 +18,93 @@
 #include <sys/utsname.h>
 
 /**
+ * @brief Returns true for environment variable names reserved by Klass or unsafe to override as root.
+ * @param key Candidate variable name.
+ * @return True if @p key must be ignored from user-provided environment strings.
+ */
+bool HelperUtils::isProtectedEnvKey(const QString &key) {
+    return key == QLatin1String("OUTPUT") ||
+           key == QLatin1String("LD_PRELOAD") ||
+           key == QLatin1String("LD_LIBRARY_PATH") ||
+           key == QLatin1String("LD_AUDIT") ||
+           key == QLatin1String("IFS");
+}
+
+/**
+ * @brief Parses space-separated KEY=VALUE pairs (supporting single/double quotes) into validated entries.
+ * @param rawEnv Raw environment string.
+ * @return List of validated (key, value) pairs.
+ */
+QList<QPair<QString, QString> > HelperUtils::parseEnvVars(const QString &rawEnv) {
+    static const QRegularExpression validKeyRegex(QStringLiteral("^[A-Za-z_][A-Za-z0-9_]*$"));
+    QList<QPair<QString, QString> > result;
+
+    const qsizetype len = rawEnv.size();
+    qsizetype i = 0;
+
+    while (i < len) {
+        while (i < len && rawEnv.at(i).isSpace())
+            ++i;
+        if (i >= len)
+            break;
+
+        const qsizetype keyStart = i;
+        while (i < len && rawEnv.at(i) != u'=' && !rawEnv.at(i).isSpace())
+            ++i;
+
+        if (i >= len || rawEnv.at(i) != u'=') {
+            while (i < len && !rawEnv.at(i).isSpace())
+                ++i;
+            continue;
+        }
+
+        const QString key = rawEnv.mid(keyStart, i - keyStart);
+        ++i;
+
+        QString value;
+        if (i < len && (rawEnv.at(i) == u'"' || rawEnv.at(i) == u'\'')) {
+            const QChar quote = rawEnv.at(i++);
+            while (i < len && rawEnv.at(i) != quote) {
+                if (quote == u'"' && rawEnv.at(i) == u'\\' && i + 1 < len)
+                    ++i;
+                value.append(rawEnv.at(i++));
+            }
+            if (i < len && rawEnv.at(i) == quote)
+                ++i;
+        } else {
+            while (i < len && !rawEnv.at(i).isSpace())
+                value.append(rawEnv.at(i++));
+        }
+
+        if (key.isEmpty() || !validKeyRegex.match(key).hasMatch() || isProtectedEnvKey(key))
+            continue;
+
+        if (value.contains(u'\n') || value.contains(u'\r') || value.contains(u'\x1E') || value.contains(u'\x1F'))
+            continue;
+
+        mergeEnvVar(result, key, value);
+    }
+
+    return result;
+}
+
+/**
+ * @brief Inserts or replaces a (key, value) pair in place so higher-precedence entries override earlier ones.
+ * @param envList Target ordered environment list.
+ * @param key Variable name.
+ * @param value Variable value.
+ */
+void HelperUtils::mergeEnvVar(QList<QPair<QString, QString> > &envList, const QString &key, const QString &value) {
+    for (auto &pair: envList) {
+        if (pair.first == key) {
+            pair.second = value;
+            return;
+        }
+    }
+    envList.append({key, value});
+}
+
+/**
  * @brief Executes the update process for binary package repositories and SlackBuild repositories.
  * @param socket A pointer to the QLocalSocket used for bidirectional communication.
  * @param resume True to skip repositories already completed earlier in this session; false to run from scratch.
@@ -252,11 +339,13 @@ void HelperUtils::performUpdate(QLocalSocket *socket, const bool resume) {
  * @param pkg SlackBuild transaction descriptor.
  * @param globalVerifyChecksum Global checksum verification flag from klass.conf.
  * @param keepCache Whether generated .txz packages should remain cached in KLASS_PACKAGES.
+ * @param globalSbEnv Effective global SlackBuild environment variables for this transaction.
  * @param outErrorMsg Output error reason if build or verification fails.
  * @return True if downloaded, build, and install succeeded; false otherwise.
  */
 bool HelperUtils::processSlackBuildPkg(QLocalSocket *socket, TaskManager *task, const TransactionPkg &pkg,
-                                       const bool globalVerifyChecksum, const bool keepCache, QString &outErrorMsg) {
+                                       const bool globalVerifyChecksum, const bool keepCache,
+                                       const QString &globalSbEnv, QString &outErrorMsg) {
     const bool isUpdateBuild = (pkg.action == QLatin1String("UPDATE_BUILD"));
     const QString buildDir = KLASS_SLACKBUILDS + pkg.name + u'/';
 
@@ -309,7 +398,8 @@ bool HelperUtils::processSlackBuildPkg(QLocalSocket *socket, TaskManager *task, 
                     outErrorMsg = QStringLiteral("Network error while downloading %1 for %2: %3")
                             .arg(fileName, pkg.name, networkErrorDetail(res));
                 } else {
-                    outErrorMsg = QStringLiteral("Failed to download SlackBuild file %1 for %2").arg(fileName, pkg.name);
+                    outErrorMsg = QStringLiteral("Failed to download SlackBuild file %1 for %2").
+                            arg(fileName, pkg.name);
                 }
                 socket->write(Protocol::OUTPUT + QByteArray("ERROR: ") + outErrorMsg.toUtf8() + Protocol::SEP);
                 return false;
@@ -423,10 +513,19 @@ bool HelperUtils::processSlackBuildPkg(QLocalSocket *socket, TaskManager *task, 
         return code;
     };
 
-    QStringList buildEnv;
-    buildEnv << QStringLiteral("OUTPUT=") + outputDir;
+    QList<QPair<QString, QString> > mergedEnv = parseEnvVars(globalSbEnv);
     if (!pkg.sbTag.isEmpty())
-        buildEnv << QStringLiteral("TAG=") + pkg.sbTag;
+        mergeEnvVar(mergedEnv, QStringLiteral("TAG"), pkg.sbTag);
+
+    for (const auto &[key, val]: parseEnvVars(pkg.sbEnv))
+        mergeEnvVar(mergedEnv, key, val);
+
+    mergeEnvVar(mergedEnv, QStringLiteral("OUTPUT"), outputDir);
+
+    QStringList buildEnv;
+    buildEnv.reserve(mergedEnv.size());
+    for (const auto &[key, val]: std::as_const(mergedEnv))
+        buildEnv << (key + u'=' + val);
 
     socket->write(Protocol::OUTPUT + QByteArray("\nCompiling ") + pkg.name.toUtf8() +
                   QByteArray(".SlackBuild...") + Protocol::SEP);
@@ -514,8 +613,11 @@ bool HelperUtils::processSlackBuildPkg(QLocalSocket *socket, TaskManager *task, 
  * @param socket Communication socket to GUI.
  * @param task TaskManager instance for dispatching final installation commands.
  * @param pkgs List of packages and SlackBuilds to be processed.
+ * @param hasGlobalSbEnv True when the transaction payload explicitly carried a GLOBAL_SB_ENV override.
+ * @param globalSbEnvOverride Temporary global SlackBuild environment string sent by the GUI.
  */
-void HelperUtils::processTransaction(QLocalSocket *socket, TaskManager *task, const QList<TransactionPkg> &pkgs) {
+void HelperUtils::processTransaction(QLocalSocket *socket, TaskManager *task, const QList<TransactionPkg> &pkgs,
+                                     const bool hasGlobalSbEnv, const QString &globalSbEnvOverride) {
     socket->write(Protocol::OUTPUT + QByteArray("Starting transaction processing...") + Protocol::SEP);
     QStringList installList, reinstallList, removeList;
     QList<TransactionPkg> slackBuildList;
@@ -796,12 +898,14 @@ void HelperUtils::processTransaction(QLocalSocket *socket, TaskManager *task, co
         }
     }
 
+    const QString effectiveGlobalSbEnv = hasGlobalSbEnv ? globalSbEnvOverride : adminConfig.slackBuildGlobalEnv();
     bool slackBuildModified = false;
     for (const auto &sbPkg: slackBuildList) {
         if (operationCancelled)
             break;
 
-        if (!processSlackBuildPkg(socket, task, sbPkg, globalVerifyChecksum, keepCache, txErrorMsg)) {
+        if (!processSlackBuildPkg(socket, task, sbPkg, globalVerifyChecksum, keepCache,
+                                  effectiveGlobalSbEnv, txErrorMsg)) {
             if (!operationCancelled)
                 txFailed = true;
             break;
@@ -1268,7 +1372,8 @@ QString HelperUtils::calculateLocalMd5(const QString &filePath) {
  * @return true if the operation is canceled or the socket is disconnected/invalid; false otherwise.
  */
 bool HelperUtils::checkSocketCancellation(QLocalSocket *socket, bool &cancelledFlag) {
-    if (cancelledFlag) return true;
+    if (cancelledFlag)
+        return true;
 
     socket->waitForReadyRead(0);
 

@@ -31,6 +31,7 @@ struct TransactionPkg {
     QString sbLocation{};
     QString sbFiles{};
     QString sbTag{};
+    QString sbEnv{};
 };
 
 /**
@@ -45,7 +46,8 @@ public:
 
     void performUpdate(QLocalSocket *socket, bool resume = false);
 
-    void processTransaction(QLocalSocket *socket, TaskManager *task, const QList<TransactionPkg> &pkgs);
+    void processTransaction(QLocalSocket *socket, TaskManager *task, const QList<TransactionPkg> &pkgs,
+                            bool hasGlobalSbEnv = false, const QString &globalSbEnvOverride = {});
 
     void setOperationCancelled(const bool u) { operationCancelled = u; }
 
@@ -64,8 +66,15 @@ private:
 
     static bool verifyGpgSignature(const QString &ascPath, const QString &pkgPath, const QString &repoName);
 
+    [[nodiscard]] static bool isProtectedEnvKey(const QString &key);
+
+    [[nodiscard]] static QList<QPair<QString, QString> > parseEnvVars(const QString &rawEnv);
+
+    static void mergeEnvVar(QList<QPair<QString, QString> > &envList, const QString &key, const QString &value);
+
     bool processSlackBuildPkg(QLocalSocket *socket, TaskManager *task, const TransactionPkg &pkg,
-                              bool globalVerifyChecksum, bool keepCache, QString &outErrorMsg);
+                              bool globalVerifyChecksum, bool keepCache, const QString &globalSbEnv,
+                              QString &outErrorMsg);
 
     QSet<QString> completedUpdateRepos{};
     bool operationCancelled{false};

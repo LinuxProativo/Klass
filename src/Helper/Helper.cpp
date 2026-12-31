@@ -162,7 +162,7 @@ Helper::Helper(QObject *parent) : QObject(parent) {
                 } else if (Protocol::matchPrefix(raw, Protocol::APPLY_RULES, payload)) {
                     const QList<QByteArray> sections = payload.split('\x1F');
                     const QList<RuleEntry> toRemove =
-                            sections.size() >= 1 ? RuleEntry::parseList(sections[0]) : QList<RuleEntry>{};
+                            !sections.empty() ? RuleEntry::parseList(sections[0]) : QList<RuleEntry>{};
                     const QList<RuleEntry> toAdd =
                             sections.size() >= 2 ? RuleEntry::parseList(sections[1]) : QList<RuleEntry>{};
 
@@ -184,23 +184,36 @@ Helper::Helper(QObject *parent) : QObject(parent) {
                 } else if (Protocol::matchPrefix(raw, Protocol::TRANSACTION, payload)) {
                     const QString txPayload = QString::fromUtf8(payload);
                     QList<TransactionPkg> transactionList;
+                    bool hasGlobalSbEnv = false;
+                    QString globalSbEnvOverride;
 
                     for (const QString &actionBlock: txPayload.split(';', Qt::SkipEmptyParts)) {
                         const int eqIdx = static_cast<int>(actionBlock.indexOf('='));
                         const QString actionType = actionBlock.left(eqIdx);
+                        if (actionType == QLatin1String("GLOBAL_SB_ENV")) {
+                            hasGlobalSbEnv = true;
+                            const QByteArray b64 = actionBlock.mid(eqIdx + 1).toLatin1();
+                            globalSbEnvOverride = b64.isEmpty()
+                                                      ? QString{}
+                                                      : QString::fromUtf8(QByteArray::fromBase64(b64));
+                            continue;
+                        }
                         for (const QString &pkgStr: actionBlock.mid(eqIdx + 1).split(',', Qt::SkipEmptyParts)) {
                             const QStringList parts = pkgStr.split('|');
+                            const QByteArray envB64 = parts.value(12).toLatin1();
                             transactionList.append({
                                 actionType,
                                 parts.value(0), parts.value(1), parts.value(2), parts.value(3),
                                 parts.value(4), parts.value(5), parts.value(6), parts.value(7),
-                                parts.value(8), parts.value(9), parts.value(10), parts.value(11)
+                                parts.value(8), parts.value(9), parts.value(10), parts.value(11),
+                                envB64.isEmpty() ? QString{} : QString::fromUtf8(QByteArray::fromBase64(envB64))
                             });
                         }
                     }
 
                     helperUtils->setOperationCancelled(false);
-                    helperUtils->processTransaction(clientSocket, task, transactionList);
+                    helperUtils->processTransaction(clientSocket, task, transactionList, hasGlobalSbEnv,
+                                                    globalSbEnvOverride);
                 } else if (Protocol::matchPrefix(raw, Protocol::SET_ADMIN_CONFIG, payload)) {
                     if (AdminConfigManager::savePayload(QString::fromUtf8(payload).trimmed()))
                         clientSocket->write(Protocol::ADMIN_CONFIG_SAVED + Protocol::SEP);
