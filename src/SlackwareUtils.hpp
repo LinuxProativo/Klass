@@ -18,6 +18,8 @@ inline const auto SLACK_PACKAGES = QStringLiteral("/var/lib/pkgtools/packages/")
 inline const auto SLACKPKG_MIRRORS = QStringLiteral("/etc/slackpkg/mirrors");
 inline const auto CONFIG_PATH = QStringLiteral("/etc/klass/klass.conf");
 inline const auto HOME_CONFIG = QStandardPaths::writableLocation(QStandardPaths::ConfigLocation);
+inline const auto HOME_CACHE = QStandardPaths::writableLocation(QStandardPaths::CacheLocation);
+inline const auto LOCAL_CACHE = HOME_CACHE + QStringLiteral("/klass/readmes");
 inline const auto AUTOSTART_CONFIG = HOME_CONFIG + QStringLiteral("/autostart");
 inline const auto DESKTOP_FILE = QStringLiteral("klass.desktop");
 

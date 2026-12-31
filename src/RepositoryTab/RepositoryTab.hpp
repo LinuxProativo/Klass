@@ -207,6 +207,7 @@ private:
     QAction *installAction{}, *upgradeAction{}, *reinstallAction{}, *rollbackAction{};
     QAction *removeAction{}, *lockAction{}, *priorityAct{}, *unselectAct{}, *unselectAllAct{};
     QAction *buildAction{}, *updateBuildAction{}, *rebuildAction{}, *refreshListAction{};
+    QComboBox *readmeCombo{};
     QSplitter *splitter{};
     QTabWidget *detailsTab{};
     QStandardItemModel *catModel{};
@@ -219,7 +220,7 @@ private:
     Packages *packagesManager{};
     PackageTableModel *packageModel{};
     TableView *packageTable{};
-    TextEdit *infoText{};
+    TextEdit *infoText{}, *readmeText{};
     TreeWidget *catList{}, *fileList{};
     VersionComboBoxDelegate *versionDelegate{};
 

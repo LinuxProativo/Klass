@@ -77,12 +77,28 @@ RepositoryTab::RepositoryTab(QWidget *parent, const bool isvisible, Packages *pa
     filelistL->setContentsMargins(5, 4, 5, 5);
     filelistL->addWidget(fileList);
 
+    readmeCombo = new QComboBox(this);
+    readmeCombo->setVisible(false);
+
+    readmeText = new TextEdit(this);
+    readmeText->setLineWrapMode(QTextEdit::WidgetWidth);
+
+    auto *readmeW = new QWidget();
+    auto *readmeL = new QVBoxLayout(readmeW);
+    readmeL->setContentsMargins(5, 4, 5, 5);
+    readmeL->setSpacing(4);
+    readmeL->addWidget(readmeCombo);
+    readmeL->addWidget(readmeText);
+
     detailsTab = new QTabWidget();
     detailsTab->addTab(infoTextW, tr("Info"));
     detailsTab->addTab(filelistW, tr("Files"));
+    detailsTab->addTab(readmeW, tr("README"));
+    detailsTab->setTabVisible(2, isSlackBuild);
     detailsTab->setMinimumWidth(250);
 
-    detailsController = new PackageDetailsController(packagesManager, detailsTab, infoText, fileModel, this);
+    detailsController = new PackageDetailsController(
+        packagesManager, detailsTab, infoText, fileModel, readmeCombo, readmeText, this);
 
     splitter = new QSplitter(Qt::Horizontal, this);
     splitter->setHandleWidth(12);
@@ -1054,7 +1070,8 @@ void RepositoryTab::executeCommand(const ActionType cmd) {
             const auto &rowData = packageModel->rowAt(row);
             const QString repo = !rowData.repoName.isEmpty() ? rowData.repoName : currentRepoContext;
             const bool isMenuLocked = !findMenuLockRule(rowData.name, repo, currentRules).rule.isEmpty();
-            const bool isMenuPrioritized = !findMenuPriorityRule(rowData, currentRepoContext, currentRules).rule.isEmpty();
+            const bool isMenuPrioritized = !findMenuPriorityRule(rowData, currentRepoContext, currentRules).rule.
+                    isEmpty();
 
             if (rowData.isPrioritized) {
                 if (isMenuPrioritized)
