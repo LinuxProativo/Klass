@@ -22,6 +22,7 @@
 #include <RulesManager.hpp>
 #include <TableView.hpp>
 #include <TextEdit.hpp>
+#include <TransactionPkg.hpp>
 #include <TreeWidget.hpp>
 #include <VersionComboBoxDelegate.hpp>
 
@@ -43,29 +44,6 @@ enum class ActionType {
     Unlock,
     Prioritize,
     Deprioritize
-};
-
-/**
- * @struct PendingPkg
- * @brief Represents a package or SlackBuild queued for installation, compilation, or removal.
- */
-struct PendingPkg {
-    QString name{};
-    QString version{};
-    QString repoName{};
-    QString category{};
-    QString fullDownloadUrl{};
-    QString ascUrl{};
-    QString md5sum{};
-    QString ascMd5sum{};
-    QString dependencyOf{};
-    QString previousVersion{};
-    QString rulePattern{};
-    QString sbBaseUrl{};
-    QString sbLocation{};
-    QString sbFiles{};
-    QString sbTag{};
-    bool isSlackBuild{false};
 };
 
 /**

@@ -11,9 +11,6 @@
 
 #include <functional>
 
-// Declaração de Estrutura
-struct PendingPkg;
-
 /**
  * @struct DownloadResult
  * @brief Represents the result status, HTTP response metadata, and payload of a download operation.
@@ -43,8 +40,6 @@ namespace Utils {
     void setAutostart(bool enable);
 
     QString extractBuildTag(QStringView version);
-
-    QString serializePendingList(const QList<PendingPkg> &list);
 
     void releaseFreeMemory();
 }

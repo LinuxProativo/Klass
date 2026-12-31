@@ -44,6 +44,7 @@ struct TransactionPkg {
     [[nodiscard]] static TransactionPayload parsePayload(const QByteArray &payload);
 };
 
+// CONVERSÃO DE COMPATIBILIDADE
 using PendingPkg = TransactionPkg;
 
 /**

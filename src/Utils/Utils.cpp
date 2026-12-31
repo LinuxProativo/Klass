@@ -11,7 +11,6 @@
 #include <QTextStream>
 #include <QTimer>
 
-#include <RepositoryTab.hpp>
 #include <SlackwareUtils.hpp>
 #include <Utils.hpp>
 
@@ -302,31 +301,6 @@ namespace Utils {
             ++tagPos;
 
         return tagPos < build.length() ? build.mid(tagPos).toString() : QString{};
-    }
-
-    /**
-     * @brief Serializes a list of pending packages or SlackBuilds into a comma-delimited payload for helper execution.
-     * @param list The list of pending items to serialize.
-     * @return The formatted payload string.
-     */
-    QString serializePendingList(const QList<PendingPkg> &list) {
-        QStringList formatted;
-        formatted.reserve(list.size());
-        for (const auto &p: list) {
-            QString entry;
-            entry.reserve(
-                p.name.size() + p.version.size() + p.repoName.size() + p.category.size() + p.fullDownloadUrl.size() +
-                p.ascUrl.size() + p.md5sum.size() + p.ascMd5sum.size() + p.sbBaseUrl.size() + p.sbLocation.size() +
-                p.sbFiles.size() + p.sbTag.size() + 12);
-
-            entry += p.name + u'|' + p.version + u'|' + p.repoName + u'|';
-            entry += p.category + u'|' + p.fullDownloadUrl + u'|' + p.ascUrl + u'|';
-            entry += p.md5sum + u'|' + p.ascMd5sum + u'|';
-            entry += p.sbBaseUrl + u'|' + p.sbLocation + u'|' + p.sbFiles + u'|' + p.sbTag;
-
-            formatted.append(std::move(entry));
-        }
-        return formatted.join(u',');
     }
 
     /**
