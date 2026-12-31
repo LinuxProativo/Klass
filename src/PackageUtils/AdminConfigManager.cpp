@@ -89,6 +89,8 @@ void AdminConfigManager::load() {
             preferChecksum = val;
         } else if (key == QStringLiteral("KEEP_CACHE")) {
             keepCacheEnabled = RepoUtils::parseBool(val, false);
+        } else if (key == QStringLiteral("SLACKBUILD_GLOBAL_ENV")) {
+            sbGlobalEnv = val.isEmpty() ? QString{} : QString::fromUtf8(QByteArray::fromBase64(val.toLatin1()));
         } else {
             for (auto it = postInstallTasks.begin(); it != postInstallTasks.end(); ++it) {
                 if (key == taskToKey(it.key())) {
@@ -113,7 +115,7 @@ QString AdminConfigManager::serializePayload() const {
     items << QStringLiteral("VERIFY_CHECKSUM=") + (checkChecksum ? QStringLiteral("true") : QStringLiteral("false"));
     items << QStringLiteral("PREFERRED_CHECKSUM=") + preferChecksum;
     items << QStringLiteral("KEEP_CACHE=") + (keepCacheEnabled ? QStringLiteral("true") : QStringLiteral("false"));
-
+    items << QStringLiteral("SLACKBUILD_GLOBAL_ENV=") + QString::fromLatin1(sbGlobalEnv.toUtf8().toBase64());
     for (auto it = postInstallTasks.cbegin(); it != postInstallTasks.cend(); ++it) {
         items << taskToKey(it.key()) + QStringLiteral("=") + (it.value()
                                                                   ? QStringLiteral("true")

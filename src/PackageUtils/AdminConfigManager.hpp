@@ -33,6 +33,10 @@ class AdminConfigManager {
 public:
     explicit AdminConfigManager();
 
+    [[nodiscard]] QString slackBuildGlobalEnv() const { return sbGlobalEnv; }
+
+    void setSlackBuildGlobalEnv(const QString &env) { sbGlobalEnv = env.trimmed(); }
+
     [[nodiscard]] QString downloadCommand() const { return downloadCmd; }
 
     void setDownloadCommand(const QString &command) { downloadCmd = command; }
@@ -73,7 +77,7 @@ private:
     bool checkSignature{true}, checkChecksum{true};
     bool keepCacheEnabled{false};
     QString downloadCmd{QStringLiteral("Native")};
-    QString downloadCmdParams{};
+    QString downloadCmdParams{}, sbGlobalEnv{};
     QString preferChecksum{QStringLiteral("MD5")};
     QMap<PostInstallTask, bool> postInstallTasks{};
 };
