@@ -55,6 +55,7 @@ pkg_check_modules(GPGME REQUIRED gpgme)
 
 include_directories(
         src
+        src/ConfigManager
         src/Controllers
         src/CustomWidgets
         src/Delegates
