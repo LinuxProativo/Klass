@@ -6,7 +6,10 @@
 #ifndef REPOVERIFICATIONMANAGER_HPP
 #define REPOVERIFICATIONMANAGER_HPP
 
+#include <QByteArray>
 #include <QList>
+#include <QRegularExpression>
+#include <QString>
 
 /**
  * @struct RepoVerificationEntry
@@ -19,29 +22,28 @@ struct RepoVerificationEntry {
     bool verifyChecksum{true};
     QString preferredChecksum{QStringLiteral("MD5")};
 
-    [[nodiscard]] QString toConfigLine() const {
-        return QStringLiteral("VERIFICATION['%1']=(%2,%3,%4,%5)")
-                .arg(repo,
-                     verifySig ? QStringLiteral("true") : QStringLiteral("false"),
-                     verifyChecksumSig ? QStringLiteral("true") : QStringLiteral("false"),
-                     verifyChecksum ? QStringLiteral("true") : QStringLiteral("false"),
-                     preferredChecksum);
-    }
+    [[nodiscard]] QString toConfigLine() const;
+
+    [[nodiscard]] QByteArray toIpcPayload() const;
+
+    [[nodiscard]] static bool fromIpcPayload(const QByteArray &payload, RepoVerificationEntry &outEntry);
 };
 
 /**
- * @class RepoVerificationManager
+ * @namespace RepoVerificationManager
  * @brief Reads and writes third-party repository verification rules to /etc/klass/klass.conf.
  */
-class RepoVerificationManager {
-public:
-    static QList<RepoVerificationEntry> loadVerifications();
+namespace RepoVerificationManager {
+    inline const QRegularExpression VERIF_REGEX(
+        R"(^VERIFICATION\['([^']+)'\]\s*=\s*\(([^,]+),([^,]+),([^,]+),([^)]+)\)$)");
 
-    static RepoVerificationEntry getVerification(const QString &repoName);
+    [[nodiscard]] QList<RepoVerificationEntry> loadVerifications();
 
-    static bool saveVerification(const RepoVerificationEntry &entry);
+    [[nodiscard]] RepoVerificationEntry getVerification(const QString &repoName);
 
-    static bool removeVerification(const QString &repoName);
-};
+    bool saveVerification(const RepoVerificationEntry &entry);
+
+    bool removeVerification(const QString &repoName);
+}
 
 #endif

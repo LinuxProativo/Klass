@@ -11,6 +11,7 @@
 #include <Helper.hpp>
 #include <HelperProtocol.hpp>
 #include <Mirrors.hpp>
+#include <NewConfigManager.hpp>
 #include <RepoVerificationManager.hpp>
 #include <RulesManager.hpp>
 #include <SlackwareUtils.hpp>
@@ -77,9 +78,8 @@ Helper::Helper(QObject *parent) : QObject(parent) {
                         clientSocket->write(Protocol::ERROR + "Failed to update mirror" + Protocol::SEP);
                 } else if (Protocol::matchPrefix(raw, Protocol::ENABLE_REPOS, payload)) {
                     bool anyOk = false;
-                    for (const QString &part: QString::fromUtf8(payload).trimmed().split(';', Qt::SkipEmptyParts)) {
-                        const int sep = static_cast<int>(part.indexOf('='));
-                        if (sep > 0 && Mirrors::enable({part.left(sep), part.mid(sep + 1)}))
+                    for (const auto &entry: Mirrors::MirrorPlusEntry::parseList(payload)) {
+                        if (Mirrors::enable(entry))
                             anyOk = true;
                     }
                     if (anyOk) clientSocket->write(Protocol::REPOS_ENABLED + Protocol::SEP);
@@ -91,15 +91,8 @@ Helper::Helper(QObject *parent) : QObject(parent) {
                         clientSocket->write(Protocol::ERROR + "Failed to update SlackBuild mirror" + Protocol::SEP);
                 } else if (Protocol::matchPrefix(raw, Protocol::ENABLE_SLACKBUILD_REPOS, payload)) {
                     bool anyOk = false;
-                    for (const QString &part: QString::fromUtf8(payload).trimmed().split(';', Qt::SkipEmptyParts)) {
-                        const int sep = static_cast<int>(part.indexOf('='));
-                        if (sep <= 0) continue;
-                        const QString name = part.left(sep);
-                        const QString rest = part.mid(sep + 1);
-                        const int tagSep = static_cast<int>(rest.indexOf('|'));
-                        const QString url = tagSep != -1 ? rest.left(tagSep) : rest;
-                        const QString tag = tagSep != -1 ? rest.mid(tagSep + 1) : QString{};
-                        if (Mirrors::enableSlackBuild({name, url, tag}))
+                    for (const auto &entry: Mirrors::SlackBuildRepoEntry::parseList(payload)) {
+                        if (Mirrors::enableSlackBuild(entry))
                             anyOk = true;
                     }
                     if (anyOk) clientSocket->write(Protocol::SLACKBUILD_REPOS_ENABLED + Protocol::SEP);
@@ -114,32 +107,18 @@ Helper::Helper(QObject *parent) : QObject(parent) {
                     if (anyOk) clientSocket->write(Protocol::SLACKBUILD_REPOS_DISABLED + Protocol::SEP);
                     else clientSocket->write(Protocol::ERROR + "Failed to disable SlackBuild repo" + Protocol::SEP);
                 } else if (Protocol::matchPrefix(raw, Protocol::SET_OFFICIAL_BRANCHES, payload)) {
-                    Mirrors::OfficialBranches branches;
-                    for (const QString &part: QString::fromUtf8(payload).trimmed().split(';', Qt::SkipEmptyParts)) {
-                        const QStringList kv = part.split('=');
-                        if (kv.size() < 2) continue;
-                        const bool v = kv[1] == QLatin1String("true");
-                        if (kv[0] == QLatin1String("pasture")) branches.pasture = v;
-                        else if (kv[0] == QLatin1String("testing")) branches.testing = v;
-                        else if (kv[0] == QLatin1String("extra")) branches.extra = v;
-                    }
-                    if (Mirrors::setOfficialBranches(branches))
+                    if (Mirrors::setOfficialBranches(Mirrors::OfficialBranches::fromIpcPayload(payload)))
                         clientSocket->write(Protocol::OFFICIAL_BRANCHES_UPDATED + Protocol::SEP);
                     else
                         clientSocket->write(Protocol::ERROR + "Failed to update official branches" + Protocol::SEP);
                 } else if (Protocol::matchPrefix(raw, Protocol::SET_REPO_VERIFICATION, payload)) {
-                    const QStringList parts = QString::fromUtf8(payload).trimmed().split(',');
-                    const RepoVerificationEntry entry{
-                        parts[0],
-                        parts[1] == QLatin1String("true"),
-                        parts[2] == QLatin1String("true"),
-                        parts[3] == QLatin1String("true"),
-                        parts[4]
-                    };
-                    if (RepoVerificationManager::saveVerification(entry))
+                    RepoVerificationEntry entry;
+                    if (RepoVerificationEntry::fromIpcPayload(payload, entry) &&
+                        RepoVerificationManager::saveVerification(entry)) {
                         clientSocket->write(Protocol::REPO_VERIFICATION_SAVED + Protocol::SEP);
-                    else
+                    } else {
                         clientSocket->write(Protocol::ERROR + "Failed to update repo verification" + Protocol::SEP);
+                    }
                 } else if (Protocol::matchPrefix(raw, Protocol::DISABLE_REPOS, payload)) {
                     bool anyOk = false;
                     for (const QString &name: QString::fromUtf8(payload).trimmed().split(';', Qt::SkipEmptyParts)) {
@@ -192,67 +171,12 @@ Helper::Helper(QObject *parent) : QObject(parent) {
                     else
                         clientSocket->write(Protocol::ERROR + "Failed to save admin config" + Protocol::SEP);
                 } else if (Protocol::matchPrefix(raw, Protocol::RESOLVE_NEW_CONFIG, payload)) {
-                    const QString configPayload = QString::fromUtf8(payload).trimmed();
-                    bool allOk = true, backupOrig = true;
-
-                    for (const QString &item: configPayload.split(u';', Qt::SkipEmptyParts)) {
-                        if (item.startsWith(QLatin1String("BACKUP="))) {
-                            backupOrig = (item.mid(7).trimmed() == QLatin1String("1"));
-                            continue;
-                        }
-
-                        const QStringList parts = item.split(u'|');
-                        const QString &action = parts[0], &newPath = parts[1];
-
-                        if (!newPath.startsWith(QLatin1String("/etc/")) || !newPath.endsWith(QLatin1String(".new")))
-                            continue;
-
-                        const QString origPath = newPath.chopped(4);
-
-                        if (action == QLatin1String("OVERWRITE")) {
-                            if (backupOrig) {
-                                const QString backupPath = origPath + QStringLiteral(".orig");
-                                if (QFile::exists(origPath)) {
-                                    QFile::remove(backupPath);
-                                    if (!QFile::rename(origPath, backupPath))
-                                        allOk = false;
-                                }
-                            } else {
-                                if (QFile::exists(origPath))
-                                    QFile::remove(origPath);
-                            }
-
-                            if (!QFile::rename(newPath, origPath))
-                                allOk = false;
-                        } else if (action == QLatin1String("REMOVE")) {
-                            if (!QFile::remove(newPath))
-                                allOk = false;
-                        }
-                    }
-
-                    if (!allOk)
+                    if (!NewConfigManager::applyResolvePayload(payload))
                         clientSocket->write(Protocol::ERROR + "Failed to update conf files" + Protocol::SEP);
                     clientSocket->write(Protocol::RESOLVE_NEW_CONFIG_DONE + Protocol::SEP);
                 } else if (Protocol::matchPrefix(raw, Protocol::READ_CONFIG_FILES, payload)) {
-                    const QStringList parts = QString::fromUtf8(payload).trimmed().split(u'|');
-                    const QString &oldPath = parts[0], &newPath = parts[1];
-
-                    if (newPath.startsWith(QLatin1String("/etc/")) &&
-                        (oldPath.isEmpty() || oldPath.startsWith(QLatin1String("/etc/")))) {
-                        QByteArray oldContent, newContent;
-
-                        if (QFile fOld(oldPath); fOld.open(QIODevice::ReadOnly))
-                            oldContent = fOld.readAll();
-
-                        if (QFile fNew(newPath); fNew.open(QIODevice::ReadOnly))
-                            newContent = fNew.readAll();
-
-                        const QByteArray resp = Protocol::ROOT_CONFIG_DATA + oldContent.toBase64() + "|" +
-                                                newContent.toBase64() + "|" + oldPath.toUtf8() + "|" +
-                                                newPath.toUtf8() + Protocol::SEP;
-
-                        clientSocket->write(resp);
-                    }
+                    if (QByteArray resp; NewConfigManager::readConfigPairPayload(payload, resp))
+                        clientSocket->write(Protocol::ROOT_CONFIG_DATA + resp + Protocol::SEP);
                 } else if (Protocol::matchPrefix(raw, Protocol::INPUT, payload)) {
                     task->sendInput(payload);
                 }

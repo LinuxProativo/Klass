@@ -646,19 +646,12 @@ void Klass::onOpenNewConfigManager() {
  * @param items List of configuration files and their assigned resolution actions.
  */
 void Klass::handleResolveNewConfig(const QList<NewConfigFileItem> &items) {
-    QStringList parts;
-    for (const auto &item: items) {
-        if (item.action == NewConfigAction::Overwrite)
-            parts << QStringLiteral("OVERWRITE|") + item.newFilePath;
-        else if (item.action == NewConfigAction::Remove)
-            parts << QStringLiteral("REMOVE|") + item.newFilePath;
-    }
-
-    if (parts.isEmpty())
+    const bool backup = settingsManager ? settingsManager->backupOriginalOnOverwrite() : true;
+    const QString payload = NewConfigManager::serializeResolvePayload(items, backup);
+    if (payload.isEmpty())
         return;
 
-    const bool backup = settingsManager ? settingsManager->backupOriginalOnOverwrite() : true;
-    pendingNewConfigPayload = QStringLiteral("BACKUP=%1;").arg(backup ? 1 : 0) + parts.join(u';');
+    pendingNewConfigPayload = payload;
     helper->setupHelper(PendingAction::ResolveNewConfig);
 }
 
@@ -1505,10 +1498,8 @@ void Klass::onHelperReady() {
         helper->socket()->write(Protocol::SET_MIRROR + pendingMirrorUrl.toUtf8() + Protocol::SEP);
         pendingMirrorUrl.clear();
     } else if (pending == PendingAction::EnableRepo && !pendingRepoEnable.isEmpty()) {
-        QStringList parts;
-        for (const auto &[name, url]: pendingRepoEnable)
-            parts << name + "=" + url;
-        helper->socket()->write(Protocol::ENABLE_REPOS + parts.join(';').toUtf8() + Protocol::SEP);
+        helper->socket()->write(Protocol::ENABLE_REPOS + Mirrors::MirrorPlusEntry::serializeList(pendingRepoEnable) +
+                                Protocol::SEP);
         pendingRepoEnable.clear();
     } else if (pending == PendingAction::DisableRepo && !pendingRepoDisable.isEmpty()) {
         helper->socket()->write(Protocol::DISABLE_REPOS + pendingRepoDisable.join(';').toUtf8() + Protocol::SEP);
@@ -1518,13 +1509,8 @@ void Klass::onHelperReady() {
         pendingSlackBuildUrl.clear();
         hasPendingSlackBuildUrl = false;
     } else if (pending == PendingAction::EnableSlackBuildRepo && !pendingSlackBuildEnable.isEmpty()) {
-        QStringList parts;
-        for (const auto &[name, url, tag]: pendingSlackBuildEnable) {
-            parts << (tag.isEmpty()
-                          ? name + QLatin1Char('=') + url
-                          : name + QLatin1Char('=') + url + QLatin1Char('|') + tag);
-        }
-        helper->socket()->write(Protocol::ENABLE_SLACKBUILD_REPOS + parts.join(';').toUtf8() + Protocol::SEP);
+        helper->socket()->write(Protocol::ENABLE_SLACKBUILD_REPOS +
+                                Mirrors::SlackBuildRepoEntry::serializeList(pendingSlackBuildEnable) + Protocol::SEP);
         pendingSlackBuildEnable.clear();
     } else if (pending == PendingAction::DisableSlackBuildRepo && !pendingSlackBuildDisable.isEmpty()) {
         helper->socket()->write(
@@ -1574,37 +1560,11 @@ void Klass::onHelperReady() {
 
         helper->socket()->write(payload + Protocol::SEP);
     } else if (pending == PendingAction::SetOfficialBranches) {
-        const QByteArray payload = Protocol::SET_OFFICIAL_BRANCHES +
-                                   QStringLiteral("pasture=%1;testing=%2;extra=%3")
-                                   .arg(pendingOfficialBranches.pasture
-                                            ? QStringLiteral("true")
-                                            : QStringLiteral("false"),
-                                        pendingOfficialBranches.testing
-                                            ? QStringLiteral("true")
-                                            : QStringLiteral("false"),
-                                        pendingOfficialBranches.extra
-                                            ? QStringLiteral("true")
-                                            : QStringLiteral("false"))
-                                   .toUtf8() +
-                                   Protocol::SEP;
-        helper->socket()->write(payload);
+        helper->socket()->write(Protocol::SET_OFFICIAL_BRANCHES + pendingOfficialBranches.toIpcPayload() +
+                                Protocol::SEP);
     } else if (pending == PendingAction::SetRepoVerification) {
-        const QByteArray payload = Protocol::SET_REPO_VERIFICATION +
-                                   QStringLiteral("%1,%2,%3,%4,%5")
-                                   .arg(pendingRepoVerification.repo,
-                                        pendingRepoVerification.verifySig
-                                            ? QStringLiteral("true")
-                                            : QStringLiteral("false"),
-                                        pendingRepoVerification.verifyChecksumSig
-                                            ? QStringLiteral("true")
-                                            : QStringLiteral("false"),
-                                        pendingRepoVerification.verifyChecksum
-                                            ? QStringLiteral("true")
-                                            : QStringLiteral("false"),
-                                        pendingRepoVerification.preferredChecksum)
-                                   .toUtf8() +
-                                   Protocol::SEP;
-        helper->socket()->write(payload);
+        helper->socket()->write(Protocol::SET_REPO_VERIFICATION + pendingRepoVerification.toIpcPayload() +
+                                Protocol::SEP);
     } else if (pending == PendingAction::SaveAdminConfig && !pendingAdminConfigPayload.isEmpty()) {
         helper->socket()->write(Protocol::SET_ADMIN_CONFIG + pendingAdminConfigPayload.toUtf8() + Protocol::SEP);
         pendingAdminConfigPayload.clear();

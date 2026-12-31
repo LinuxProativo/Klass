@@ -10,6 +10,7 @@
 #include <Debug.hpp>
 #include <HelperController.hpp>
 #include <HelperProtocol.hpp>
+#include <NewConfigManager.hpp>
 #include <SlackwareUtils.hpp>
 
 /**
@@ -242,14 +243,9 @@ void HelperController::onHelperReadyRead() {
         } else if (line == Protocol::RESOLVE_NEW_CONFIG_DONE) {
             emit newConfigFinished();
         } else if (Protocol::matchPrefix(line, Protocol::ROOT_CONFIG_DATA, payload)) {
-            const QByteArrayList parts = payload.split('|');
-            if (parts.size() == 4) {
-                const QString oldText = QString::fromUtf8(QByteArray::fromBase64(parts[0]));
-                const QString newText = QString::fromUtf8(QByteArray::fromBase64(parts[1]));
-                const QString oldPath = QString::fromUtf8(parts[2]);
-                const QString newPath = QString::fromUtf8(parts[3]);
+            QString oldText, newText, oldPath, newPath;
+            if (NewConfigManager::parseRootConfigResponse(payload, oldText, newText, oldPath, newPath))
                 emit rootConfigDataReceived(oldText, newText, oldPath, newPath);
-            }
         } else if (Protocol::matchPrefix(line, Protocol::ERROR, payload)) {
             Debug::msg(QString::fromUtf8(payload), "Helper", {DColor::LightRed});
         }

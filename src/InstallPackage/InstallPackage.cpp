@@ -9,6 +9,7 @@
 #include <InstallPackage.hpp>
 #include <RepositoryTabUtils.hpp>
 #include <SlackwareUtils.hpp>
+#include <TransactionPkg.hpp>
 
 /**
  * @brief Constructs the InstallPackage dialog, initializes UI layout and background worker.
@@ -177,30 +178,40 @@ void InstallPackage::ensureHelper() {
 void InstallPackage::onActionClicked() {
     ensureHelper();
 
-    QStringList installEntries;
-    installEntries.reserve(dependenciesToInstall.size() + 1);
+    QList<TransactionPkg> installList;
+    installList.reserve(dependenciesToInstall.size() + 1);
 
     for (const auto &dep: dependenciesToInstall) {
-        installEntries.append(QStringLiteral("%1|%2|%3|%4|%5|%6|%7|%8")
-            .arg(dep.name, dep.version, dep.repo, dep.category,
-                 dep.downloadUrl, dep.ascUrl, dep.md5, dep.ascMd5));
+        TransactionPkg pkg;
+        pkg.name = dep.name;
+        pkg.version = dep.version;
+        pkg.repoName = dep.repo;
+        pkg.category = dep.category;
+        pkg.fullDownloadUrl = dep.downloadUrl;
+        pkg.ascUrl = dep.ascUrl;
+        pkg.md5sum = dep.md5;
+        pkg.ascMd5sum = dep.ascMd5;
+        installList.append(std::move(pkg));
     }
 
-    const QString localEntry = QStringLiteral("%1|%2|%3|Local|%4|||")
-            .arg(metadata.name, metadata.version,
-                 metadata.mappedRepository, currentPackagePath);
+    TransactionPkg localPkg;
+    localPkg.name = metadata.name;
+    localPkg.version = metadata.version;
+    localPkg.repoName = metadata.mappedRepository;
+    localPkg.category = QStringLiteral("Local");
+    localPkg.fullDownloadUrl = currentPackagePath;
 
-    QString reinstallEntry;
+    QList<TransactionPkg> reinstallList;
     if (isInstalled && installedVersion == metadata.version)
-        reinstallEntry = localEntry;
+        reinstallList.append(std::move(localPkg));
     else
-        installEntries.append(localEntry);
+        installList.append(std::move(localPkg));
 
     QByteArray payload = Protocol::TRANSACTION;
-    if (!installEntries.isEmpty())
-        payload += QByteArray("INSTALL=") + installEntries.join(u',').toUtf8() + ';';
-    if (!reinstallEntry.isEmpty())
-        payload += QByteArray("REINSTALL=") + reinstallEntry.toUtf8() + ';';
+    if (!installList.isEmpty())
+        payload += QByteArray("INSTALL=") + TransactionPkg::serializeList(installList) + ';';
+    if (!reinstallList.isEmpty())
+        payload += QByteArray("REINSTALL=") + TransactionPkg::serializeList(reinstallList) + ';';
 
     pendingPayload = payload;
     lastTransactionPayload = payload;
@@ -215,10 +226,13 @@ void InstallPackage::onActionClicked() {
 void InstallPackage::onRemoveClicked() {
     ensureHelper();
 
-    const QString entry = QStringLiteral("%1|%2|%3|||||")
-            .arg(metadata.name, installedVersion, metadata.mappedRepository);
+    TransactionPkg removePkg;
+    removePkg.name = metadata.name;
+    removePkg.version = installedVersion;
+    removePkg.repoName = metadata.mappedRepository;
 
-    pendingPayload = Protocol::TRANSACTION + QStringLiteral("REMOVE=%1;").arg(entry).toUtf8();
+    pendingPayload = Protocol::TRANSACTION + QByteArray("REMOVE=") +
+                     TransactionPkg::serializeList({removePkg}) + ';';
     lastTransactionPayload = pendingPayload;
     pendingTerminalTitle = tr("Remove") + QStringLiteral(": ") + metadata.name;
     lastTerminalTitle = pendingTerminalTitle;

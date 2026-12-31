@@ -6,16 +6,19 @@
 #ifndef MIRRORS_HPP
 #define MIRRORS_HPP
 
-#include <QList>
-
 #include <functional>
 
+#include <QByteArray>
+#include <QList>
+#include <QString>
+
+#include <RepoUtils.hpp>
+
 /**
- * @class Mirrors
- * @brief Manages repository mirror lists and parses configuration files.
+ * @namespace Mirrors
+ * @brief Manages repository mirror lists, SlackBuild repositories, and configuration parsing.
  */
-class Mirrors {
-public:
+namespace Mirrors {
     /**
      * @struct OfficialBranches
      * @brief Represents the activation status of secondary official Slackware branches.
@@ -24,6 +27,10 @@ public:
         bool pasture{false};
         bool testing{false};
         bool extra{false};
+
+        [[nodiscard]] QByteArray toIpcPayload() const;
+
+        [[nodiscard]] static OfficialBranches fromIpcPayload(const QByteArray &payload);
     };
 
     /**
@@ -52,6 +59,16 @@ public:
     struct MirrorPlusEntry {
         QString name{};
         QString url{};
+
+        /**
+         * @brief Formats this third-party repository entry for IPC transmission.
+         * @return String formatted as "name=url".
+         */
+        [[nodiscard]] QString toIpcString() const { return name + u'=' + url; }
+
+        [[nodiscard]] static QByteArray serializeList(const QList<MirrorPlusEntry> &entries);
+
+        [[nodiscard]] static QList<MirrorPlusEntry> parseList(const QByteArray &payload);
     };
 
     /**
@@ -62,46 +79,71 @@ public:
         QString name{};
         QString url{};
         QString tag{};
+
+        /**
+         * @brief Formats this SlackBuild repository entry for IPC transmission.
+         * @return String formatted as "name=url" or "name=url|tag".
+         */
+        [[nodiscard]] QString toIpcString() const {
+            return tag.isEmpty() ? name + u'=' + url : name + u'=' + url + u'|' + tag;
+        }
+
+        [[nodiscard]] static QByteArray serializeList(const QList<SlackBuildRepoEntry> &entries);
+
+        [[nodiscard]] static QList<SlackBuildRepoEntry> parseList(const QByteArray &payload);
     };
 
-    static QList<MirrorEntry> listAll();
+    QList<MirrorEntry> listAll();
 
-    static MirrorEntry activeOne();
+    MirrorEntry activeOne();
 
-    static bool setActive(const QString &url);
+    /**
+     * @brief Sets the active official mirror URL in klass.conf.
+     * @param url Full mirror URL including trailing slash.
+     * @return True on success, false on I/O error.
+     */
+    inline bool setActive(const QString &url) {
+        return RepoUtils::setConfigValue(OFFICIAL_HEADER, QStringLiteral("OFFICIAL_MIRROR="),
+                                         QStringLiteral("OFFICIAL_MIRROR=") + url);
+    }
 
-    static QString activeSlackBuild();
+    /**
+     * @brief Returns the active official SlackBuild repository URL from klass.conf.
+     * @return Configured SlackBuild URL, or empty if unset.
+     */
+    inline QString activeSlackBuild() {
+        return RepoUtils::readConfigValue(QStringLiteral("SLACKBUILD_MIRROR="));
+    }
 
-    static bool setActiveSlackBuild(const QString &url);
+    bool setActiveSlackBuild(const QString &url);
 
-    static QList<SlackBuildRepoEntry> listActiveSlackBuilds();
+    QList<SlackBuildRepoEntry> listActiveSlackBuilds();
 
-    static bool enableSlackBuild(const SlackBuildRepoEntry &entry);
+    bool enableSlackBuild(const SlackBuildRepoEntry &entry);
 
-    static bool disableSlackBuild(const QString &name);
+    bool disableSlackBuild(const QString &name);
 
-    static QList<MirrorPlusEntry> catalogue();
+    QList<MirrorPlusEntry> catalogue();
 
-    static QList<MirrorPlusEntry> listActive();
+    QList<MirrorPlusEntry> listActive();
 
-    static bool enable(const MirrorPlusEntry &entry);
+    bool enable(const MirrorPlusEntry &entry);
 
-    static bool disable(const QString &name);
+    bool disable(const QString &name);
 
-    static bool isUpdateRequired(const std::function<bool()> &cancelCheck = nullptr);
+    bool isUpdateRequired(const std::function<bool()> &cancelCheck = nullptr);
 
-    static OfficialBranches loadOfficialBranches();
+    OfficialBranches loadOfficialBranches();
 
-    static bool setOfficialBranches(const OfficialBranches &branches);
+    bool setOfficialBranches(const OfficialBranches &branches);
 
-private:
-    static Channel detectChannel();
+    Channel detectChannel();
 
-    static bool parseMirrorLine(const QString &raw, QString &outUrl);
+    bool parseMirrorLine(const QString &raw, QString &outUrl);
 
-    static bool accept(const QString &url);
+    bool accept(const QString &url);
 
-    static QString extractTimestamp(const QString &text);
-};
+    QString extractTimestamp(const QString &text);
+}
 
 #endif
