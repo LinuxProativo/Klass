@@ -414,11 +414,11 @@ bool HelperUtils::processSlackBuildPkg(QLocalSocket *socket, TaskManager *task, 
         }
     }
 
-    const auto verif = RepoVerificationManager::getVerification(pkg.repo);
+    const auto verif = RepoVerificationManager::getVerification(pkg.repoName);
     const bool checkChecksum = globalVerifyChecksum && verif.verifyChecksum;
 
-    const QStringList srcUrls = pkg.url.split(u' ', Qt::SkipEmptyParts);
-    const QStringList srcMd5s = pkg.md5.split(u' ', Qt::SkipEmptyParts);
+    const QStringList srcUrls = pkg.fullDownloadUrl.split(u' ', Qt::SkipEmptyParts);
+    const QStringList srcMd5s = pkg.md5sum.split(u' ', Qt::SkipEmptyParts);
 
     for (int i = 0; i < srcUrls.size(); ++i) {
         if (checkSocketCancellation(socket, operationCancelled))
@@ -435,7 +435,7 @@ bool HelperUtils::processSlackBuildPkg(QLocalSocket *socket, TaskManager *task, 
         if (checkChecksum && expectedMd5.isEmpty()) {
             outErrorMsg = QStringLiteral("Missing checksum for source %1").arg(srcFileName);
             socket->write(Protocol::OUTPUT + QByteArray("ERROR: ") + outErrorMsg.toUtf8() + Protocol::SEP +
-                          Protocol::VERIFY_ALERT + QByteArray("MISSING_PKG_CHECKSUM|") + pkg.repo.toUtf8() + "|" +
+                          Protocol::VERIFY_ALERT + QByteArray("MISSING_PKG_CHECKSUM|") + pkg.repoName.toUtf8() + "|" +
                           srcFileName.toUtf8() + Protocol::SEP);
             return false;
         }
@@ -494,7 +494,7 @@ bool HelperUtils::processSlackBuildPkg(QLocalSocket *socket, TaskManager *task, 
         }
     }
 
-    const QString pkgTargetDir = KLASS_PACKAGES + pkg.repo + u'/' + pkg.category + u'/';
+    const QString pkgTargetDir = KLASS_PACKAGES + pkg.repoName + u'/' + pkg.category + u'/';
     const QString outputDir = pkgTargetDir + pkg.name + QStringLiteral("_sbout");
     QDir(outputDir).removeRecursively();
     (void) QDir().mkpath(outputDir);
@@ -651,43 +651,43 @@ void HelperUtils::processTransaction(QLocalSocket *socket, TaskManager *task, co
             continue;
         }
 
-        if (pkg.url.startsWith(u'/')) {
-            if (!QFile::exists(pkg.url)) {
+        if (pkg.fullDownloadUrl.startsWith(u'/')) {
+            if (!QFile::exists(pkg.fullDownloadUrl)) {
                 txFailed = true;
-                txErrorMsg = QStringLiteral("Local package not found: ") + pkg.url;
-                socket->write(Protocol::OUTPUT + QByteArray("ERROR: Local package not found: ") + pkg.url.toUtf8() +
-                              Protocol::SEP);
+                txErrorMsg = QStringLiteral("Local package not found: ") + pkg.fullDownloadUrl;
+                socket->write(Protocol::OUTPUT + QByteArray("ERROR: Local package not found: ") +
+                              pkg.fullDownloadUrl.toUtf8() + Protocol::SEP);
                 break;
             }
             if (pkg.action == QLatin1String("REINSTALL"))
-                reinstallList.append(pkg.url);
+                reinstallList.append(pkg.fullDownloadUrl);
             else
-                installList.append(pkg.url);
+                installList.append(pkg.fullDownloadUrl);
             continue;
         }
 
-        if (pkg.url.isEmpty()) continue;
+        if (pkg.fullDownloadUrl.isEmpty()) continue;
 
-        const QString fileName = pkg.url.mid(pkg.url.lastIndexOf(u'/') + 1);
+        const QString fileName = pkg.fullDownloadUrl.mid(pkg.fullDownloadUrl.lastIndexOf(u'/') + 1);
         socket->write(Protocol::OUTPUT + QByteArray("\nProcessing ") + fileName.toUtf8() + "..." + Protocol::SEP);
 
         bool checkChecksum = false, checkSignature = false;
 
-        if (SlackUtils::isOfficialRepo(pkg.repo)) {
+        if (SlackUtils::isOfficialRepo(pkg.repoName)) {
             checkChecksum = globalVerifyChecksum;
             checkSignature = globalVerifySignature;
         } else {
-            const auto verif = RepoVerificationManager::getVerification(pkg.repo);
+            const auto verif = RepoVerificationManager::getVerification(pkg.repoName);
             checkChecksum = globalVerifyChecksum && verif.verifyChecksum;
             checkSignature = globalVerifySignature && verif.verifySig;
         }
 
-        if (checkChecksum && pkg.md5.trimmed().isEmpty()) {
+        if (checkChecksum && pkg.md5sum.trimmed().isEmpty()) {
             txFailed = true;
             txErrorMsg = QStringLiteral("Missing checksum for ") + fileName;
             socket->write(Protocol::OUTPUT + QByteArray("ERROR: Missing checksum for ") + fileName.toUtf8() +
                           ". Aborting." + Protocol::SEP + Protocol::VERIFY_ALERT + QByteArray("MISSING_PKG_CHECKSUM|") +
-                          pkg.repo.toUtf8() + "|" + fileName.toUtf8() + Protocol::SEP);
+                          pkg.repoName.toUtf8() + "|" + fileName.toUtf8() + Protocol::SEP);
             break;
         }
 
@@ -696,18 +696,18 @@ void HelperUtils::processTransaction(QLocalSocket *socket, TaskManager *task, co
             txErrorMsg = QStringLiteral("Missing signature (.asc) for ") + fileName;
             socket->write(Protocol::OUTPUT + QByteArray("ERROR: Missing signature (.asc) for ") + fileName.toUtf8() +
                           ". Aborting." + Protocol::SEP + Protocol::VERIFY_ALERT + QByteArray("MISSING_PKG_ASC|") +
-                          pkg.repo.toUtf8() + "|" + fileName.toUtf8() + Protocol::SEP);
+                          pkg.repoName.toUtf8() + "|" + fileName.toUtf8() + Protocol::SEP);
             break;
         }
 
-        const QString targetDir = KLASS_PACKAGES + pkg.repo + u'/' + pkg.category + u'/';
+        const QString targetDir = KLASS_PACKAGES + pkg.repoName + u'/' + pkg.category + u'/';
         (void) QDir().mkpath(targetDir);
         const QString savePath = targetDir + fileName;
 
         bool needDownloadPkg = true;
         if (QFile::exists(savePath)) {
             if (checkChecksum) {
-                if (calculateLocalMd5(savePath) == pkg.md5) {
+                if (calculateLocalMd5(savePath) == pkg.md5sum) {
                     socket->write(
                         Protocol::OUTPUT + QByteArray("    --> Package already downloaded and verified. Skipping.") +
                         Protocol::SEP);
@@ -724,9 +724,9 @@ void HelperUtils::processTransaction(QLocalSocket *socket, TaskManager *task, co
         }
 
         if (needDownloadPkg) {
-            socket->write(Protocol::OUTPUT + QByteArray("    --> Downloading package from: ") + pkg.url.toUtf8() +
-                          Protocol::SEP);
-            const auto res = Utils::download(QUrl(pkg.url), savePath, {}, [this, socket] {
+            socket->write(Protocol::OUTPUT + QByteArray("    --> Downloading package from: ") +
+                          pkg.fullDownloadUrl.toUtf8() + Protocol::SEP);
+            const auto res = Utils::download(QUrl(pkg.fullDownloadUrl), savePath, {}, [this, socket] {
                 return checkSocketCancellation(socket, operationCancelled);
             });
 
@@ -748,7 +748,7 @@ void HelperUtils::processTransaction(QLocalSocket *socket, TaskManager *task, co
             }
 
             if (checkChecksum) {
-                if (res.computedMd5 != pkg.md5) {
+                if (res.computedMd5 != pkg.md5sum) {
                     txFailed = true;
                     txErrorMsg = QStringLiteral("Checksum mismatch for ") + fileName;
                     socket->write(Protocol::OUTPUT + QByteArray("ERROR: Failed to verify checksum for ") +
@@ -769,8 +769,8 @@ void HelperUtils::processTransaction(QLocalSocket *socket, TaskManager *task, co
 
             bool needDownloadAsc = true;
             if (QFile::exists(ascPath)) {
-                if (!pkg.ascMd5.isEmpty()) {
-                    if (calculateLocalMd5(ascPath) == pkg.ascMd5)
+                if (!pkg.ascMd5sum.isEmpty()) {
+                    if (calculateLocalMd5(ascPath) == pkg.ascMd5sum)
                         needDownloadAsc = false;
                 } else {
                     needDownloadAsc = false;
@@ -797,14 +797,14 @@ void HelperUtils::processTransaction(QLocalSocket *socket, TaskManager *task, co
                         txErrorMsg = QStringLiteral("Failed to download signature (.asc) for ") + fileName;
                         socket->write(Protocol::OUTPUT + QByteArray("ERROR: No download signature for ") +
                                       fileName.toUtf8() + ". Aborting." + Protocol::SEP + Protocol::VERIFY_ALERT +
-                                      QByteArray("MISSING_PKG_ASC|") + pkg.repo.toUtf8() + "|" + fileName.toUtf8() +
+                                      QByteArray("MISSING_PKG_ASC|") + pkg.repoName.toUtf8() + "|" + fileName.toUtf8() +
                                       Protocol::SEP);
                     }
                     break;
                 }
 
-                if (!pkg.ascMd5.isEmpty()) {
-                    if (ascRes.computedMd5 != pkg.ascMd5) {
+                if (!pkg.ascMd5sum.isEmpty()) {
+                    if (ascRes.computedMd5 != pkg.ascMd5sum) {
                         txFailed = true;
                         txErrorMsg = QStringLiteral("MD5 mismatch for signature file ") + ascName;
                         socket->write(Protocol::OUTPUT + QByteArray("ERROR: MD5 mismatch for signature file ") +
@@ -816,12 +816,12 @@ void HelperUtils::processTransaction(QLocalSocket *socket, TaskManager *task, co
             }
 
             socket->write(Protocol::OUTPUT + QByteArray("    --> Verifying GPG signature...") + Protocol::SEP);
-            if (!verifyGpgSignature(ascPath, savePath, pkg.repo)) {
+            if (!verifyGpgSignature(ascPath, savePath, pkg.repoName)) {
                 txFailed = true;
                 txErrorMsg = QStringLiteral("GPG signature check failed for ") + fileName;
                 socket->write(Protocol::OUTPUT + QByteArray("ERROR: GPG signature check FAILED for ") +
                               fileName.toUtf8() + ". Aborting." + Protocol::SEP + Protocol::VERIFY_ALERT +
-                              QByteArray("PKG_SIG_ERROR|") + pkg.repo.toUtf8() + "|" + fileName.toUtf8() +
+                              QByteArray("PKG_SIG_ERROR|") + pkg.repoName.toUtf8() + "|" + fileName.toUtf8() +
                               Protocol::SEP);
                 break;
             }
