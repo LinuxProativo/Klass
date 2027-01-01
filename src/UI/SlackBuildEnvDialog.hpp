@@ -9,7 +9,6 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QList>
-#include <QPair>
 #include <QPushButton>
 #include <QStandardItemModel>
 #include <QVBoxLayout>
@@ -34,17 +33,18 @@ class SlackBuildEnvDialog final : public Dialog {
     Q_OBJECT
 
 public:
-    explicit SlackBuildEnvDialog(const QString &globalEnv,
-                                 const QList<SlackBuildEnvItem> &items,
+    explicit SlackBuildEnvDialog(const QString &globalEnv, const QList<SlackBuildEnvItem> &items,
                                  QWidget *parent = nullptr);
 
     ~SlackBuildEnvDialog() override;
 
-    [[nodiscard]] QString globalEnv() const;
+    [[nodiscard]] QString globalEnv() const { return globalEnvEdit ? globalEnvEdit->text().trimmed() : QString{}; }
 
     [[nodiscard]] QStringList packageEnvs() const;
 
 private:
+    void populateRows(const QList<SlackBuildEnvItem> &items) const;
+
     void onApplyClicked();
 
     QHBoxLayout *buttonLayout{};

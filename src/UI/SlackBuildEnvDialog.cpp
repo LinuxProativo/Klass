@@ -1,10 +1,11 @@
 /**
  * @file SlackBuildEnvDialog.cpp
- * @brief Implementation of SlackBuildEnvDialog with editable second column and temporary global override.
+ * @brief Implementation of SlackBuildEnvDialog with delegate-based placeholder and clean cell editing.
  */
 
 #include <QHeaderView>
 
+#include <SlackBuildEnvDelegate.hpp>
 #include <SlackBuildEnvDialog.hpp>
 
 /**
@@ -13,20 +14,19 @@
  * @param items List of queued SlackBuilds and their current temporary environment variables.
  * @param parent Parent widget.
  */
-SlackBuildEnvDialog::SlackBuildEnvDialog(const QString &globalEnv,
-                                         const QList<SlackBuildEnvItem> &items,
+SlackBuildEnvDialog::SlackBuildEnvDialog(const QString &globalEnv, const QList<SlackBuildEnvItem> &items,
                                          QWidget *parent)
     : Dialog(parent, Qt::ApplicationModal) {
     this->setAttribute(Qt::WA_DeleteOnClose, false);
     this->setWindowTitle(tr("SlackBuild Environment Variables"));
-    this->setMinimumSize(720, 420);
+    this->setMinimumSize(780, 430);
 
     globalLabel = new QLabel(tr("Global Environment Variables (this queue only):"), this);
-
     globalEnvEdit = new QLineEdit(globalEnv, this);
     globalEnvEdit->setPlaceholderText(tr("e.g. MAKEFLAGS=-j8 PKGTYPE=tgz"));
 
-    noteLabel = new QLabel(tr("Changes made here are temporary and do not overwrite global settings."), this);
+    noteLabel = new QLabel(
+        tr("Double-click any cell in the second column to set per-package variables."), this);
     QFont noteFont = noteLabel->font();
     noteFont.setItalic(true);
     noteLabel->setFont(noteFont);
@@ -35,25 +35,18 @@ SlackBuildEnvDialog::SlackBuildEnvDialog(const QString &globalEnv,
     noteLabel->setPalette(notePal);
 
     tableModel = new QStandardItemModel(static_cast<int>(items.size()), 2, this);
-    tableModel->setHorizontalHeaderLabels({tr("SlackBuild"), tr("Environment Variables")});
+    tableModel->setHorizontalHeaderLabels({
+        tr("SlackBuild"),
+        tr("Environment Variables (Double-click to Edit)")
+    });
 
-    for (int row = 0; row < items.size(); ++row) {
-        auto *nameItem = new QStandardItem(items.at(row).label); // NOLINT
-        nameItem->setFlags(nameItem->flags() & ~Qt::ItemIsEditable);
-
-        auto *envItem = new QStandardItem(items.at(row).env); // NOLINT
-        envItem->setFlags(envItem->flags() | Qt::ItemIsEditable);
-
-        tableModel->setItem(row, 0, nameItem);
-        tableModel->setItem(row, 1, envItem);
-    }
+    populateRows(items);
 
     envTable = new TableView(this);
     envTable->setModel(tableModel);
-    envTable->setEditTriggers(QAbstractItemView::DoubleClicked |
-                              QAbstractItemView::SelectedClicked |
-                              QAbstractItemView::EditKeyPressed |
-                              QAbstractItemView::AnyKeyPressed);
+    envTable->setItemDelegateForColumn(1, new SlackBuildEnvDelegate(this));
+    envTable->setEditTriggers(QAbstractItemView::DoubleClicked | QAbstractItemView::SelectedClicked |
+                              QAbstractItemView::EditKeyPressed | QAbstractItemView::AnyKeyPressed);
     envTable->setSelectionMode(QAbstractItemView::SingleSelection);
     envTable->setSelectionBehavior(QAbstractItemView::SelectItems);
     envTable->horizontalHeader()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
@@ -89,10 +82,20 @@ SlackBuildEnvDialog::~SlackBuildEnvDialog() {
 }
 
 /**
- * @brief Returns the trimmed temporary global environment string.
+ * @brief Populates table model with package names and clean environment strings.
+ * @param items List of SlackBuild items.
  */
-QString SlackBuildEnvDialog::globalEnv() const {
-    return globalEnvEdit->text().trimmed();
+void SlackBuildEnvDialog::populateRows(const QList<SlackBuildEnvItem> &items) const {
+    for (int row = 0; row < items.size(); ++row) {
+        auto *nameItem = new QStandardItem(items.at(row).label); // NOLINT
+        nameItem->setFlags(nameItem->flags() & ~Qt::ItemIsEditable);
+
+        auto *envItem = new QStandardItem(items.at(row).env.trimmed()); // NOLINT
+        envItem->setFlags(envItem->flags() | Qt::ItemIsEditable);
+
+        tableModel->setItem(row, 0, nameItem);
+        tableModel->setItem(row, 1, envItem);
+    }
 }
 
 /**
