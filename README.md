@@ -18,13 +18,11 @@
 
 > VERSÃO STABLE
 >
-> Próximas versões terão suporte padrão ao Slackware 15 descontinuado e será priorizado o suporte
-> ao slackware 16.
+> Próximas versões terão suporte ao Slackware 15 descontinuado e será priorizado o suporte ao Slackware 16.
 > 
-> - Suporte inicial ao SlackBuild, o básico já funciona.
-> - Suporte experimental a roolback, não é necessariamente downgrade, é reversão para instalação padrão.
 > - Recurso de gerar initrd será removido nas versões para Slackware 16.
 > - Recurso update-grub já é feito no Current e será removido nas versões para Slackware 16.
+> - Suporte a pós-configuração lilo/elilo será removido nas versões para Slackware 16, o sistema já cuidará disso.
 >
 > **Possíveis recursos para as próximas versões:**
 > 
@@ -384,17 +382,12 @@ de configuração posterior, deixando a cargo do administrador executar comandos
 conforme a necessidade. No entanto, com a evolução da distribuição no **Slackware 16**
 (e no *Current*), o próprio sistema já realiza algumas dessas tarefas nativamente:
 
-- **⚙️ Geração de imagem inicial (`mkinitrd`)**  
-  Executada automaticamente pelo script de instalação (`doinst.sh`) dos pacotes oficiais
-  de kernel, pois o Slackware 16 não conta mais com o `kernel-huge`.
+- **⚙️ Geração de imagem inicial (`mkinitrd`);**
+- **👢 Atualização dos carregadores de boot (`GRUB` e `LILO`);**
+- **🔄 Atualização do cache de bibliotecas compartilhadas (`ldconfig`).**
 
-- **📋 Atualização do GRUB (`update-grub`)**  
-  Acionada automaticamente pelo `doinst.sh` após a instalação ou atualização dos pacotes
-  oficiais de kernel.
-
-- **🔄 Bibliotecas compartilhadas (`ldconfig`)**  
-  Executada nativamente pelos utilitários do `pkgtools` durante as rotinas de
-  gerenciamento de pacotes.
+> NOTA: O Gerenciador não vai cobrir suporte ao `LILO/ELILO` deixando isso a cargo do
+> próprio Slackware ou usuário. Suporte Multi-Kernel somente via `GRUB`.
 
 Para complementar esse comportamento nativo e cobrir cenários personalizados, pacotes de
 terceiros ou outros carregadores de inicialização, o **Klass** permite executar rotinas
@@ -427,24 +420,7 @@ fazem sentido ativar no seu ambiente.
       Regenera o arquivo `icon-theme.cache` do tema base, otimizando o consumo de
       memória e acelerando o carregamento visual dos ícones nas aplicações.
 
-5. **Atualizar carregador de boot LILO (`lilo`) com suporte multi-kernel**
-    - **Comando:** `/sbin/lilo` (com varredura dinâmica e teste preventivo)  
-      Varre `/boot/vmlinuz-*` e `/boot/initrd-*.gz`, gerando novas entradas no
-      `/etc/lilo.conf` para versões de kernel ainda não cadastradas
-      (com labels de até 15 caracteres). Executa um teste preventivo em memória
-      (`/sbin/lilo -t`) e, somente após confirmação de integridade, grava o
-      novo mapa na MBR do disco.
-
-6. **Atualizar carregador de boot ELILO (Sincronização UEFI multikernel)**
-    - **Comando:** Sincronização automatizada para `/boot/efi/EFI/Slackware/`  
-      Projeta o suporte nativo a múltiplos kernels em sistemas UEFI com ELILO:
-      - Copia kernels (`vmlinuz-*`) e initrds (`initrd-*.gz`) para o diretório EFI
-        desreferenciando links (`cp -L`), contornando a limitação de links em
-        partições FAT32.
-      - Analisa e atualiza o `/boot/efi/EFI/Slackware/elilo.conf`, criando seções
-        de boot individuais para cada versão de kernel mapeada.
-
-7. **Recompilar módulos do VirtualBox (`vboxconfig` / `rcvboxdrv`)**
+5. **Recompilar módulos do VirtualBox (`vboxconfig` / `rcvboxdrv`)**
     - **Comando:** `/sbin/vboxconfig` (com fallback para `/sbin/rcvboxdrv setup` ou `/etc/rc.d/rc.vboxdrv setup`)  
       Recompila e recarrega os módulos de driver do VirtualBox
       (`vboxdrv`, `vboxnetflt`, `vboxnetadp`) contra os cabeçalhos (`kernel-headers`)
