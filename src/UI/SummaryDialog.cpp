@@ -67,17 +67,12 @@ SummaryDialog::SummaryDialog(QWidget *parent) : Dialog(parent, Qt::ApplicationMo
     summaryTree->setAnimated(true);
     summaryTree->setEditTriggers(QAbstractItemView::NoEditTriggers);
 
-    mainLayout = new QVBoxLayout(this);
-    mainLayout->addWidget(headerLabel);
-    mainLayout->addWidget(summaryTree);
-
     QFont font = this->font();
     font.setBold(true);
     font.setPointSizeF(font.pointSizeF() + 0.5);
 
     totalStatsLabel = new QLabel(tr("Pending package changes") + QStringLiteral(": 0."), this);
     totalStatsLabel->setFont(font);
-    mainLayout->addWidget(totalStatsLabel);
 
     btnBuildOptions = new QPushButton(tr("Build Options..."), this);
     btnBuildOptions->setVisible(false);
@@ -88,11 +83,23 @@ SummaryDialog::SummaryDialog(QWidget *parent) : Dialog(parent, Qt::ApplicationMo
     confirmBtn->setDefault(true);
 
     buttonLayout = new QHBoxLayout();
+    buttonLayout->setContentsMargins(0, 0, 0, 0);
+    buttonLayout->setSpacing(6);
     buttonLayout->addWidget(btnBuildOptions);
-    buttonLayout->addStretch();
+    buttonLayout->addSpacing(15);
     buttonLayout->addWidget(cancelBtn);
     buttonLayout->addWidget(confirmBtn);
-    mainLayout->addLayout(buttonLayout);
+
+    bottomLayout = new QHBoxLayout();
+    bottomLayout->setContentsMargins(0, 4, 0, 0);
+    bottomLayout->addWidget(totalStatsLabel, 0, Qt::AlignVCenter);
+    bottomLayout->addStretch();
+    bottomLayout->addLayout(buttonLayout);
+
+    mainLayout = new QVBoxLayout(this);
+    mainLayout->addWidget(headerLabel);
+    mainLayout->addWidget(summaryTree);
+    mainLayout->addLayout(bottomLayout);
 
     connect(confirmBtn, &QPushButton::clicked, this, &SummaryDialog::onConfirmClicked);
     connect(cancelBtn, &QPushButton::clicked, this, &SummaryDialog::onCancelClicked);

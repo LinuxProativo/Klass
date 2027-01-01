@@ -60,7 +60,7 @@ private:
 
     void onCancelClicked() { this->reject(); }
 
-    QHBoxLayout *buttonLayout{};
+    QHBoxLayout *bottomLayout{}, *buttonLayout{};
     QLabel *totalStatsLabel{}, *headerLabel{};
     QPushButton *btnBuildOptions{}, *confirmBtn{}, *cancelBtn{};
     QVBoxLayout *mainLayout{};
