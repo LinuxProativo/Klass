@@ -1,3 +1,24 @@
+Fri Jan 01 15:54:36 -03 2027:
+    - Fixed potential crash on exit when closing the terminal dialog before the helper controller.
+    - Added IPC read buffering to avoid broken messages split across socket reads.
+    - Prevented crashes in the helper if the client disconnects during an active operation.
+    - Avoided crash when no primary screen is available or window pointer is null in settings.
+    - Prevented dangling callbacks when canceling network downloads.
+    - Fixed memory leaks in the system tray menu and desktop notification handle.
+    - Fixed duplicate completion handling during mirror latency tests.
+    - Added null checks before sending root config file read requests.
+    - Converted static-only utility managers Mirrors, NewConfigManager and RepoVerificationManager into namespaces.
+    - Refactored Mirrors into a namespace and moved IPC serialization/parsing into OfficialBranches, MirrorPlusEntry,
+      and SlackBuildRepoEntry.
+    - Centralized .new config resolution and root config read IPC handling with bounds validation in NewConfigManager.
+    - Added IPC serialization and payload validation to RepoVerificationEntry, and updated InstallPackage to
+      reuse TransactionPkg::serializeList.
+    - Refactored configuration managers into a dedicated ConfigManager directory.
+    - Unified PendingPkg and TransactionPkg into a lightweight QtCore-only TransactionPkg with centralized IPC
+      serialization and deserialization, removing the dependency between Utils and RepositoryTab.
+    - Added persistent global SlackBuild environment variables in Settings and temporary global/per-SlackBuild
+      overrides via "Build Options..." in SummaryDialog.
+    - Added lazy asynchronous README tab for SlackBuild entries with local caching and multi-README selection.
 Wed Dec 30 16:18:51 -03 2026:
     - Added network failure detection to abort downloads immediately with error details instead of retrying fallback
       URLs, and avoid false missing-signature alerts during package transactions.
