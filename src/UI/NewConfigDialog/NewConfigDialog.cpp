@@ -311,6 +311,9 @@ void NewConfigDialog::onReadAsRootClicked() {
     diffView->setPlainText(tr("Requesting file contents with root privileges..."));
 
     auto sendRequest = [this] {
+        if (!helper || !helper->socket())
+            return;
+
         const QByteArray payload = Protocol::READ_CONFIG_FILES + currentSelectedOldPath.toUtf8() + '|' +
                                    currentSelectedNewPath.toUtf8() + Protocol::SEP;
         helper->socket()->write(payload);

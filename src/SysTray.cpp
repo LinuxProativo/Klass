@@ -36,6 +36,16 @@ SysTray::SysTray(QObject *parent) : QObject(parent) {
 }
 
 /**
+ * @brief Destructor releasing the tray context menu safely.
+ */
+SysTray::~SysTray() {
+    if (trayIcon)
+        trayIcon->setContextMenu(nullptr);
+    delete trayMenu;
+    trayMenu = nullptr;
+}
+
+/**
  * @brief Restores the default system tray icon and tooltip.
  */
 void SysTray::resetIcon() const {

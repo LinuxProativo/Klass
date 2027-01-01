@@ -72,7 +72,7 @@ namespace Utils {
         QNetworkAccessManager *nam = sharedNam ? sharedNam : &localNam;
         QNetworkReply *reply = nam->get(request);
 
-        QObject::connect(reply, &QNetworkReply::readyRead, [&] {
+        const auto readConn = QObject::connect(reply, &QNetworkReply::readyRead, [&] {
             const QByteArray chunk = reply->readAll();
             if (chunk.isEmpty()) return;
 
@@ -84,14 +84,14 @@ namespace Utils {
             }
         });
 
-        QObject::connect(reply, &QNetworkReply::finished, &loop, &QEventLoop::quit);
+        const auto finConn = QObject::connect(reply, &QNetworkReply::finished, &loop, &QEventLoop::quit);
 
         QTimer timer;
         if (cancelCheck) {
             QObject::connect(&timer, &QTimer::timeout, [&] {
                 if (reply->isRunning() && cancelCheck()) {
+                    timer.stop();
                     reply->abort();
-                    loop.quit();
                 }
             });
             timer.start(100);
@@ -99,6 +99,8 @@ namespace Utils {
 
         loop.exec();
         timer.stop();
+        QObject::disconnect(readConn);
+        QObject::disconnect(finConn);
 
         result.statusCode = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
         result.error = reply->error();

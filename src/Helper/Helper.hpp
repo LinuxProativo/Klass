@@ -9,6 +9,7 @@
 #include <QLocalServer>
 #include <QLocalSocket>
 #include <QObject>
+#include <QPointer>
 
 #include <HelperUtils.hpp>
 
@@ -28,7 +29,7 @@ private:
     static bool validateClient(const QLocalSocket *socket);
 
     QLocalServer *server{};
-    QLocalSocket *clientSocket{};
+    QPointer<QLocalSocket> clientSocket{};
     HelperUtils *helperUtils{};
 };
 

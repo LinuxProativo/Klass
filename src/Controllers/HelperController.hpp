@@ -108,7 +108,8 @@ private:
 
     QLocalSocket *helperSocket{};
     Process *proc{};
-    Terminal *terminalDialog{};
+    QPointer<Terminal> terminalDialog{};
+    QByteArray readBuffer{};
 
     PendingAction pendingAction{PendingAction::None};
     QString socketName{};

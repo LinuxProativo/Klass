@@ -12,6 +12,9 @@
  */
 SettingsManager::SettingsManager(QWidget *window) : win(window) {
     if (win) {
+        if (const QScreen *screen = QGuiApplication::primaryScreen())
+            rect = screen->geometry();
+
         Debug::msg("Primary screen resolution", "SettingsManager",
                    {QString("%1x%2").arg(I(rect.width()), I(rect.height()))});
 

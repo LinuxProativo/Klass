@@ -30,6 +30,7 @@ HelperController::HelperController(Terminal *dialog, QObject *parent)
     connect(helperSocket, &QLocalSocket::connected, this, &HelperController::onHelperConnected);
     connect(helperSocket, &QLocalSocket::readyRead, this, &HelperController::onHelperReadyRead);
     connect(helperSocket, &QLocalSocket::disconnected, this, [this] {
+        readBuffer.clear();
         if (!helperShutdownRequested && terminalDialog && terminalDialog->isVisible() &&
             !terminalDialog->isFinished()) {
             terminalDialog->setFailed(true);
@@ -53,10 +54,13 @@ HelperController::~HelperController() {
     this->blockSignals(true);
     helperShutdownRequested = true;
 
-    if (helperSocket->state() == QLocalSocket::ConnectedState) {
-        helperSocket->write(Protocol::QUIT + Protocol::SEP);
-        helperSocket->waitForBytesWritten(300);
-        helperSocket->disconnectFromServer();
+    if (helperSocket) {
+        helperSocket->blockSignals(true);
+        if (helperSocket->state() == QLocalSocket::ConnectedState) {
+            helperSocket->write(Protocol::QUIT + Protocol::SEP);
+            helperSocket->waitForBytesWritten(300);
+            helperSocket->disconnectFromServer();
+        }
     }
 
     if (proc->state() != QProcess::NotRunning) {
@@ -157,6 +161,7 @@ void HelperController::onHelperSocketError(const QLocalSocket::LocalSocketError 
  * @brief Called when helper socket connects successfully.
  */
 void HelperController::onHelperConnected() {
+    readBuffer.clear();
     if (helperSocket->state() == QLocalSocket::ConnectedState) {
         Debug::msg("Connected to helper", "HelperController", {DColor::LightGreen});
         emit helperReady();
@@ -188,22 +193,32 @@ void HelperController::onFinished(const int exitCode, const QProcess::ExitStatus
  * @brief Processes messages received from helper.
  */
 void HelperController::onHelperReadyRead() {
+    readBuffer.append(helperSocket->readAll());
     QByteArray payload;
-    for (const QByteArray data = helperSocket->readAll(); const QByteArray &line: data.split(Protocol::SEP)) {
-        if (line.isEmpty()) continue;
+    qsizetype sepIdx{0};
+
+    while ((sepIdx = readBuffer.indexOf(Protocol::SEP)) != -1) {
+        const QByteArray line = readBuffer.left(sepIdx);
+        readBuffer.remove(0, sepIdx + 1);
+        if (line.isEmpty())
+            continue;
 
         if (Protocol::matchPrefix(line, Protocol::TASK, payload)) {
-            terminalDialog->writeOutput(payload);
+            if (terminalDialog)
+                terminalDialog->writeOutput(payload);
         } else if (Protocol::matchPrefix(line, Protocol::OUTPUT, payload)) {
-            terminalDialog->writeOutput(payload + "\n");
+            if (terminalDialog)
+                terminalDialog->writeOutput(payload + "\n");
         } else if (Protocol::matchPrefix(line, Protocol::LOG, payload)) {
             Debug::msg(QString::fromUtf8(payload), "Helper");
         } else if (line == Protocol::UPDATE_DONE) {
             emit updateFinished();
-            terminalDialog->setFinished(true);
+            if (terminalDialog)
+                terminalDialog->setFinished(true);
         } else if (Protocol::matchPrefix(line, Protocol::UPDATE_FAILED, payload)) {
             emit updateFailed(QString::fromUtf8(payload));
-            terminalDialog->setFailed(true);
+            if (terminalDialog)
+                terminalDialog->setFailed(true);
         } else if (line == Protocol::UPDATE_CANCELLED) {
             emit updateCancelled();
         } else if (line == Protocol::UPDATE_RULES) {
@@ -228,10 +243,12 @@ void HelperController::onHelperReadyRead() {
             emit adminConfigSaved();
         } else if (line == Protocol::TRANSACTION_DONE) {
             emit transactionFinished();
-            terminalDialog->setFinished(true);
+            if (terminalDialog)
+                terminalDialog->setFinished(true);
         } else if (Protocol::matchPrefix(line, Protocol::TRANSACTION_FAILED, payload)) {
             emit transactionFailed(QString::fromUtf8(payload));
-            terminalDialog->setFailed(true);
+            if (terminalDialog)
+                terminalDialog->setFailed(true);
         } else if (line == Protocol::TRANSACTION_CANCELLED) {
             emit transactionCancelled();
         } else if (Protocol::matchPrefix(line, Protocol::VERIFY_ALERT, payload)) {

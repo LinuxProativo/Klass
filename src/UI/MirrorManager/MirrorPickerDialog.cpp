@@ -83,7 +83,10 @@ MirrorPickerDialog::~MirrorPickerDialog() {
  * @param socket Pointer to the socket used for testing.
  */
 void MirrorPickerDialog::onTestFinished(const int row, const qint64 ms, const bool ok, QTcpSocket *socket) {
-    if (!socket) return;
+    if (!socket || socket->property("testFinished").toBool())
+        return;
+
+    socket->setProperty("testFinished", true);
     socket->abort();
     socket->deleteLater();
 

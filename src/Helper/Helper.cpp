@@ -52,17 +52,24 @@ Helper::Helper(QObject *parent) : QObject(parent) {
 
         auto *task = new TaskManager(clientSocket, clientSocket);
 
-        connect(clientSocket, &QLocalSocket::readyRead, this, [task, this] {
+        connect(clientSocket, &QLocalSocket::readyRead, this, [taskPtr = QPointer<TaskManager>(task), this] {
+            if (!clientSocket)
+                return;
+
             QByteArray payload;
             for (const QByteArray data = clientSocket->readAll();
                  const QByteArray &rawCmd: data.split(Protocol::SEP)) {
+                if (!clientSocket || !taskPtr)
+                    return;
+
                 const QByteArray raw = rawCmd.trimmed();
                 if (raw.isEmpty()) continue;
 
                 if (raw == Protocol::CANCEL) {
-                    task->cancelCommand();
+                    taskPtr->cancelCommand();
                 } else if (raw == Protocol::QUIT) {
                     QCoreApplication::quit();
+                    return;
                 } else if (raw == Protocol::CANCEL_OPERATION) {
                     helperUtils->setOperationCancelled(true);
                 } else if (raw == Protocol::UPDATE) {
@@ -163,7 +170,7 @@ Helper::Helper(QObject *parent) : QObject(parent) {
                 } else if (Protocol::matchPrefix(raw, Protocol::TRANSACTION, payload)) {
                     const TransactionPayload decoded = TransactionPkg::parsePayload(payload);
                     helperUtils->setOperationCancelled(false);
-                    helperUtils->processTransaction(clientSocket, task, decoded.items,
+                    helperUtils->processTransaction(clientSocket, taskPtr, decoded.items,
                                                     decoded.hasGlobalSbEnv, decoded.globalSbEnvOverride);
                 } else if (Protocol::matchPrefix(raw, Protocol::SET_ADMIN_CONFIG, payload)) {
                     if (AdminConfigManager::savePayload(QString::fromUtf8(payload).trimmed()))
@@ -178,15 +185,18 @@ Helper::Helper(QObject *parent) : QObject(parent) {
                     if (QByteArray resp; NewConfigManager::readConfigPairPayload(payload, resp))
                         clientSocket->write(Protocol::ROOT_CONFIG_DATA + resp + Protocol::SEP);
                 } else if (Protocol::matchPrefix(raw, Protocol::INPUT, payload)) {
-                    task->sendInput(payload);
+                    taskPtr->sendInput(payload);
                 }
-                clientSocket->write(Protocol::LOG + "Process completed successfully" + Protocol::SEP);
+                if (clientSocket)
+                    clientSocket->write(Protocol::LOG + "Process completed successfully" + Protocol::SEP);
             }
         });
 
         connect(clientSocket, &QLocalSocket::disconnected, qApp, [this] {
-            clientSocket->deleteLater();
-            clientSocket = nullptr;
+            if (clientSocket) {
+                clientSocket->deleteLater();
+                clientSocket = nullptr;
+            }
             QCoreApplication::quit();
         });
     });

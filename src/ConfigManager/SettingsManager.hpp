@@ -7,6 +7,7 @@
 #define SETTINGSMANAGER_HPP
 
 #include <QApplication>
+#include <QPointer>
 #include <QScreen>
 #include <QSettings>
 #include <QWidget>
@@ -76,10 +77,10 @@ public:
     [[nodiscard]] bool includeSlackBuildsInAll() const;
 
 private:
-    [[nodiscard]] QPoint center() const { return rect.center() - win->frameGeometry().center(); }
+    [[nodiscard]] QPoint center() const { return win ? rect.center() - win->frameGeometry().center() : rect.center(); }
 
-    QWidget *win{};
-    QRect rect{QGuiApplication::primaryScreen()->geometry()};
+    QPointer<QWidget> win{};
+    QRect rect{};
 };
 
 #endif

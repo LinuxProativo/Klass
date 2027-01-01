@@ -24,9 +24,10 @@
  */
 inline void notify_send(const char *title, const char *msg, const char *ico) {
     NotifyNotification *n = notify_notification_new(title, msg, ico);
-    notify_notification_set_timeout(n, 5000);
+    if (!n) return;
 
-    if (!notify_notification_show(n, nullptr)) return;
+    notify_notification_set_timeout(n, 5000);
+    notify_notification_show(n, nullptr);
     g_object_unref(G_OBJECT(n));
 }
 
@@ -41,6 +42,8 @@ class SysTray : public QObject {
 
 public:
     explicit SysTray(QObject *parent = nullptr);
+
+    ~SysTray() override;
 
     void resetIcon() const;
 
